@@ -240,7 +240,7 @@ export function runShadow(stage, o = {}) {
   };
   const fly = (text) => {
     const f = el('span', 'gd-fly', text);
-    f.style.left = '50%';
+    f.style.left = 'var(--gs-fly-x, 50%)'; // 큰 놀이판 가로 화면은 그림이 왼쪽 — 그림 가운데로 (v444 · css)
     f.style.top = '30%';
     fx.appendChild(f);
     setTimeout(() => f.remove(), 900);

@@ -36,6 +36,7 @@ import { copyPiano, mergePiano, PIANO_DAILY } from './piano.js'; // 🎹 음악 
 import { copyEnTest, mergeEnTest, mergeEnThrow, EN_TEST_DAILY } from './entest.js'; // 🎬 영어 영상 시험 칸·🎯 영어 잡기 장부 복사·병합·하루 칸 (v430 — 순수, grammar·korean만 import)
 import { copyLake, mergeLake } from './fishing.js'; // 🎣 학습 낚시터 도감·하루 💰 복사·병합 (v366 — 순수, 아무것도 import하지 않음)
 import { SSOK_DAILY, SSOK_DAY_LISTS } from './ssokworld.js'; // 🌀 쏙쏙 여섯 땅 하루 칸 (v440 — 순수, 아무것도 import하지 않음)
+import { GAME_DAY_LISTS } from './gameday.js'; // 🎮 게임별 판 수 하루 칸 (v444 — 순수, 아무것도 import하지 않음)
 import { healMoveHouse } from './moveday.js'; // 🚚 이사를 끝낸 기록과 가방이 갈라지면 집 선물만 되찾기 (v397 — 순수)
 import { copyJourney, mergeJourney } from './journey.js'; // 🎒 포켓몬 대여행 복사·병합 (v341 — 순수, evolve·items·montypes만 import)
 import { pickGhost, readGhosts, writeGhosts, addGhosts, dropGhost } from './ghosts.js'; // 👻 되살린 백업의 영상 자리 (v361 — 순수·localStorage, import 없음)
@@ -576,7 +577,8 @@ const DAILY_FLAGS = ['goalRewarded', 'hpMissed', 'reviewGolden', 'essayDone'];
 // 🔁 fishRedoKeys: 다시 풀기 한 줄씩 '칸|차례 1·2|맞음|시각' (v387 — 다음 낚시 날 몫·「거듭 틀린 칸」을 이것으로) · 🎚️ fishSteps: 그날 과목 단계 'english:1'·'top:english' (그날 처음 열 때 한 번 적음) ·
 //   🔁 fishRedoWait: 틀린 배운 칸 '칸|단계|문제 글 지문|시각' (Codex 190차 — 다시 열거나 다음 날에도 같은 단계·다른 문제로)
 // 🌀 ssokLands·ssokMedals: 그날 끝까지 한 땅 · 🏅 받은 땅 id (v440, ssokworld.ssokDayDelta — 📤 「다녀온 땅 · 🏅」 · 합집합이라 두 판·두 기기가 같은 땅을 두 번 적지 않는다)
-const DAILY_LISTS = ['reviewStoneKeys', 'favExtraKeys', 'speakFirstKeys', ...SSOK_DAY_LISTS, 'useSlots', 'essaySayKeys', 'fishMathKeys', 'fishRedoKeys', 'fishSteps', 'fishRedoWait', ...SUN_DAY_LISTS, ...ONE_DAY_LISTS, ...KOR_DAY_LISTS, ...PUZZLE_DAY_LISTS];
+// 🎮 gameRounds: 판마다 한 줄 '게임@시작 시각:e·q' (v444, gameday.gameDayDelta — 📤 「🎮 게임별」 · 시작 시각이 판마다 달라 두 기기를 합쳐도 같은 판은 한 번)
+const DAILY_LISTS = ['reviewStoneKeys', 'favExtraKeys', 'speakFirstKeys', ...SSOK_DAY_LISTS, ...GAME_DAY_LISTS, 'useSlots', 'essaySayKeys', 'fishMathKeys', 'fishRedoKeys', 'fishSteps', 'fishRedoWait', ...SUN_DAY_LISTS, ...ONE_DAY_LISTS, ...KOR_DAY_LISTS, ...PUZZLE_DAY_LISTS];
 
 /** 빈 오늘 기록 (모든 수치 0, 모든 플래그 false) */
 export function emptyDaily(date) {

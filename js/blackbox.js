@@ -40,7 +40,7 @@ const VIEW_KO = { home: '🏠 홈', library: '🎬 영어 목록', player: '🎤
 /** 겹친 창 id → 이름 (앞에 뜨는 것부터) */
 export const OVERLAY_KO = [
   ['timeup', '⏳ 잠금'], ['battle', '⚔️ 배틀'], ['rocket', '🚀 로켓단'], ['catch', '🎯 잡기'], ['evolve', '✨ 진화'], ['hatch', '🥚 부화'],
-  ['review', '🔁 복습'], ['puzzle', '🧩 퍼즐'], ['essay', '✍️ 에세이'], ['match', '🔤 단어 잇기'], ['house', '🏡 집'], ['shop', '🛒 상점'], ['market', '🛒 시장'],
+  ['review', '🔁 복습'], ['puzzle', '🧩 퍼즐'], ['essay', '✍️ 에세이'], ['match', '🔤 단어 잇기'], ['game', '🎮 게임기'], ['house', '🏡 집'], ['shop', '🛒 상점'], ['market', '🛒 시장'], // 🎮 v444 — 게임기는 집 위에 뜬다
   ['shadow-overlay', '🗣 따라 말하기'], ['pn-arrive', '🐾 음악 포켓몬 옴'], ['pn-intro', '🐾 음악 안내'],
   ['en-test', '📝 영상 시험'], // v430 — 플레이어 위 불투명 창 (영상 중 나가짐을 가를 때 시험 창이었는지)
 ];
@@ -95,6 +95,7 @@ export function crashOf(beat, o = {}) {
     scene: str(beat.scene, 80), // 그 화면이 알려 준 「지금 무엇을 하나」 (v407 · 🎹 음악 — 곡·치기/듣기·연주 중·그림판 크기)
     dm: Math.max(0, num(beat.dm)), // 기기 RAM GB (Chrome 어림 navigator.deviceMemory · v407)
   };
+  if (str(beat.scr, 24)) ev.scr = str(beat.scr, 24); // 화면 크기·배율 (v444 — 태블릿이 1024×600인지 640인지 · 옛 박동엔 칸이 없다)
   if (o.discarded && !beat.vis) ev.discarded = 1;
   // 끝나기 전 일 — 「끝나기 N초 전」(마지막 박동 때부터 한 시간 안 · v426)
   const t = beat.t && typeof beat.t === 'object' ? beat.t : {};
@@ -154,6 +155,7 @@ export function crashLine(c) {
   if (num(c.heap) > 0) parts.push(`메모리 ${Math.round(num(c.heap))}${num(c.heapMax) > 0 ? `/${Math.round(num(c.heapMax))}` : ''} MB`);
   if (num(c.nodes) > 0) parts.push(`요소 ${Math.floor(num(c.nodes)).toLocaleString('en-US')}`);
   if (num(c.dm) > 0) parts.push(`기기 RAM 약 ${num(c.dm)} GB`);
+  if (str(c.scr, 24)) parts.push(`화면 ${str(c.scr, 24)}`);
   if (str(c.err, 120)) parts.push(`마지막 오류 "${str(c.err, 120)}"`);
   if (str(c.ver, 12)) parts.push(str(c.ver, 12));
   // v426 — 끝나기 전 일(가까운 것부터) · 최근 숨음 · 메모리 흐름 · 다음 창(간격과 열린 방식)
@@ -225,6 +227,18 @@ export function sceneOf(view) {
   if (!fn) return '';
   try { return str(String(fn() || ''), 80); } catch { return ''; }
 }
+/** 화면과 떠 있는 창들이 건 줄을 차례로 (v444 — 🎮 게임기는 창이라 'game'에 건다) · 빈 줄은 빼고 · 80자 */
+export function sceneLine(ids) {
+  return str((Array.isArray(ids) ? ids : []).map(sceneOf).filter(Boolean).join(' · '), 80);
+}
+/** 화면 크기·배율 꼬리표 (순수 · v444) — 1024×600 ×1.5 · 배율을 모르면 크기만 · 크기가 깨졌으면 '' */
+export function screenTag(w, h, dpr) {
+  const W = Math.round(Number(w));
+  const H = Math.round(Number(h));
+  if (!Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0) return '';
+  const k = Math.round((Number(dpr) || 0) * 100) / 100;
+  return Number.isFinite(k) && k > 0 ? `${W}×${H} ×${k}` : `${W}×${H}`;
+}
 
 function readJson(key) {
   try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
@@ -245,8 +259,10 @@ function snapshot() {
     beat.title = t ? String(t.textContent || '').slice(0, 80) : '';
     if (v) { beat.vt = Math.floor(Number(v.currentTime) || 0); beat.play = v.paused ? 0 : 1; }
   }
-  const scene = sceneOf(view);
+  const scene = sceneLine([view, ...beat.over]);
   if (scene) beat.scene = scene;
+  const scr = typeof window !== 'undefined' ? screenTag(window.innerWidth, window.innerHeight, window.devicePixelRatio) : ''; // 화면 크기·배율 (v444)
+  if (scr) beat.scr = scr;
   const dm = typeof navigator !== 'undefined' && Number(navigator.deviceMemory);
   if (dm > 0) beat.dm = dm;
   const m = typeof performance !== 'undefined' && performance.memory;

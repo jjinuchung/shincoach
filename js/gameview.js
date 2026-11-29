@@ -33,6 +33,8 @@ import { ROSTER, ensureArt, ensureCast, artUrl, characterUrl, fullArt } from './
 import { typeOf, movesOf } from './battle.js';
 import { sfx, unlock } from './sfx.js';
 import { gameMusicStart, gameMusicStop, gameMusicWake, toggleGameMusic, gameMusicOn, gameMusicAllowed } from './gamebgm.js'; // 🎵 게임 음악 (v335)
+import { gameDayDelta, gameSceneLine } from './gameday.js'; // 🎮 게임별 판 수 · 🛑 장면 말 (v444 — 순수)
+import { setScene } from './blackbox.js'; // 🛑 앱이 꺼진 때 「게임기에서 무엇을 하나」 (v444)
 
 /** 🎮 게임기 가구 id (house.js) */
 export const GAME_DEVICE = 'f_game';
@@ -89,8 +91,10 @@ export function dailyNow() {
 // ───────────────────── 게임기 화면 ─────────────────────
 
 // seq: 열 때마다 +1 — 닫은 뒤에 끝난 판·저장이 화면을 다시 그리지 않게 · run: 돌고 있는 판 { done, stop } · sum: 이번에 논 것(방 장면에 넘긴다)
-// quiet: 배경 음악 없는 게임(GAMES quiet — 🧠)을 하는 중 — 🎵 단추를 숨긴다 (v346)
-const ui = { box: null, open: false, seq: 0, busy: false, view: 'pick', msg: '', ctx: null, resolve: null, run: null, sum: null, lastFocus: null, quiet: false };
+// quiet: 배경 음악 없는 게임(GAMES quiet — 🧠)을 하는 중 — 🎵 단추를 숨긴다 (v346) · game: 마지막으로 시작한 게임 id (🛑 장면 말 — v444)
+const ui = { box: null, open: false, seq: 0, busy: false, view: 'pick', msg: '', ctx: null, resolve: null, run: null, sum: null, lastFocus: null, quiet: false, game: '' };
+// 🛑 블랙박스 (v444) — 게임기가 떠 있으면 「🏃 파트너 달리기 판 중」처럼 · 닫혀 있으면 ''
+setScene('game', () => (ui.open ? gameSceneLine(ui.view, ui.game) : ''));
 
 /** index.html의 #game (없으면 만든다) */
 function ensureBox() {
@@ -455,6 +459,12 @@ function diffScene() {
 function wideCard(on) {
   const card = ui.box && ui.box.querySelector('.gm-card');
   if (card) card.classList.toggle('is-wide', !!on);
+  // 🎮 큰 놀이판 (v444) — 판 화면 동안만 화면 전체(.gm.is-play · 고르기·끝 화면은 지금 카드) · 부르는 네 곳이 모두 view·open을 바꾼 바로 뒤라 여기서 가른다 ·
+  //   startRound에선 R.run 앞 — 재는 게임 아홉이 시작할 때 판 폭을 잰다 · 밑의 집·홈은 안 그린다(body.is-gaming — visibility만)
+  const play = !!(ui.open && ui.view === 'play');
+  if (ui.box) ui.box.classList.toggle('is-play', play);
+  if (play && card) card.scrollTop = 0; // 고르기 목록을 내려서 골랐어도 판은 맨 위부터
+  if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('is-gaming', play);
 }
 
 /**
@@ -511,6 +521,7 @@ async function startRound(id) {
       return;
     }
     ui.msg = '';
+    ui.game = id;
     ui.view = 'play';
     wideCard(g.wide);
     ui.quiet = !!g.quiet;
@@ -520,16 +531,23 @@ async function startRound(id) {
     b.appendChild(el('p', 'gm-play-title', `${g.emoji} ${g.ko}`));
     const stage = el('div', 'gm-stage');
     b.appendChild(stage);
+    stage.dataset.game = id; // 🎮 게임마다 판 크기 (v444 · css .gm-stage[data-game]) — 판이 재기 전에
+    const t0 = Date.now(); // 🎮 이 판의 시작 시각 — 📤 게임별 판 수 열쇠 (v444)
     const run = R.run(stage, { ...prep, hero: ctx.hero });
     started = true;
     ui.run = run;
     tune = g.quiet ? 0 : gameMusicStart(id, typeof run.music === 'function' ? run.music : null); // 🎵 (v335) — 끝·⏰는 run.music()이 알린다 · quiet 게임(🧠)은 틀지 않는다 (v346)
+    // 🎮 게임별 판 수 — 시작 줄(v444 · 🔍 Codex 256차 P2) · 판 시작을 늦추지 않게 기다리지 않는다 · 끝 줄이 끝내 없으면 📤 「끝 기록 없는 판」(판 도중 창이 꺼진 판)
+    const sd = gameDayDelta(id, t0, 's');
+    if (sd) applyDailyDelta(day, sd).then((d) => { if (d) adoptDaily(d); }, () => { /* 📤 시작 줄만 빠진다(끝 줄로 센다) */ });
     const res = await run.done;
     if (tune) gameMusicStop(tune);
     if (ui.run === run) ui.run = null;
     if (res && res.unplayed) { // 🤼 「누구랑?」·🖼️ 「어떤 포켓몬?」에서 그만둠 — 한 판도 안 했으니 판을 돌려주고 고르기로 (v312 · 💗·최고 기록도 없음)
       started = false;
       await giveBack();
+      const ud = gameDayDelta(id, t0, 'u'); // 🎮 돌려받은 판 — 📤 게임별에서 뺀다(시작 줄은 이미 적혔다 · v444)
+      if (ud) { try { const d = await applyDailyDelta(day, ud); if (d) adoptDaily(d); } catch { /* 드묾 — 📤에 「끝 기록 없는 판」 하나로 남는다 */ } }
       if (live() && res.msg) ui.msg = res.msg; // 🖼️ 그림을 못 펼쳤으면 고르기 화면에 한 줄 (v339)
       if (live()) { ui.busy = false; renderPick(); }
       return;
@@ -537,6 +555,10 @@ async function startRound(id) {
     // 여기부터는 닫혔어도 이 판을 정산한다 (집을 닫아 끝난 판도 점수·💗를 남긴다)
     sum.played += 1;
     sum.score = Math.max(sum.score, res.score); // 방 장면엔 이번에 가장 잘한 판 (도중에 그만둔 마지막 판이 아니라)
+    // 🎮 게임별 판 수 — 끝 줄(v444 · 돌려준 판은 위에서 이미 나감) · 판을 쓴 날 · 끝까지 = quit 아님(🗺️ 깃대·🌀 보스 쪽을 보는 잠깐의 ✕도 끝까지 —
+    //   🌀는 땅 결과로 · 다만 ssokPlays는 저장된 판만이라 저장 실패·150초 안전망 끝 판은 이 줄에만 끝까지)
+    const gd = gameDayDelta(id, t0, !res.quit || !!res.land);
+    if (gd) { try { const d = await applyDailyDelta(day, gd); if (d) adoptDaily(d); } catch { /* 📤 한 줄만 빠진다 */ } }
     let end = null;
     try { end = await gameEnd(ctx.roomId, ctx.u, id, res.score, g.clock ? res.sec || 0 : 0, res.land || null); } catch { end = null; } // ⏱️ 다 맞춘 시간 (v339 — 그만둔 판은 sec 없음) · 🌀 쏙쏙 땅 결과 (v440 — 다른 게임은 null)
     if (end && end.ok) sum.r = { ...end, heart: !!(end.heart || (sum.r && sum.r.heart)) };

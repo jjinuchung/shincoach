@@ -119,6 +119,18 @@ test('🛑 박동 — 음악 화면이면 건 한 줄을 적는다 · 기기 RAM
   assert.deepEqual([h.beat().view, h.beat().over], ['home', []]);
 });
 
+test('🛑 박동 (v444) — 화면 크기·배율 = 창 너비×높이 ×배율 · 창 값이 없으면 칸 없음', () => {
+  const a = boxWith({ window: { addEventListener() {}, innerWidth: 1024, innerHeight: 600, devicePixelRatio: 1.5 } }, true);
+  a.run('initBlackbox()');
+  assert.equal(a.beat().scr, '1024×600 ×1.5');
+  const b = boxWith({ window: { addEventListener() {}, innerWidth: 600, innerHeight: 1024 } }, true);
+  b.run('initBlackbox()');
+  assert.equal(b.beat().scr, '600×1024', '배율을 모르면 크기만 · 세로 화면은 세로대로');
+  const c = boxWith({}, true);
+  c.run('initBlackbox()');
+  assert.equal('scr' in c.beat(), false, '창 크기를 모르면 칸 없음');
+});
+
 // ───────────────────── 화면 — 가짜 화면으로 pianoview.js를 직접 ─────────────────────
 
 const all = [];

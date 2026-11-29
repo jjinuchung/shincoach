@@ -564,6 +564,38 @@ test('🗺️ 화면 (🔍 Codex 137차 #3) — 「🚩 도착!」을 보여 주
   assert.equal(w.st.over, first, '한 번만');
 });
 
+test('🗺️ 화면 (v444 · 🔍 Codex 256차 P2) — 깃대에 닿은 뒤 「🚩 도착!」이 뜨기 전 0.9초 안의 ✕도 도착한 판(quit:false · 📤 게임별 「끝까지」) · 점수 그대로', async (t) => {
+  // 같은 씨앗으로 한 번 끝까지 달려 「🚩 도착!」이 뜨는 걸음 수를 재고, 둘째 판은 그보다 0.45초 앞(깃대에 닿은 뒤)에서 그만둔다 (가짜 시계는 시험마다 하나 — 판마다 작은 시험)
+  let k = 0;
+  await t.test('도착까지 걸음 수', async (st) => {
+    const w = world(st, (stage) => runAdv(stage, { rng: seeded(4) }));
+    const banner = w.stage.children[0].children[4];
+    w.adv(900);
+    while (banner.textContent !== '🚩 도착!' && k < 3000) { w.adv(50); k += 1; }
+    w.h.stop();
+    await w.flush();
+    assert.ok(k > 20 && k < 3000, `도착까지 ${k}걸음`);
+  });
+  await t.test('깃대에 닿은 뒤 ✕', async (st) => {
+    const w = world(st, (stage) => runAdv(stage, { rng: seeded(4) }));
+    const banner = w.stage.children[0].children[4];
+    w.adv(900);
+    for (let i = 0; i < k - 9; i++) w.adv(50);
+    assert.notEqual(banner.textContent, '🚩 도착!', '아직 깃대에서 잠깐 보는 중');
+    w.h.stop();
+    await w.flush();
+    assert.ok(w.st.over && w.st.over.quit === false && w.st.over.score >= 1, `도착한 판 (${JSON.stringify(w.st.over)})`);
+  });
+  await t.test('깃대 전 ✕', async (st) => {
+    const w = world(st, (stage) => runAdv(stage, { rng: seeded(4) }));
+    w.adv(900);
+    for (let i = 0; i < k - 40; i++) w.adv(50);
+    w.h.stop();
+    await w.flush();
+    assert.equal(w.st.over.quit, true, '깃대 전(2초 앞)의 ✕는 그대로 그만둔 판');
+  });
+});
+
 test('🗺️ 화면 — 「준비!」 때 그만두면 길도 안 그리고 듣기를 뗀다 · 숨은 동안 멈췄다가 그대로 이어서 · 그림이 없으면 🐦·코드 그림', async (t) => {
   const w = world(t, (stage) => runAdv(stage, { rng: seeded(4) }));
   w.adv(300);

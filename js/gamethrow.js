@@ -224,8 +224,8 @@ function el(tag, cls, text) {
   if (text !== undefined) e.textContent = text;
   return e;
 }
-/** 볼을 이만큼(px)까지만 손가락을 따라 끌린다 */
-const DRAG_MAX_PX = 60;
+/** 볼을 이만큼(칸)까지만 손가락을 따라 끌린다 — 판 폭 100칸 · 지금 판(399px)에서 약 60px (v444 — 큰 놀이판에서도 세기를 보는 감이 같게 · 전엔 60px 고정) */
+const DRAG_MAX_U = 15;
 
 /**
  * 한 판 돌리기 → { done: Promise<{ score, quit }>, stop(), music() }
@@ -442,7 +442,8 @@ export function runThrow(stage, o = {}) {
     let dx = (Number(e.clientX) || 0) - drag.x0;
     let dy = (Number(e.clientY) || 0) - drag.y0;
     const len = Math.hypot(dx, dy);
-    if (len > DRAG_MAX_PX) { dx = (dx / len) * DRAG_MAX_PX; dy = (dy / len) * DRAG_MAX_PX; }
+    const max = DRAG_MAX_U * unit;
+    if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }
     ballTo(BALL.x + dx / unit, BALL.y + dy / unit);
   }
   function up(e) {

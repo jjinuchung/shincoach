@@ -675,7 +675,8 @@ export function runAdv(stage, o = {}) {
     document.removeEventListener('pointercancel', up);
     if (hasWin) window.removeEventListener('resize', measure);
     const score = s ? s.score : 0;
-    if (quit) { settle({ score, quit: true }); return; }
+    // 깃대에 닿은 뒤(s.done) 「🚩 도착!」 전 0.9초 안의 ✕도 도착한 판 — 📤 게임별 「끝까지」 (v444 · 🔍 Codex 256차 P2 · 🚩 뒤 ✕와 같게)
+    if (quit) { settle({ score, quit: !(s && s.done) }); return; }
     banner.textContent = '🚩 도착!';
     banner.classList.add('is-on');
     settleTimer = setTimeout(() => settle({ score, quit: false }), 1100);

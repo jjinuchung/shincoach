@@ -12,6 +12,8 @@ import { openGames, closeGames } from '../js/gameview.js';
 import { gameMusicState } from '../js/gamebgm.js'; // 🎵 게임 음악 (v335)
 import { loadCharacters, characterUrl } from '../js/pokemon.js';
 import { START_LEN } from '../js/gamesimon.js'; // 🧠 첫 줄 길이 (v351 — 넷)
+import { sceneOf } from '../js/blackbox.js'; // 🛑 게임기 장면 한 줄 (v444)
+import { gameDayLine } from '../js/gameday.js'; // 🎮 게임별 판 수 한 줄 (v444)
 
 // ───────────────────── 가짜 화면 (gameview·gametug가 쓰는 만큼) ─────────────────────
 
@@ -406,4 +408,50 @@ test('🧠 v346 — 한 판(진짜 시계): 네 자리 포켓몬 → 반짝인 �
   } finally { closeGames(); }
   const sum = await p;
   assert.equal(sum.played, 1);
+});
+
+test('🎮 v444 큰 놀이판·게임별 판 수 — 판 화면 동안만 is-play·is-gaming(「누구랑?」도) · 판에 data-game · 돌려준 판은 줄 없음 · 한 판은 한 줄(판 도중 ✕ = q) · 끝 화면·고르기·닫기엔 없음 · 🛑 장면 한 줄', async () => {
+  await day();
+  const rounds = () => fakeIdb.get('daily', clockDay()).gameRounds || [];
+  const on = () => [box.classList.contains('is-play'), document.body.classList.contains('is-gaming')];
+  const p = openGames(CTX);
+  assert.deepEqual(on(), [false, false], '고르기');
+  assert.equal(sceneOf('game'), '🎮 고르기');
+  await toChooser();
+  assert.deepEqual(on(), [true, true], '판 화면 — 「누구랑?」도');
+  assert.equal(gmBody.querySelector('.gm-stage').dataset.game, 'tug');
+  assert.equal(sceneOf('game'), '🤼 아빠랑 줄다리기 판 중');
+  xBtn.fire('click');
+  await until(() => gmBody.querySelector('.gm-list'), 4000, '고르기 화면');
+  for (let k = 0; k < 20; k++) await tick();
+  assert.deepEqual(on(), [false, false], '돌려준 뒤 고르기');
+  const back = rounds();
+  assert.equal(back.length, 2, back.join(' '));
+  assert.match(back.join(' '), /^tug@(\d{13}):s tug@\1:u$/, '시작 줄 + 돌려받음 줄(같은 판)');
+  assert.equal(gameDayLine({ gameRounds: back }), '', '돌려받은 판은 📤에 없음');
+  await toChooser();
+  gmBody.querySelector('.gu-who.is-meowth').fire('click');
+  await until(() => gmBody.querySelector('.gu.is-go'), 3000, '시작');
+  assert.deepEqual(on(), [true, true]);
+  assert.ok(rounds().some((x) => /^tug@\d{13}:s$/.test(x) && !back.includes(x)), '판이 시작되면 시작 줄 — 여기서 앱이 꺼지면 「끝 기록 없는 판」');
+  assert.equal(gameDayLine({ gameRounds: rounds() }), '🎮 게임별: 🤼 아빠랑 줄다리기 1판(끝까지 0), 끝 기록 없는 판 1(🤼)', '끝 줄이 오기 전');
+  xBtn.fire('click'); // 판 도중 그만둠 — 한 판 정산
+  await until(() => gmBody.querySelector('.gm-end'), 4000, '끝 화면');
+  assert.deepEqual(on(), [false, false], '끝 화면은 지금 카드 그대로(v445 때 키움)');
+  assert.equal(sceneOf('game'), '🤼 아빠랑 줄다리기 끝 화면');
+  assert.equal(rounds().length, 4, rounds().join(' '));
+  assert.equal(gameDayLine({ gameRounds: rounds() }), '🎮 게임별: 🤼 아빠랑 줄다리기 1판(끝까지 0)', '판 도중 ✕ = q');
+  closeGames();
+  await p;
+  assert.deepEqual(on(), [false, false], '닫기');
+  assert.equal(sceneOf('game'), '', '닫으면 장면 줄 없음');
+  // 판 도중 게임기를 닫아도(집을 닫음) 그 판의 끝 줄은 남는다 — 정산과 같게(🔍 내부 리뷰)
+  const p2 = openGames(CTX);
+  await toChooser();
+  gmBody.querySelector('.gu-who.is-meowth').fire('click');
+  await until(() => gmBody.querySelector('.gu.is-go'), 3000, '시작');
+  closeGames();
+  await p2;
+  await until(() => gameDayLine({ gameRounds: rounds() }) === '🎮 게임별: 🤼 아빠랑 줄다리기 2판(끝까지 0)', 4000, '닫은 판의 끝 줄');
+  assert.deepEqual(on(), [false, false]);
 });
