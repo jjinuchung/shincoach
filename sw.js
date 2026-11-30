@@ -1,7 +1,7 @@
 // 서비스워커: 앱 셸(HTML/CSS/JS/아이콘)을 버전별로 통째로 캐시 → 오프라인 실행 + 홈 화면 설치
 // ★ 코드를 수정해 배포할 때마다 CACHE_VERSION을 올릴 것 (안 올리면 기기에 예전 코드가 남음)
 // 전략: 앱 셸은 cache-first (한 버전의 파일이 항상 함께 제공되어 새 HTML + 옛 JS 섞임 방지)
-const CACHE_VERSION = 'v444';
+const CACHE_VERSION = 'v445';
 const CACHE_PREFIX = 'shincoach-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const APP_SHELL = [
@@ -85,8 +85,8 @@ const APP_SHELL = [
   './js/gamessok.js', // 🌀 쏙쏙! 파트너 모험 (v373)
   './js/ssokworld.js', // 🌀 쏙쏙 여섯 땅 — 땅 표·진행 (v440)
   './js/gameday.js', // 🎮 게임별 판 수 · 게임기 장면 말 (v444)
-  './js/ztera.js', // ⚡ Z기술 표 · ⚔️ 배틀 하루 칸 (Z 판)
-  './js/tera.js', // 💎 테라스탈 규칙 (테라 판)
+  './js/ztera.js', // ⚡ Z기술 표 · ⚔️ 배틀 하루 칸 (v445 · Z 판)
+  './js/tera.js', // 💎 테라스탈 규칙 (v445 · 테라 판)
   './js/gamesong.js', // 🎵 게임 음악 — 곡·소리 (v335)
   './js/gamebgm.js', // 🎵 게임 음악 — 틀고 멈추기 (v335)
   './coach/korean/nonsul.json',
