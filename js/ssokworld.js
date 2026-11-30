@@ -1,6 +1,6 @@
 // 🌀 쏙쏙 여섯 땅 여행 — 땅 표와 진행 규칙 (v440 · 2026-11-26 아버님 「매번 똑같은 스테이지 — 다음 판·적·보스·배경 바뀌게」 →
 // 기본안 「추천대로」 → 시안 「이대로」) · 순수 — 아무것도 import하지 않는다(homeplay·db·upload·gameview가 함께 부른다)
-// 한 판(60초) = 한 땅 · 🌿 풀밭(v373 판 그대로) → 🌊 바다(v440) → 🌋 화산 → ⛰️ 산 → ☁️ 하늘 → 🏭 로켓단 기지(뒤 판에서 한 줄씩)
+// 한 판(60초) = 한 땅 · 🌿 풀밭(v373 판 그대로) → 🌊 바다(v440) → 🌋 화산(🌋 판) → ⛰️ 산 → ☁️ 하늘 → 🏭 로켓단 기지(뒤 판에서 한 줄씩)
 // 끝까지 하면(보스를 이기든 로켓단이 도망가든) 다음 땅이 열린다 · 보스를 이기면 그 땅에 🏅 · ✕로 그만둔 판은 안 센다 · 막히는 땅이 없다
 // 아이 화면엔 땅 이름·그림·🏅만 — 「2/6」 「남은 땅」 「다음은 ○○」 같은 셈 글은 쓰지 않는다(셈은 📤에만)
 //
@@ -14,7 +14,8 @@
  * 땅 — id(소문자 · 열쇠에 붙는다) · 그림 글자 · 이름 · boss = 🤖 BOSS 덧씌울 수치(빈 것 = 풀밭과 같은 수치) · bossEmoji(길·체력 막대 끝) ·
  * appear = 보스가 나타날 때 글 · type = 보스 포켓몬 타입(null = 배지 없음) · typeEmoji = 가슴 배지 · sup = 맞으면 ×2인 능력 id(journey.CHART로 시험이 대조) ·
  * forced = 정해 둔 자리 덧씌움(FORCED) · friendIds = 우리에 갇힌 친구를 먼저 고를 포켓몬(그 땅 타입 · 시험이 MON_TYPES로 대조) ·
- * badge = 보스 그림 안 배지 자리(%) · ballZap = 셋째마다 굴리는 못 빨아들이는 것이 찌리리공인가(맞으면 「찌릿!」)
+ * badge = 보스 그림 안 배지 자리(%) · ballZap = 셋째마다 굴리는 못 빨아들이는 것이 찌리리공인가(맞으면 「찌릿!」) ·
+ * (🌋 판부터 · 없으면 지금 그대로) pitSay = 구덩이에서 피죤이 건너편으로 데려갈 때 피죤 위에 띄우는 짧은 글 · noAbFirst = 첫 조각엔 능력 조각을 안 냄
  */
 export const SSOK_WORLDS = [
   {
@@ -26,10 +27,17 @@ export const SSOK_WORLDS = [
     id: 'sea', emoji: '🌊', ko: '바다', boss: {}, bossEmoji: '🚢', appear: '🚢 로켓단 잠수함이 나타났다!',
     type: 'water', typeEmoji: '💧', sup: ['elec'], forced: { 1: 'elec' }, friendIds: [7, 54, 60, 79, 158, 183], badge: [30, 69], ballZap: false,
   },
+  {
+    // 🌋 판 — 🔥 불꽃 보스 ← 💧·🪨 굉장 · 체력 12(🌊보다 조금 더 버팀) · 둘째 조각은 늘 💧 물 메카 + 불기둥 하나(hose) · 아홉째는 불기둥 셋 줄(vent3) ·
+    //   첫 조각엔 능력 조각을 안 냄(noAbFirst — 💧 메카를 빈손으로 만나게) · 용암 구덩이는 엔진 그대로 · 구덩이 글만 pitSay
+    id: 'fire', emoji: '🌋', ko: '화산', boss: { hp: 12 }, bossEmoji: '⛏️', appear: '⛏️ 로켓단 드릴 탱크가 나타났다!',
+    type: 'fire', typeEmoji: '🔥', sup: ['water', 'rock'], forced: { 1: 'hose', 8: 'vent3' }, friendIds: [4, 155], badge: [38, 57], ballZap: false,
+    pitSay: '앗 뜨거!', noAbFirst: true,
+  },
 ];
 export const SSOK_WORLD_IDS = SSOK_WORLDS.map((w) => w.id);
 /** 능력 id → 포켓몬 타입 (상성 시험용 · 능력 id는 gamessok ABILITIES) */
-export const SSOK_AB_TYPE = { fire: 'fire', elec: 'electric', rock: 'rock' };
+export const SSOK_AB_TYPE = { fire: 'fire', elec: 'electric', rock: 'rock', water: 'water' };
 /** v440 진행을 한 번이라도 적었다는 표지 열쇠 — 이 뒤로는 옛 기록(ssokh)을 풀밭으로 읽지 않는다 */
 export const SSOK_MARK = 'ssokv';
 /** 옛 쏙쏙 최고 기록 열쇠 (homeplay recKey('ssok')) */

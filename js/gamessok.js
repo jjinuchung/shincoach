@@ -14,6 +14,8 @@
 //   🔒 로켓단 우리(한 판에 셋 · 별·기술·번개로 맞히면 열림 · 우리 앞에 늘 보통 메카 하나 = 뱉을 별) → 갇혔던 포켓몬이 친구가 되어 뒤따라옴(셋까지 ·
 //   1·2세대 작은 포켓몬 20마리 가운데 · 도감엔 안 듦) → 🤖 보스에서 친구마다 한 번 몸통박치기(1칸) ·
 //   🔴 큰 몬스터볼 머금기(디스커버리의 「머금기」를 우리 물건으로) — 빨아들이면 3초 동안 데굴데굴 빨리 굴러가며 메카·덤불·금 간 바위·우리를 부수고 연다(그동안 안 다침)
+// 🌋 화산 (🌋 판 · 2026-11-29 아버님 「쏙쏙 다음 땅 기본안 만들어」 → 「추천대로」) — 💧 물(넷째 능력 · 둘째 조각 메카에서만 · 줄 선 것을 뚫는 물줄기) ·
+//   🔥 불기둥(1.5초 켜짐 · 2.5초 꺼짐 · 켜진 때 닿으면 꽈당 + 그 기둥 꺼짐 · 💧로 끄면 ✨ · 벽이 아니다) · 용암 구덩이(엔진은 지금 구덩이 그대로)
 //
 // 위쪽(엔진)은 순수 — 시각(ms)과 rng만 받는다(길은 시작할 때 rng로 한 번 만든다 · node 시험이 가짜 시계로 끝까지) · 아래쪽(runSsok)이 화면
 // 자리는 🗺️ 대모험과 같은 "칸"(화면 너비 100칸 · 높이 64칸 · y는 아래에서 위로 · 땅 윗면 8) · 누름은 다음 걸음(16ms)에 한다(s.act)
@@ -59,6 +61,20 @@ export const SHOT_RANGE = 60;
 export const ZAP_RANGE = 50;
 /** ⚡ 몸 둘레 번개가 닿는 넓이(칸 — 몸 둘레로) */
 export const ZAP_RING = 8;
+/** 💧 물줄기 (🌋 판) — 빠르기(칸/초 · 가장 빠름) · 날아가는 끝(칸 — 싸움터에 선 입에서 보스까지 앞끝 37칸이라 닿는다) */
+export const WATER_V = 70;
+export const WATER_RANGE = 44;
+/**
+ * 🔥 불기둥 (🌋 판) — 켜짐·꺼짐(ms · 한 바퀴 4초 · 판 시작 t0부터 셈해 저장하지 않는다) ·
+ * 화면 알림 — 켜짐·꺼짐이 끝나기 이만큼(ms) 전부터 모습만 바뀐다(판정은 그대로 · 그림 = 판정)
+ */
+export const FLAME = { on: 1500, off: 2500 };
+export const FLAME_WARN_MS = 400;
+/**
+ * 🔥 잇달아 꽈당 막기 (🌋 판 · 내부 리뷰) — 켜진 기둥에 닿거나 🐦 피죤이 구덩이 건너편에 내려놓으면 그 앞 이만큼(칸) 안의 기둥도 꺼진다(김이 보인다 · 그림 = 판정)
+ * (셋 줄에선 1초 꽈당만큼 늦어져 둘째 기둥이 아직 켜져 있어 안 누르는 판 25%가 두 번 넘어졌고 · 용암 구조 뒤 17칸 기둥은 누르는 때가 흩어진 아이에게 위상과 상관없이 40%쯤 닿았다)
+ */
+export const FLAME_CALM_LEN = 24;
 /**
  * 기술 사이(ms — 🪨는 더 길게: 돌인 동안은 안 다쳐서, 짧으면 늘 돌이었다) · 🪨 돌인 동안(ms — 걷기는 그대로: 멈추면 바위를 잇달아 누를 때 판이 100초를 넘었다) ·
  * 공중에서 돌이 되면 떨어지는 빠르기
@@ -69,13 +85,18 @@ export const STONE_MS = 600;
 export const STONE_FALL = 150;
 /** 꽈당하거나 내려놓아 튀어나간 능력 별 — 이 안에(ms) 빨아들이거나 닿으면 돌아온다 */
 export const LOST_MS = 3000;
-/** 능력 — 포켓몬 타입 셋 · emoji는 떠오르는 글에만(🪨는 옛 기기 글꼴에 없을 수 있어 그림은 화면의 abIcon이 그린다) */
+/**
+ * 능력 — 포켓몬 타입 · emoji는 떠오르는 글에만(🪨는 옛 기기 글꼴에 없을 수 있어 그림은 화면의 abIcon이 그린다) ·
+ * 💧 물(🌋 판 — 기술 이름 물대포 · 화면엔 타입 이름 「물」)은 🌋 둘째 조각(hose) 메카에서만 — 줄 선 것을 뚫는 굵은 물줄기
+ */
 export const ABILITIES = {
   fire: { emoji: '🔥', ko: '불꽃' },
   elec: { emoji: '⚡', ko: '전기' },
   rock: { emoji: '', ko: '바위' },
+  water: { emoji: '💧', ko: '물' },
 };
-const AB_IDS = Object.keys(ABILITIES);
+/** 무작위로 고르는 능력 — 💧는 넣지 않는다(Object.keys로 두면 🌿·🌊 길의 능력 메카가 바뀐다 · 시험이 해시로 지킨다) */
+const AB_IDS = ['fire', 'elec', 'rock'];
 /** 물건 — 크기(칸) · ⭐ (움직이는 것은 빠르기도) · bolt/ball = 보스가 굴리는 볼트·찌리리공 · ab = 튀어나간 능력 별 */
 export const SSOK_KINDS = {
   berry: { w: 5, h: 5, pts: 1 },
@@ -91,6 +112,8 @@ export const SSOK_KINDS = {
   star: { w: 5, h: 5 },
   fire: { w: 5, h: 4 },
   rock: { w: 6, h: 6 },
+  water: { w: 8, h: 6 }, // 💧 물줄기 (🌋 판) — 🔥보다 굵게
+  flame: { w: 4, h: 16, pts: 0 }, // 🔥 불기둥 (🌋 판) — 몸(9×11)보다 높게 · 기둥 ⭐0(💧로 끄면 ✨ 금 열매 ⭐3)
   cage: { w: 8, h: 10, pts: 3 }, // 🔒 로켓단 우리 — 그루터기처럼 막는다(밟고 넘을 수도) · 열면 친구 ⭐3
   mball: { w: 9, h: 9, pts: 0 }, // 🔴 큰 몬스터볼 — 길에 놓여 있다(막지 않는다) · 빨아들이면 머금고 데굴데굴
 };
@@ -170,6 +193,15 @@ export const CHUNKS = [
   //   섬은 9칸(빠진 자리가 앞 구덩이 끝+ME.w 안이면 구조가 앞 구덩이 건너편 = 같은 섬으로 되돌려 고리가 된다 — 5.5칸보다 넓게)
   { id: 'pier', lv: 0, world: 'sea', len: 56, make: (c) => { c.pit(8, 48); for (const dx of [8, 21, 34]) c.solid(dx, 9, 0); for (const dx of [12, 25, 38]) c.item('berry', dx, GROUND + 2); c.mecha(30, 22, 40); } },
   { id: 'stones', lv: 1, world: 'sea', len: 70, make: (c) => { for (const a of [8, 27, 46]) { c.pit(a, a + 10); c.item('berry', a + 2, GROUND + 12); } } },
+  // 🌋 화산 조각 (🌋 판) — rng를 쓰지 않는다 · 불기둥 위상(ms)은 여기 고정(판 시작부터 셈) · 배우기(hose) → 응용(vent·lavavent) → 놀라움(vent3)
+  //   hose·vent3 = 정해 둔 자리 전용(🌋 땅 표 forced) — ab 칸이 없어 풀밭·바다의 둘째 자리 고르기에 끼지 않는다
+  //   vent3 = 셋이 10칸씩 · 위상을 걷는 0.769초(10칸 ÷ 13칸/초)씩 늦춰 「같이 감」(걷는 아이에게 셋이 같은 모습) — 💧 한 방이면 셋 다
+  //   위상은 진짜 엔진에 박자가 늘 같은 손 흉내(안 누름·가끔·0.5초·0.3초 늦음 · 300판)를 돌려 골랐다 — 한 조각 꽈당 ≤ 50%(hose 0이면 가끔 누르는 손 52% → 3000)
+  //   누르는 때가 흩어진 진짜 아이에겐 위상 효과가 작다 — 셋 줄 잇단 꽈당 · 용암 구조 바로 뒤 꽈당은 위상이 아니라 FLAME_CALM_LEN(앞 기둥도 꺼짐)으로 막는다
+  { id: 'hose', lv: 0, forced: true, len: 64, make: (c) => { c.mecha(26, 16, 30, 'water'); c.flame(50, 3000); } },
+  { id: 'vent', lv: 1, world: 'fire', len: 50, make: (c) => { c.flame(30, 1000); c.item('berry', 27, GROUND + 21); c.item('berry', 33, GROUND + 21); } },
+  { id: 'lavavent', lv: 2, world: 'fire', len: 64, make: (c) => { c.pit(8, 24); c.flame(42, 1000); } },
+  { id: 'vent3', lv: 2, forced: true, len: 64, make: (c) => { c.flame(20, 0); c.flame(30, 3231); c.flame(40, 2462); } },
 ];
 /** 조각 차례의 어려움 — 처음 셋은 쉬운 것 · 다섯째까지 보통 · 그 뒤 어려운 것도 */
 export function chunkLevel(i) {
@@ -202,7 +234,7 @@ export function ssokFriendPick(rng = Math.random, k = FRIEND_MAX, prefer = null)
  */
 export function ssokStage(rng = Math.random, ids = null, world = null) {
   const W = ssokWorld(world);
-  const st = { len: 0, arenaX: 0, pits: [], ground: [], solids: [], blocks: [], fruits: [], mechas: [], drones: [], volts: [], cages: [], mballs: [], chunks: [], seq: 0, world: W.id, boss: { ...BOSS, ...(W.boss || {}), sup: [...W.sup] } };
+  const st = { len: 0, arenaX: 0, pits: [], ground: [], solids: [], blocks: [], fruits: [], mechas: [], drones: [], volts: [], cages: [], mballs: [], chunks: [], seq: 0, world: W.id, boss: { ...BOSS, ...(W.boss || {}), sup: [...W.sup] }, flames: [] };
   const forced = W.forced ? { ...FORCED, ...W.forced } : FORCED;
   const here = (c) => !c.world || c.world === W.id; // 그 땅에서 나오는 조각 — 땅 표시가 없는 조각은 모든 땅
   const maker = (x0) => ({
@@ -215,6 +247,7 @@ export function ssokStage(rng = Math.random, ids = null, world = null) {
     volt: (dx) => { const k = SSOK_KINDS.volt; st.volts.push({ n: ++st.seq, x: x0 + dx, y: GROUND, w: k.w, h: k.h }); },
     cage: (dx) => { const k = SSOK_KINDS.cage; st.cages.push({ n: ++st.seq, x: x0 + dx, y: GROUND, w: k.w, h: k.h, fi: st.cages.length }); }, // fi = 몇째 친구
     mball: (dx) => { const k = SSOK_KINDS.mball; st.mballs.push({ n: ++st.seq, x: x0 + dx, y: GROUND, w: k.w, h: k.h }); },
+    flame: (dx, ph = 0) => { const k = SSOK_KINDS.flame; st.flames.push({ n: ++st.seq, x: x0 + dx, y: GROUND, w: k.w, h: k.h, ph }); }, // 🔥 ph = 위상(ms)
   });
   let x = START_LEN;
   let prev = '';
@@ -224,7 +257,8 @@ export function ssokStage(rng = Math.random, ids = null, world = null) {
     if (!ch) {
       const lv = chunkLevel(i);
       const f = forced[i];
-      const pool = f === 'ab' ? CHUNKS.filter((c) => c.ab && here(c)) : f ? CHUNKS.filter((c) => c.id === f) : CHUNKS.filter((c) => !c.forced && here(c) && c.lv <= lv && c.id !== prev);
+      // noAbFirst(🌋) — 첫 조각엔 능력 조각을 안 낸다(🔥를 든 채 💧 메카를 만나면 빨아들이지 못한다) · rng는 자리마다 한 번 그대로
+      const pool = f === 'ab' ? CHUNKS.filter((c) => c.ab && here(c)) : f ? CHUNKS.filter((c) => c.id === f) : CHUNKS.filter((c) => !c.forced && here(c) && c.lv <= lv && c.id !== prev && !(i === 0 && W.noAbFirst && c.ab));
       const weighted = f ? pool : pool.flatMap((c) => Array((c.lv === lv ? 2 : 1) * (c.world ? 2 : 1)).fill(c));
       const r = Number(rng());
       ch = weighted[Math.min(weighted.length - 1, Math.max(0, Math.floor((r >= 0 && r < 1 ? r : 0) * weighted.length)))];
@@ -262,9 +296,10 @@ export function ssokStart(now, rng = Math.random, ids = null, world = null) {
     volts: stage.volts.map((v) => ({ ...v })),
     cages: stage.cages.map((c) => ({ ...c })),
     mballs: stage.mballs.map((b) => ({ ...b, pull: false })),
+    flames: (stage.flames || []).map((f) => ({ ...f, out: false, wet: false })), // 🔥 out = 판 끝까지 꺼짐(닿음 · 💧) · wet = 💧로 끔
     shots: [], rollers: [], lost: null, zap: null, rollUntil: 0, freed: [],
     boss: null,
-    score: 0, berries: 0, golds: 0, sucked: 0, spits: 0, hits: 0, abilities: 0, moves: 0, opened: 0, stomps: 0, bumps: 0, rescues: 0, helps: 0, bossDmg: 0, rolls: 0,
+    score: 0, berries: 0, golds: 0, sucked: 0, spits: 0, hits: 0, abilities: 0, moves: 0, opened: 0, stomps: 0, bumps: 0, rescues: 0, helps: 0, bossDmg: 0, rolls: 0, doused: 0,
     done: false, win: false, fled: false, doneAt: 0, bossPts: 0,
   };
 }
@@ -276,6 +311,23 @@ export function ssokCam(s) {
 
 /** 🤖 이 판 보스 수치 — 길(stage.boss · v440)에 실린 것 · 시험이 손으로 만든 길엔 없을 수 있어 BOSS로 */
 const bossOf = (s) => (s && s.stage && s.stage.boss) || BOSS;
+
+/** 🔥 불기둥 박자 안 자리(ms · 0 = 켜짐 시작) — 판 시작(t0)부터 셈 · ssokShift가 t0를 밀어 앱을 내렸다 와도 박자 그대로 */
+const flamePhase = (s, f, t) => {
+  const c = FLAME.on + FLAME.off;
+  return (((t - s.t0 + (Number(f.ph) || 0)) % c) + c) % c;
+};
+/** 🔥 켜졌나 (순수 · 🌋 판) — 닿음 판정은 이것 하나 · 판 끝까지 꺼진 것(out)은 거짓 */
+export function ssokFlameLit(s, f, t) {
+  return !f.out && flamePhase(s, f, t) < FLAME.on;
+}
+/** 🔥 화면 모습 (순수 · 🌋 판) — 'on' · 'dim'(곧 꺼짐 — 아직 켜짐) · 'off' · 'warm'(곧 켜짐 — 아직 꺼짐) · 'out'(판 끝까지 꺼짐) */
+export function ssokFlameLook(s, f, t) {
+  if (f.out) return 'out';
+  const p = flamePhase(s, f, t);
+  if (p < FLAME.on) return p >= FLAME.on - FLAME_WARN_MS ? 'dim' : 'on';
+  return p >= FLAME.on + FLAME.off - FLAME_WARN_MS ? 'warm' : 'off';
+}
 
 /** 🎵 음악이 서두를 때 (순수) — 🤖 보스와 싸우는 동안 */
 export function ssokHurry(s) {
@@ -334,6 +386,17 @@ function openBlock(s, b, ev) {
   ev.opened.push({ b, pts, gold });
 }
 
+/** 💧 불기둥을 끔 (🌋 판) — 켜졌든 꺼졌든 판 끝까지 꺼짐 · 그 자리에 ✨ 숨은 황금 열매(⭐3 — 기둥 자체는 ⭐0) */
+function douse(s, f, ev) {
+  f.out = true;
+  f.wet = true;
+  s.doused += 1;
+  const k = SSOK_KINDS.gold;
+  const gold = { n: ++s.seq, kind: 'gold', x: f.x + (f.w - k.w) / 2, y: GROUND + 1, w: k.w, h: k.h, pull: false };
+  s.fruits.push(gold);
+  ev.doused.push({ f, gold });
+}
+
 /** 적을 쓰러뜨림 (별·기술·돌·밟기) — 메카·드론 ⭐2 · 굴러오는 것은 ⭐ 없이 */
 function defeat(s, list, o, by, ev) {
   const i = list.indexOf(o);
@@ -343,6 +406,27 @@ function defeat(s, list, o, by, ev) {
   s.score += pts;
   if (by !== 'stomp') s.hits += 1;
   ev.killed.push({ o, pts, by });
+  if (list === s.mechas) dropWater(s, o);
+}
+
+/**
+ * 💧 메카가 빨려 들지 않고 사라짐(별·기술·밟기·옆 부딪힘 · 🌋 판) — 그 자리에 💧 능력 별을 남긴다(빨아들이거나 닿으면 💧 · 처음 얻는 것이라 「💧 물 능력!」)
+ * 💧는 이 땅에 메카 하나뿐이라 사라지지 않는다 — 첫 조각 메카를 빨아 뱉은 ⭐가 58칸 앞 💧 메카를 늘 쓰러뜨려, 그 판(🌋 길의 35%)엔 💧가 없었다(내부 리뷰)
+ */
+function dropWater(s, o) {
+  if (o.ab !== 'water' || s.lost) return;
+  const k = SSOK_KINDS.ab;
+  s.lost = { n: ++s.seq, ab: 'water', x: o.x + (o.w - k.w) / 2, y: o.y + 4, w: k.w, h: k.h, vy: 40, until: Infinity, pull: false, fresh: true };
+}
+/** 튀어나간 능력 별을 잡음 — 💧 메카가 남긴 별(fresh)은 처음 얻는 능력 · 그 밖엔 되찾음 */
+function takeLost(s, l, ev) {
+  s.ability = l.ab;
+  s.lost = null;
+  if (l.fresh) { s.abilities += 1; ev.ability.push({ o: l, ab: l.ab, pts: 0 }); } else ev.regained = l.ab;
+}
+/** 🔥 앞 기둥 끄기 — x0부터 앞 FLAME_CALM_LEN칸 안의 켜질 수 있는 기둥을 판 끝까지 끈다(💧로 끈 것이 아니라 ✨ 없음) */
+function calmFlames(s, x0) {
+  for (const f of s.flames || []) if (!f.out && f.x >= x0 && f.x - x0 <= FLAME_CALM_LEN) f.out = true;
 }
 
 /**
@@ -368,7 +452,8 @@ function bossHit(s, t, dmg, ev, by = null) {
     s.win = true;
     s.done = true;
     s.doneAt = t;
-    s.bossPts = B.win + Math.floor(Math.max(0, b.until - t) / B.bonusMs);
+    // 보스 몫 = ⭐win + 남은 시간 덤 · 깎은 칸보다 작지 않게(🌋 체력 12 > win 10 — 몫이 ev.won과 어긋나 「점수 증가 = 보스 몫」이 깨졌다 · 🌿·🌊는 체력 = win이라 그대로)
+    s.bossPts = Math.max(B.win + Math.floor(Math.max(0, b.until - t) / B.bonusMs), s.bossDmg);
     const add = Math.max(0, s.bossPts - s.bossDmg);
     s.score += add;
     ev.won = s.bossPts;
@@ -393,10 +478,10 @@ function popAbility(s, t, ev) {
   s.stoneUntil = 0;
 }
 
-/** 날아가는 것 하나 내보내기 — ⭐ 별 · 🔥 불꽃탄 · 🪨 굴러가는 바위(땅 위로) */
+/** 날아가는 것 하나 내보내기 — ⭐ 별 · 🔥 불꽃탄 · 💧 물줄기 · 🪨 굴러가는 바위(땅 위로) */
 function shoot(s, kind) {
   const k = SSOK_KINDS[kind];
-  const v = kind === 'star' ? SPIT_V : kind === 'fire' ? FIRE_V : ROCK_V;
+  const v = kind === 'star' ? SPIT_V : kind === 'fire' ? FIRE_V : kind === 'water' ? WATER_V : ROCK_V;
   const y = kind === 'rock' ? GROUND : mouthY(s);
   s.shots.push({ n: ++s.seq, kind, x: mouthX(s), y, w: k.w, h: k.h, vx: v, from: mouthX(s) });
 }
@@ -449,7 +534,7 @@ function doAct(s, t, ev) {
   } else if (a === 'move' && s.ability) {
     s.moves += 1;
     ev.move = s.ability;
-    if (s.ability === 'fire') shoot(s, 'fire');
+    if (s.ability === 'fire' || s.ability === 'water') shoot(s, s.ability);
     else if (s.ability === 'elec') zapNow(s, t, ev);
     else if (s.ability === 'rock') {
       s.stoneUntil = t + STONE_MS;
@@ -464,7 +549,10 @@ function doAct(s, t, ev) {
   }
 }
 
-/** ⭐·🔥·🪨 날아가는 것 — 덤불·금 간 바위 · 메카·드론 · 🤖 보스 가운데 먼저 닿는 것 하나에서 멈춘다 (보스가 굴린 것은 ⭐ 지나침 · 🔥🪨 부수며 지나감) */
+/**
+ * ⭐·🔥·🪨 날아가는 것 — 덤불·금 간 바위 · 메카·드론 · 🤖 보스 가운데 먼저 닿는 것 하나에서 멈춘다 (보스가 굴린 것은 ⭐ 지나침 · 🔥🪨 부수며 지나감)
+ * 💧 물줄기(🌋 판) — 덤불·금 간 바위(툭)·🔒 우리(엶)·보스에서는 멈추고, 메카·드론·불기둥·굴린 것은 닿은 것을 모두 뚫고 간다(빨려 오는 것은 빼고)
+ */
 function moveShots(s, t, dt, ev) {
   for (let i = s.shots.length - 1; i >= 0; i--) {
     const sh = s.shots[i];
@@ -482,7 +570,10 @@ function moveShots(s, t, dt, ev) {
       const c = s.cages.find((x) => hit(x)); // 🔒 우리 — 별·불꽃·바위 무엇이든 맞으면 열린다
       if (c) { openCage(s, c, sh.kind, ev); gone = true; }
     }
-    if (!gone) {
+    if (!gone && sh.kind === 'water') {
+      for (const list of [s.mechas, s.drones]) for (const o of list.filter((x) => !x.pull && hit(x))) defeat(s, list, o, 'water', ev);
+      for (const f of s.flames || []) if (!f.out && hit(f)) douse(s, f, ev);
+    } else if (!gone) {
       for (const [list, ok] of [[s.mechas, true], [s.drones, sh.kind !== 'rock']]) {
         if (!ok) continue;
         const o = list.find((x) => !x.pull && hit(x));
@@ -496,7 +587,7 @@ function moveShots(s, t, dt, ev) {
       bossHit(s, t, sh.kind === 'star' ? bossOf(s).star : bossOf(s).move, ev, sh.kind === 'star' ? null : sh.kind); // 🔥 fire · 🪨 rock = 능력 id
       gone = true;
     }
-    if (!gone && sh.x - sh.from > SHOT_RANGE) { gone = true; ev.fizz.push(sh); }
+    if (!gone && sh.x - sh.from > (sh.kind === 'water' ? WATER_RANGE : SHOT_RANGE)) { gone = true; ev.fizz.push(sh); }
     if (gone) { s.shots.splice(i, 1); ev.shotGone.push(sh); }
   }
 }
@@ -572,9 +663,7 @@ function swallow(s, t, list, o, what, ev) {
     return;
   }
   if (what === 'ab') {
-    s.ability = o.ab;
-    s.lost = null;
-    ev.regained = o.ab;
+    takeLost(s, o, ev);
     return;
   }
   if (what === 'mball') { // 🔴 머금고 데굴데굴 — 3초
@@ -696,6 +785,7 @@ function step(s, t, dt, ev) {
     const mid = s.x + ME.w / 2;
     const pit = s.stage.pits.find(([a, b]) => mid >= a - ME.w && mid <= b + ME.w) || null;
     s.x = pit ? pit[1] + 1 : s.x;
+    calmFlames(s, s.x); // 🌋 피죤 날갯바람 — 내려놓은 자리 앞 기둥이 꺼진다(구조되자마자 꽈당 없게)
     s.y = GROUND;
     s.vy = 0;
     s.onGround = true;
@@ -756,6 +846,7 @@ function step(s, t, dt, ev) {
       } else if (t >= s.stumbleUntil) {
         lst.splice(i, 1);
         hurt(s, t, { o: m, kind: lst === s.drones ? 'drone' : 'mecha' }, ev);
+        if (lst === s.mechas) dropWater(s, m);
       }
     }
   }
@@ -766,6 +857,14 @@ function step(s, t, dt, ev) {
     s.volts.splice(i, 1);
     if (stoneNow || ballNow) { ev.rolled.push(v); continue; }
     if (t >= s.stumbleUntil) hurt(s, t, { o: v, kind: 'volt' }, ev); else ev.rolled.push(v);
+  }
+  // 🔥 불기둥 (🌋 판) — 켜진 때 닿으면 꽈당(감점 없음) + 그 기둥과 앞 FLAME_CALM_LEN칸 안 기둥은 판 끝까지 꺼짐 · 벽이 아니다(걷기·피죤 도움에 안 섞는다) ·
+  //   🪨 돌·🔴 굴러가기·꽈당 중엔 안 다치고 기둥 그대로 (🐦 피죤이 나르는 동안은 위 rescueUntil에서 걸음이 끝난다)
+  for (const f of s.flames || []) {
+    if (f.out || stoneNow || ballNow || t < s.stumbleUntil || !touch(f) || !ssokFlameLit(s, f, t)) continue;
+    f.out = true;
+    calmFlames(s, f.x);
+    hurt(s, t, { o: f, kind: 'flame' }, ev);
   }
   // 🤖 보스가 굴린 것 — 닿으면 꽈당 · 🪨 돌이면 튕겨 낸다
   for (let i = s.rollers.length - 1; i >= 0; i--) {
@@ -787,11 +886,7 @@ function step(s, t, dt, ev) {
   // 튀어나간 능력 별 — 닿아도 돌아온다(꽈당 바로 뒤 1초는 빼고)
   if (s.lost && !s.lost.pull && t >= s.stumbleUntil && !s.ability && !s.mouth) {
     const l = s.lost;
-    if (overlap(s.x - 1, s.x + ME.w + 1, l.x, l.x + l.w) && overlap(s.y - 1, s.y + ME.h + 1, l.y, l.y + l.h)) {
-      s.ability = l.ab;
-      s.lost = null;
-      ev.regained = l.ab;
-    }
+    if (overlap(s.x - 1, s.x + ME.w + 1, l.x, l.x + l.w) && overlap(s.y - 1, s.y + ME.h + 1, l.y, l.y + l.h)) takeLost(s, l, ev);
   }
 }
 
@@ -800,11 +895,12 @@ function step(s, t, dt, ev) {
  * → { got, pulling, mouthed, ability, regained, lost, lostGone, dropped, spat, move, zap, rocked, killed, opened, hurt, spilled, rolled,
  *     thrown, rolledOff, shotGone, fizz, bossHit, boss, won(⭐|0), fled, rescued, helped, puffed, jumped, thud,
  *     freed(🔒 우리를 엶 { c, fi, pts, by }), friendHit(🤝 { fi, k }), mouthful(🔴 머금음), mouthfulEnd,
- *     great(💥 { d, by } 땅 보스 타입에 맞는 능력 — 「효과가 굉장했다!」 · v440) }
+ *     great(💥 { d, by } 땅 보스 타입에 맞는 능력 — 「효과가 굉장했다!」 · v440),
+ *     doused(💧 { f, gold } 불기둥을 끔 · 🌋 판) } · hurt의 kind 'flame' = 켜진 불기둥에 닿음(그 기둥은 out)
  */
 export function ssokTick(s, now) {
   const ev = {
-    freed: [], friendHit: [], mouthful: false, mouthfulEnd: false, great: [],
+    freed: [], friendHit: [], mouthful: false, mouthfulEnd: false, great: [], doused: [],
     got: [], pulling: [], mouthed: [], ability: [], regained: null, lost: null, lostGone: false, dropped: false, spat: false, move: null, zap: null, rocked: false,
     killed: [], opened: [], hurt: [], spilled: false, rolled: [], thrown: [], rolledOff: [], shotGone: [], fizz: [], bossHit: [], boss: false, won: 0, wonAdd: 0, fled: false, ring: false,
     rescued: false, helped: false, puffed: false, jumped: false, thud: false,
@@ -903,6 +999,8 @@ export const ART = {
   bolt: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l14.7 8.5v17L20 37 5.3 28.5v-17z" fill="#adb5bd" stroke="#495057" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="20" r="7" fill="#f1f3f5" stroke="#495057" stroke-width="3"/></svg>',
   fire: '<svg viewBox="0 0 40 32" aria-hidden="true"><path d="M2 16C10 4 22 2 38 16 22 30 10 28 2 16z" fill="#ff922b"/><path d="M12 16c5-6 12-7 20 0-8 7-15 6-20 0z" fill="#ffd43b"/></svg>',
   rock: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 30L4 18l8-11 15-2 9 10 0 14-9 8H15z" fill="#a9a29a" stroke="#5c544c" stroke-width="3" stroke-linejoin="round"/><path d="M14 14l7 3 6-4M17 26l6-3" fill="none" stroke="#5c544c" stroke-width="2" stroke-linecap="round"/></svg>',
+  // 💧 물줄기 (🌋 판 · 8×6칸) — 굵은 물방울 몸통 + 흰 빛줄 + 꼬리 물방울 둘 · 움직임 없음(mover로만 날아간다)
+  water: '<svg viewBox="0 0 40 30" aria-hidden="true"><path d="M8 15C14 7 25 5.5 32 8.5a6.5 6.5 0 0 1 0 13C25 24.5 14 23 8 15z" fill="#4dabf7" stroke="#1864ab" stroke-width="2" stroke-linejoin="round"/><path d="M15 12c4.5-2.6 10-3.2 15-1.7" fill="none" stroke="#e7f5ff" stroke-width="2.4" stroke-linecap="round"/><circle cx="4.5" cy="9.5" r="2.6" fill="#74c0fc" stroke="#1864ab" stroke-width="1.3"/><circle cx="3.5" cy="21" r="2.1" fill="#74c0fc" stroke="#1864ab" stroke-width="1.3"/></svg>',
   boss: '<svg viewBox="0 0 80 88" aria-hidden="true"><rect x="36" y="2" width="4" height="12" fill="#868e96"/><circle cx="38" cy="3" r="3.5" fill="#e8413b"/><rect x="6" y="12" width="68" height="52" rx="12" fill="#868e96" stroke="#343a40" stroke-width="3"/><rect x="14" y="20" width="52" height="18" rx="5" fill="#212529"/><path d="M20 26l9 4M60 26l-9 4" stroke="#ff6b6b" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="31" r="4" fill="#ff6b6b"/><circle cx="52" cy="31" r="4" fill="#ff6b6b"/><circle cx="40" cy="51" r="9" fill="#e8413b" stroke="#fff" stroke-width="2.5"/><text x="40" y="56" font-size="13" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif">R</text><rect x="-2" y="34" width="10" height="22" rx="4" fill="#495057"/><rect x="72" y="34" width="10" height="22" rx="4" fill="#495057"/><rect x="12" y="64" width="20" height="18" rx="3" fill="#495057"/><rect x="48" y="64" width="20" height="18" rx="3" fill="#495057"/><rect x="8" y="80" width="28" height="7" rx="3" fill="#343a40"/><rect x="44" y="80" width="28" height="7" rx="3" fill="#343a40"/></svg>',
 };
 
@@ -928,7 +1026,22 @@ const WORLD_ART = {
     ball: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#fff" stroke="#495057" stroke-width="2.5"/><path d="M4 12h32a18 18 0 0 0-32 0zM2.5 24h35a18 18 0 0 1-2 6H4.5a18 18 0 0 1-2-6z" fill="#e8413b"/><circle cx="20" cy="18" r="6" fill="#e8413b" stroke="#fff" stroke-width="1.6"/><text x="20" y="21" font-size="8" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif">R</text></svg>',
     boss: '<svg viewBox="0 0 80 88" aria-hidden="true"><path d="M47 18V6h-8" fill="none" stroke="#495057" stroke-width="3" stroke-linejoin="round"/><rect x="34" y="3" width="6" height="6" rx="1" fill="#212529"/><path d="M32 46V26a6 6 0 0 1 6-6h14a6 6 0 0 1 6 6v20z" fill="#868e96" stroke="#343a40" stroke-width="3"/><rect x="36" y="26" width="18" height="9" rx="3" fill="#212529"/><circle cx="41" cy="30.5" r="2.6" fill="#ff6b6b"/><circle cx="49" cy="30.5" r="2.6" fill="#ff6b6b"/><path d="M2 60c0-10 10-16 22-16h40c8 0 14 6 14 16s-6 16-14 16H24C12 76 2 70 2 60z" fill="#868e96" stroke="#343a40" stroke-width="3"/><rect x="8" y="57" width="68" height="5" fill="#e8413b"/><circle cx="21" cy="51" r="3.2" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/><circle cx="31" cy="51" r="3.2" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/><circle cx="7" cy="64" r="3.6" fill="#343a40"/><circle cx="60" cy="64" r="8" fill="#e8413b" stroke="#fff" stroke-width="2.5"/><text x="60" y="68.3" font-size="12" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif">R</text><path d="M78 52v16" stroke="#495057" stroke-width="3.5" stroke-linecap="round"/><path d="M0 76q5-4 10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0V88H0z" fill="#1c7ed6"/><path d="M0 76q5-4 10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0" fill="none" stroke="#d0ebff" stroke-width="2"/></svg>',
   },
+  // 🌋 화산 (🌋 판) = 내열 장갑 메카 · 주황 띠 R 드론 · 마른 덤불 · 작은 현무암 돌(내 🪨 탄과 갈리게 검게) · 뜨거운 큰 돌 · ⛏️ 로켓단 드릴 탱크
+  //   (불 머리 꼬마 적 · 드릴을 머금는 장치는 쓰지 않는다 · 드릴 끝은 viewBox 안 1.5 — 밖이면 잘렸다)
+  fire: {
+    mecha: '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="2" width="3" height="7" fill="#868e96"/><circle cx="10.5" cy="2.5" r="2.5" fill="#e8413b"/><rect x="4" y="8" width="32" height="24" rx="6" fill="#e9ecef" stroke="#868e96" stroke-width="2.5"/><rect x="9" y="13" width="22" height="9" rx="3" fill="#f59f00" stroke="#b35c00" stroke-width="1.2"/><circle cx="15" cy="17.5" r="2.4" fill="#5c2a00"/><circle cx="25" cy="17.5" r="2.4" fill="#5c2a00"/><rect x="5.3" y="24" width="18" height="3.2" fill="#ff922b"/><circle cx="30" cy="27" r="5" fill="#e8413b" stroke="#fff" stroke-width="1.5"/><text x="30" y="29.52" font-size="7" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif">R</text><circle cx="11" cy="35" r="4.5" fill="#495057"/><circle cx="29" cy="35" r="4.5" fill="#495057"/></svg>',
+    drone: '<svg viewBox="0 0 40 25" aria-hidden="true"><ellipse cx="20" cy="15" rx="18" ry="6" fill="#adb5bd" stroke="#495057" stroke-width="2"/><path d="M3 14.5h34v2.4H3z" fill="#ff922b"/><path d="M9 13a11 9 0 0 1 22 0z" fill="#ffc078" stroke="#495057" stroke-width="2"/><circle cx="20" cy="18" r="3" fill="#e8413b" stroke="#fff" stroke-width="1.5"/><text x="20" y="19.548" font-size="4.3" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif">R</text></svg>',
+    bush: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M3 38c-2-9 4-15 10-14-1-8 8-13 13-8 5-5 14 0 11 9 4 3 3 10 0 13z" fill="#c9a26b" stroke="#7c5a2c" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 30l4-6 3 7 4-8 4 8" fill="none" stroke="#e9cf9a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    bolt: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 30L4 18l8-11 15-2 9 10 0 14-9 8H15z" fill="#495057" stroke="#212529" stroke-width="3" stroke-linejoin="round"/><path d="M14 14l7 3 6-4M17 26l6-3" fill="none" stroke="#ff922b" stroke-width="2" stroke-linecap="round"/></svg>',
+    ball: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 30L4 18l8-11 15-2 9 10 0 14-9 8H15z" fill="#e8590c" stroke="#7a2a05" stroke-width="3" stroke-linejoin="round"/><path d="M14 14l7 3 6-4M17 26l6-3" fill="none" stroke="#ffd43b" stroke-width="2" stroke-linecap="round"/></svg>',
+    boss: '<svg viewBox="0 0 80 88" aria-hidden="true"><rect x="14" y="68" width="64" height="17" rx="8.5" fill="#343a40"/><circle cx="23" cy="76.5" r="5" fill="#868e96"/><circle cx="35" cy="76.5" r="5" fill="#868e96"/><circle cx="47" cy="76.5" r="5" fill="#868e96"/><circle cx="59" cy="76.5" r="5" fill="#868e96"/><circle cx="70" cy="76.5" r="5" fill="#868e96"/><path d="M18 68V44a8 8 0 0 1 8-8h42a8 8 0 0 1 8 8v24z" fill="#adb5bd" stroke="#343a40" stroke-width="3"/><rect x="20" y="60" width="54" height="5" fill="#ff922b"/><path d="M40 36V22a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v14z" fill="#868e96" stroke="#343a40" stroke-width="3"/><rect x="44" y="21" width="20" height="9" rx="3" fill="#212529"/><circle cx="50" cy="25.5" r="2.6" fill="#ff6b6b"/><circle cx="58" cy="25.5" r="2.6" fill="#ff6b6b"/><rect x="70" y="20" width="5" height="16" fill="#495057"/><circle cx="58" cy="48" r="8" fill="#e8413b" stroke="#fff" stroke-width="2.5"/><text x="58" y="52.32" font-size="12" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif">R</text><rect x="12" y="45" width="10" height="12" rx="2" fill="#495057"/><path d="M15 39v24L1.5 51z" fill="#ffd43b" stroke="#b07d00" stroke-width="2.5" stroke-linejoin="round"/><path d="M15 44l-8 4M15 51l-11 1M15 58l-8-3" stroke="#b07d00" stroke-width="2" stroke-linecap="round"/></svg>',
+  },
 };
+/**
+ * 🔥 불기둥 그림 (🌋 판 · 4×16칸 = viewBox 20×80) — id 없는 단색 세 겹 · 모습은 class만 바꾼다(.gs-flame.is-on/dim/off/warm/out · is-wet)
+ * gs-fl-on 큰 불 · gs-fl-dim 곧 꺼짐(같은 키 — 그림 = 판정) · gs-fl-warm 곧 켜짐(점선) · gs-fl-slit 쇠창살 틈 · gs-fl-wet 💧로 끈 물웅덩이 · gs-fl-steam 김 한 번
+ */
+const FLAME_SVG = '<svg viewBox="0 0 20 80" aria-hidden="true"><g class="gs-fl-on"><path d="M2 73.6C1.2 56 2.4 41.6 3.2 28.8C4.8 33.6 5.6 24 6.8 14.4C8 20.8 8.8 11.2 10 2.4C11.2 11.2 12 19.2 13.6 12.8C14.4 24 15.6 32 16.8 27.2C17.6 41.6 18.8 57.6 18 73.6Z" fill="#e8590c" stroke="#5c1504" stroke-width="1.2" stroke-linejoin="round"/><path d="M4.8 73.6C4 60.8 5.2 49.6 6 41.6C7.2 45.6 8 36.8 8.8 30.4C9.6 36.8 10.4 40 11.6 33.6C12.4 43.2 13.6 48 14.4 44.8C15.2 56 15.6 64 15.2 73.6Z" fill="#ffa94d"/><path d="M8 73.6C7.6 67.2 8.4 62.4 10 52.8C11.6 62.4 12.4 67.2 12 73.6Z" fill="#fff3bf"/></g><g class="gs-fl-dim"><path d="M2 73.6C1.2 56 2.4 41.6 3.2 28.8C4.8 33.6 5.6 24 6.8 14.4C8 20.8 8.8 11.2 10 2.4C11.2 11.2 12 19.2 13.6 12.8C14.4 24 15.6 32 16.8 27.2C17.6 41.6 18.8 57.6 18 73.6Z" fill="#c92a2a" stroke="#5c1504" stroke-width="1.2" stroke-linejoin="round"/><path d="M4.8 73.6C4 60.8 5.2 49.6 6 41.6C7.2 45.6 8 36.8 8.8 30.4C9.6 36.8 10.4 40 11.6 33.6C12.4 43.2 13.6 48 14.4 44.8C15.2 56 15.6 64 15.2 73.6Z" fill="#e8590c"/><path d="M6.8 12c-1.3-2.4 1.3-4 0-6.4M16.8 24.8c-1.3-2.4 1.3-4 0-6.4" fill="none" stroke="#dee2e6" stroke-width="1.2" stroke-linecap="round"/></g><g class="gs-fl-warm"><path d="M2 73.6C1.2 56 2.4 41.6 3.2 28.8C4.8 33.6 5.6 24 6.8 14.4C8 20.8 8.8 11.2 10 2.4C11.2 11.2 12 19.2 13.6 12.8C14.4 24 15.6 32 16.8 27.2C17.6 41.6 18.8 57.6 18 73.6Z" fill="none" stroke="#ffe8cc" stroke-width="1.2" stroke-dasharray="3 2.4" stroke-linejoin="round"/></g><rect x="0.7" y="72" width="18.6" height="8" rx="1.2" fill="#343a40" stroke="#141010" stroke-width="1"/><path class="gs-fl-slit" d="M5.3 74.4v3.2M10 74.4v3.2M14.7 74.4v3.2" stroke-width="1.4" stroke-linecap="round"/><g class="gs-fl-wet"><ellipse cx="10" cy="72" rx="8" ry="2.2" fill="#4dabf7" stroke="#1864ab" stroke-width="0.8"/><path d="M10 63c-1.4 2.4-1.7 3.6-1.7 4.4a1.7 1.7 0 0 0 3.4 0c0-.8-.3-2-1.7-4.4z" fill="#74c0fc" stroke="#1864ab" stroke-width="0.8"/></g><g class="gs-fl-steam"><path d="M6.7 68.8c-2-4 2-6.4 0-10.4M13.3 68.8c-2-4.8 2.7-7.2 0-12" fill="none" stroke="#f1f3f5" stroke-width="1.6" stroke-linecap="round"/></g></svg>';
 
 /** 능력 그림(HTML) — 🔥·⚡는 그림 글자 · 바위는 코드로 그린 돌(옛 기기 글꼴에 🪨가 없을 수 있다) · 떠오르는 글에는 abName */
 const abIcon = (ab) => (ab === 'rock' ? `<span class="gs-ico">${ART.rock}</span>` : ABILITIES[ab].emoji);
@@ -1107,6 +1220,14 @@ export function runSsok(stage, o = {}) {
       world.appendChild(e);
       els.set(b.n, e);
     }
+    // 🔥 불기둥 (🌋 판) — 가만히(%로 한 번) · 열매·메카보다 먼저 붙여 그 뒤에 깔린다 · 모습은 draw가 class로
+    for (const f of s.flames || []) {
+      const e = el('span', 'ga-obj gs-flame is-off');
+      e.innerHTML = FLAME_SVG;
+      place(e, f.x, f.y, f.w, f.h);
+      world.appendChild(e);
+      els.set(f.n, e);
+    }
     for (const it of s.fruits) fruitEl(it);
     for (const v of s.volts) {
       const e = el('span', 'ga-obj is-volt');
@@ -1230,6 +1351,13 @@ export function runSsok(stage, o = {}) {
       }
     }
     for (const f of s.fruits) if (f.pull) { const e = els.get(f.n); if (e) place(e, f.x, f.y, f.w, f.h); }
+    // 🔥 불기둥 모습 — 엔진과 같은 셈(ssokFlameLook) · 바뀔 때만 class를 다시 쓴다(기둥마다 4초에 네 번 · 끝없는 CSS 움직임 없음)
+    for (const f of s.flames || []) {
+      const e = els.get(f.n);
+      if (!e) continue;
+      const k = ssokFlameLook(s, f, t);
+      if (e.dataset.look !== k) { e.dataset.look = k; e.className = `ga-obj gs-flame is-${k}`; }
+    }
     // 🔴 몬스터볼은 늘 — 빨아들이다 놓으면 엔진은 땅으로 되돌리는데(release) 그림은 끌려오던 높이에 남았다 (🔍 Codex 178차 P1)
     for (const b of s.mballs) { const e = els.get(b.n); if (e) place(e, b.x, b.y, b.w, b.h); }
     if (s.lost) { const e = els.get(s.lost.n); if (e) at(e, s.lost.x, s.lost.y); }
@@ -1295,25 +1423,38 @@ export function runSsok(stage, o = {}) {
     for (const sh of s.shots) if (!els.has(sh.n)) mover(sh.n, `gs-shot is-${sh.kind}`, sh.kind === 'star' ? ADV_DRAW.star : ART[sh.kind], sh.w, sh.h);
     for (const sh of ev.shotGone) drop(sh.n, ev.fizz.includes(sh) ? 'is-got' : '');
     if (ev.spat) sfx.whoosh();
-    if (ev.move === 'fire') sfx.whoosh();
+    if (ev.move === 'fire' || ev.move === 'water') sfx.whoosh();
     if (ev.zap) sfx.zap();
     if (ev.ring) replay(me, 'is-ring'); // ⚡ 몸 둘레 번개
     if (ev.rocked) { sfx.boom(); vibrate(40); }
     for (const k of ev.killed) {
       drop(k.o.n, k.by === 'stomp' ? 'is-squash' : 'is-knock');
-      if (k.pts) fly(`펑! +${k.pts}`, k.o.x + k.o.w / 2, k.o.y + k.o.h + 2, 'is-big');
+      if (k.pts) fly(`${k.by === 'water' ? '첨벙' : '펑'}! +${k.pts}`, k.o.x + k.o.w / 2, k.o.y + k.o.h + 2, 'is-big');
       sfx.boom();
     }
     for (const b of ev.opened) {
       drop(b.b.n, 'is-knock');
       fly(`${b.b.kind === 'bush' ? '활활' : '와장창'}! +${b.pts}`, b.b.x + b.b.w / 2, b.b.y + b.b.h + 2, 'is-big');
-      fruitEl(b.gold).classList.add('is-pop');
+      if (s.fruits.includes(b.gold)) fruitEl(b.gold).classList.add('is-pop'); // 같은 걸음에 먹었으면(덤불에 붙어 선 채 🔥) 그리지 않는다 — 먹은 ✨ 그림이 남았다(Codex 258차)
+      sfx.twinkle();
+    }
+    // 💧 불기둥을 끔 (🌋 판) — 쇠창살·물웅덩이는 남긴다(꺼짐과 끔이 달라 보여야 「다시 켜질까」 기다리지 않는다) · ✨ 금 열매
+    const flameOut = (f, cls) => {
+      const e = els.get(f.n);
+      els.delete(f.n);
+      if (e) { e.dataset.look = 'out'; e.className = `ga-obj gs-flame ${cls}`; }
+    };
+    for (const d of ev.doused) {
+      flameOut(d.f, 'is-out is-wet');
+      fly('치익!', d.f.x + d.f.w / 2, d.f.y + d.f.h + 2, 'is-big');
+      if (s.fruits.includes(d.gold)) fruitEl(d.gold).classList.add('is-pop'); // 기둥 바로 앞에서 끄면 같은 걸음에 먹는다
       sfx.twinkle();
     }
     if (ev.thud) sfx.tick();
     for (const h of ev.hurt) {
-      drop(h.o.n, 'is-knock');
-      head(h.kind === 'volt' || (h.kind === 'ball' && W.ballZap) ? '찌릿! 꽈당!' : '꽈당!', 'is-zap'); // 🌊 큰 R 부표는 전기가 아니다
+      if (h.kind === 'flame') flameOut(h.o, 'is-out'); // 🔥 켜진 불기둥에 닿음 — 그 기둥은 김을 내며 꺼진다
+      else drop(h.o.n, 'is-knock');
+      head(h.kind === 'flame' ? '앗 뜨거! 꽈당!' : h.kind === 'volt' || (h.kind === 'ball' && W.ballZap) ? '찌릿! 꽈당!' : '꽈당!', 'is-zap'); // 🌊 큰 R 부표는 전기가 아니다
       replay(me, 'is-bonk');
       sfx.hit();
       vibrate(80);
@@ -1323,7 +1464,8 @@ export function runSsok(stage, o = {}) {
     for (const r of ev.thrown) mover(r.n, `ga-obj gs-roller is-${r.kind}`, r.kind === 'bolt' ? WA.bolt || ART.bolt : WA.ball || '', r.w, r.h);
     for (const r of ev.thrown) if (r.kind === 'ball' && !WA.ball) voltEl(els.get(r.n));
     for (const r of ev.rolledOff) drop(r.n, '');
-    if (ev.rescued) { head('피죤이 건너편으로!', ''); sfx.whoosh(); }
+    // 🐦 구덩이 — 🌋는 땅 표 pitSay(「앗 뜨거!」)를 피죤 그림 위에(긴 글은 왼쪽이 잘린다 · 빨강·흔들림 없이 흰 글) · 다른 땅은 그대로
+    if (ev.rescued) { if (W.pitSay) fly(W.pitSay, s.x + ME.w / 2, s.y + ME.h + 22, ''); else head('피죤이 건너편으로!', ''); sfx.whoosh(); }
     if (ev.helped) { head('영차! 피죤이 올려 줬어요', ''); sfx.whoosh(); }
     if (ev.boss) {
       prog.hidden = true;

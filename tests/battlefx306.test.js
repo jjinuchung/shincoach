@@ -218,7 +218,7 @@ test('🐸 화면 연결: ⚔️ 말하기·수학 턴은 공격이 들어갈 �
   assert.ok(src('sw.js').includes("'./js/battlefx.js'"), '오프라인에서도 열리게');
   assert.ok(/\.fx-play \{[^}]*position: absolute/.test(src('css/style.css')));
   // 공개 저장소: 받아 온 곳 주소(블로그·검색 미리보기)와 그림 파일을 두지 않는다
-  for (const f of readdirSync(new URL('../js/', import.meta.url))) {
+  for (const f of readdirSync(new URL('../js/', import.meta.url)).filter((x) => x.endsWith('.js'))) { // .js만 — js/ 안에 다른 폴더(.claude 등)가 생기면 읽다가 멈췄다
     assert.ok(!/pstatic|blogfiles|ruliweb/.test(src(`js/${f}`)), `js/${f}에 받아 온 곳 주소 없음`);
   }
   assert.ok(!existsSync(new URL('../fx', import.meta.url)), '공개 저장소에 fx/ 그림 폴더 없음');

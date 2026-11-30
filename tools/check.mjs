@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 
 const jsFiles = [
   'sw.js',
-  ...readdirSync('js').map((f) => 'js/' + f),
+  ...readdirSync('js').filter((f) => f.endsWith('.js')).map((f) => 'js/' + f), // .js만 — js/ 안에 다른 폴더(.claude 등)가 생기면 node --check가 그 폴더에서 멈췄다
   ...readdirSync('tools').filter((f) => f.endsWith('.mjs')).map((f) => 'tools/' + f),
 ];
 let bad = 0;

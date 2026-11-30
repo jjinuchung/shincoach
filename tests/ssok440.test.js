@@ -51,8 +51,8 @@ const GAME_KEY = /^[a-z]{2,12}$/; // homeplay.js와 같은 꼴 — 꼴이 틀린
 
 // ───────────────────── 땅 표 ─────────────────────
 test('🗺️ 땅 표 (v440): 🌿 풀밭 → 🌊 바다 차례 · 열쇠는 소문자 꼴이고 다른 게임 기록과 안 겹침 · 상성은 journey.CHART와 같다(×2만) · 바다 친구는 물 타입 모두', () => {
-  assert.deepEqual(SSOK_WORLD_IDS, ['grass', 'sea']);
-  assert.deepEqual(SSOK_WORLDS.map((w) => `${w.emoji} ${w.ko}`), ['🌿 풀밭', '🌊 바다']);
+  assert.deepEqual(SSOK_WORLD_IDS, ['grass', 'sea', 'fire']); // 🌋 판에서 셋째 땅
+  assert.deepEqual(SSOK_WORLDS.map((w) => `${w.emoji} ${w.ko}`), ['🌿 풀밭', '🌊 바다', '🌋 화산']);
   const others = new Set([...GAMES.map((g) => g.id), ...GAMES.map((g) => recKey(g.id)), SSOK_MARK]);
   for (const w of SSOK_WORLDS) {
     assert.match(w.id, /^[a-z]{2,8}$/, w.id);
@@ -337,24 +337,27 @@ test('🤝 친구 (v440): 바다는 물 타입 친구를 먼저 셋 · 모자라
 
 // ───────────────────── 진행 (순수) ─────────────────────
 test('🔓 진행 (v440): 처음엔 풀밭만 · 옛 쏙쏙 기록이 있으면 바다가 열림(🆕 🌊) · 표지가 생긴 뒤엔 옛 기록으로 안 읽음 · 다 가 봤으면 돌림 · 깨진 값은 0', () => {
-  assert.deepEqual(ssokProgress(undefined), { grass: 0, sea: 0 });
+  assert.deepEqual(ssokProgress(undefined), { grass: 0, sea: 0, fire: 0 });
   assert.deepEqual(ssokOpen(ssokProgress({})), ['grass']);
   assert.equal(ssokPickLand(ssokProgress({})), 'grass');
   assert.equal(ssokFresh(ssokProgress({})), '', '풀밭엔 🆕를 안 단다');
   const old = ssokProgress({ ssokh: 37 });
-  assert.deepEqual(old, { grass: 1, sea: 0 }, '옛 기록 = 풀밭 끝까지');
+  assert.deepEqual(old, { grass: 1, sea: 0, fire: 0 }, '옛 기록 = 풀밭 끝까지');
   assert.deepEqual(ssokOpen(old), ['grass', 'sea']);
   assert.equal(ssokPickLand(old, 0), 'sea', '안 가 본 열린 땅 먼저');
   assert.equal(ssokPickLand(old, 1), 'sea');
   assert.equal(ssokFresh(old), '🆕 🌊');
-  assert.deepEqual(ssokProgress({ ssokh: 37, [SSOK_MARK]: 1 }), { grass: 0, sea: 0 }, '표지 뒤 ssokh는 ✕ 판 점수일 수 있다');
-  const both = ssokProgress({ ssokgrass: 2, ssoksea: 1 });
+  assert.deepEqual(ssokProgress({ ssokh: 37, [SSOK_MARK]: 1 }), { grass: 0, sea: 0, fire: 0 }, '표지 뒤 ssokh는 ✕ 판 점수일 수 있다');
+  const both = ssokProgress({ ssokgrass: 2, ssoksea: 1, ssokfire: 1 }); // 🌋 판 — 셋 다 가 봤으면
   assert.equal(ssokFresh(both), '');
-  assert.deepEqual([0, 1, 2, 3].map((n) => ssokPickLand(both, n)), ['grass', 'sea', 'grass', 'sea'], '다 가 봤으면 돌아가며');
+  assert.deepEqual([0, 1, 2, 3].map((n) => ssokPickLand(both, n)), ['grass', 'sea', 'fire', 'grass'], '다 가 봤으면 돌아가며');
+  const two = ssokProgress({ ssokgrass: 2, ssoksea: 1 }); // 🌿·🌊를 끝낸 기록 — 새 판에서 🌋가 열려 딱지가 붙고 늘 🌋 먼저
+  assert.equal(ssokFresh(two), '🆕 🌋');
+  assert.deepEqual([0, 1, 2, 3].map((n) => ssokPickLand(two, n)), ['fire', 'fire', 'fire', 'fire']);
   assert.equal(ssokPickLand(both, -1), 'grass');
   assert.equal(ssokPickLand(both, NaN), 'grass');
-  assert.deepEqual(ssokProgress({ ssokgrass: 7, ssoksea: '2' }), { grass: 2, sea: 0 });
-  assert.deepEqual(ssokProgress({ ssokgrass: 1.5, ssoksea: -1 }), { grass: 0, sea: 0 });
+  assert.deepEqual(ssokProgress({ ssokgrass: 7, ssoksea: '2' }), { grass: 2, sea: 0, fire: 0 });
+  assert.deepEqual(ssokProgress({ ssokgrass: 1.5, ssoksea: -1 }), { grass: 0, sea: 0, fire: 0 });
   assert.deepEqual(ssokOpen({ grass: 0, sea: 2 }), ['grass'], '앞 땅을 안 했으면 뒤 땅은 안 열림');
   assert.equal(ssokTurn('2026-11-26', 3), Math.floor(Date.UTC(2026, 10, 26) / 864e5) + 3);
   assert.equal(ssokTurn('깨짐', 4), 4);
@@ -364,11 +367,11 @@ test('🔓 진행 (v440): 처음엔 풀밭만 · 옛 쏙쏙 기록이 있으면 
 test('🔓 진행 적기 ssokLandRule (v440): 옛 기록을 풀밭 열쇠로 옮기고 표지 · 늘기만 · ✕ 판(null)은 표지만 · 새로 열린 땅 · 모르는 값은 무시 · 열쇠는 저장 꼴에 맞고 병합은 큰 쪽', () => {
   let r = ssokLandRule({ ssokh: 37, digh: 9 }, { id: 'sea', v: 2 });
   assert.deepEqual(r.best, { ssokh: 37, digh: 9, ssokgrass: 1, [SSOK_MARK]: 1, ssoksea: 2 });
-  assert.deepEqual(r.land, { id: 'sea', prev: 0, now: 2, opened: null });
+  assert.deepEqual(r.land, { id: 'sea', prev: 0, now: 2, opened: 'fire' });
   assert.ok(r.changed);
   r = ssokLandRule({}, null);
   assert.deepEqual(r, { best: { [SSOK_MARK]: 1 }, changed: true, land: null }, '새 프로필 첫 판을 ✕ — 표지만(풀밭은 안 열림)');
-  assert.deepEqual(ssokProgress({ ...r.best, ssokh: 3 }), { grass: 0, sea: 0 });
+  assert.deepEqual(ssokProgress({ ...r.best, ssokh: 3 }), { grass: 0, sea: 0, fire: 0 });
   r = ssokLandRule({ [SSOK_MARK]: 1 }, { id: 'grass', v: 1 });
   assert.deepEqual(r.land, { id: 'grass', prev: 0, now: 1, opened: 'sea' }, '풀밭을 처음 끝까지 → 바다가 열렸다');
   r = ssokLandRule(r.best, { id: 'grass', v: 2 });
@@ -384,7 +387,7 @@ test('🔓 진행 적기 ssokLandRule (v440): 옛 기록을 풀밭 열쇠로 옮
   // 옛 기록이 있는 채로 첫 v440 판을 ✕로 그만둠 — 표지와 함께 풀밭을 옮겨야 바다가 계속 열려 있다(표지가 있는 까닭)
   r = ssokLandRule({ ssokh: 37 }, null);
   assert.deepEqual(r.best, { ssokh: 37, ssokgrass: 1, [SSOK_MARK]: 1 });
-  assert.deepEqual(ssokProgress(r.best), { grass: 1, sea: 0 });
+  assert.deepEqual(ssokProgress(r.best), { grass: 1, sea: 0, fire: 0 });
   assert.equal(r.land, null);
   const kept = playOf({ best: { ssokgrass: 2, ssoksea: 1, [SSOK_MARK]: 1 } }).best;
   assert.deepEqual(kept, { ssokgrass: 2, ssoksea: 1, [SSOK_MARK]: 1 }, '저장 꼴(playOf)이 버리지 않는다');
@@ -411,8 +414,8 @@ test('🏅 끝 화면 한 줄 (v440): 「🌊 바다 🏅!」 · 「🌊 바다�
   assert.equal(ssokEndLine('grass', true, 'sea'), '🌿 풀밭 🏅! · 🌊 바다가 열렸어요!');
   assert.equal(ssokEndLine('grass', false, 'sea'), '🌊 바다가 열렸어요!');
   assert.equal(ssokEndLine('moon', true, 'moon'), '');
-  for (const w of SSOK_WORLDS) for (const o of [null, 'sea']) for (const win of [true, false]) assert.ok(!/\d|남은|몇 번|다음은|\//.test(ssokEndLine(w.id, win, o)), '아이 화면에 셈 글 금지');
-  assert.ok(!/\d/.test(ssokFresh({ grass: 1, sea: 0 }).replace('🆕', '')));
+  for (const w of SSOK_WORLDS) for (const o of [null, 'sea', 'fire']) for (const win of [true, false]) assert.ok(!/\d|남은|몇 번|다음은|\//.test(ssokEndLine(w.id, win, o)), '아이 화면에 셈 글 금지');
+  assert.ok(!/\d/.test(ssokFresh({ grass: 1, sea: 0, fire: 0 }).replace('🆕', '')));
 });
 
 // ───────────────────── 저장 (같은 트랜잭션) ─────────────────────
@@ -428,7 +431,7 @@ test('💾 gameEndRule (v440): 쏙쏙 판만 땅 열쇠 · 최고 기록보다 �
   const p = pf({ homePlay: { days: {}, bond: {}, best: { ssokh: 37 } } });
   const r = gameEndRule(p, R, 2, 'ssok', 30, T, 0, { id: 'sea', v: 2 });
   assert.ok(r.ok && !r.newBest);
-  assert.deepEqual(r.land, { id: 'sea', prev: 0, now: 2, opened: null });
+  assert.deepEqual(r.land, { id: 'sea', prev: 0, now: 2, opened: 'fire' });
   assert.deepEqual(p.homePlay.best, { ssokh: 37, ssokgrass: 1, [SSOK_MARK]: 1, ssoksea: 2 });
   const q = pf();
   const rq = gameEndRule(q, R, 2, 'ssok', 0, T, 0, null);
@@ -451,7 +454,7 @@ test('💾 gameEndRule (v440): 쏙쏙 판만 땅 열쇠 · 최고 기록보다 �
   const rj = gameEndRule(j, R, 2, 'ssok', 99, T, 0, null);
   assert.ok(rj.ok && rj.newBest && rj.land === null);
   assert.deepEqual(j.homePlay.best, { ssokh: 99, ssokgrass: 1, [SSOK_MARK]: 1 });
-  assert.deepEqual(ssokProgress(j.homePlay.best), { grass: 1, sea: 0 });
+  assert.deepEqual(ssokProgress(j.homePlay.best), { grass: 1, sea: 0, fire: 0 });
 });
 
 const stored = () => fakeIdb.get('profile', 'me');
@@ -461,12 +464,12 @@ test('★ 💾 저장 경로 (v440): gameEnd가 땅 열쇠를 저장된 프로�
   const cur = stored() || emptyProfile();
   fakeIdb.put('profile', { ...pf({ homePlay: { days: {}, bond: {}, best: { ssokh: 40 } } }), updatedAt: (cur.updatedAt || 0) + 1 });
   await reloadProfile();
-  assert.deepEqual(ssokLandsNow(), { grass: 1, sea: 0 }, '옛 기록 → 풀밭 끝까지');
+  assert.deepEqual(ssokLandsNow(), { grass: 1, sea: 0, fire: 0 }, '옛 기록 → 풀밭 끝까지');
   const rs = await Promise.all([gameEnd(R, 2, 'ssok', 20, 0, { id: 'sea', v: 1 }), gameEnd(R, 2, 'ssok', 25, 0, { id: 'sea', v: 2 })]);
   assert.ok(rs.every((x) => x.ok));
   const best = stored().homePlay.best;
   assert.deepEqual([best.ssokh, best.ssokgrass, best[SSOK_MARK], best.ssoksea], [40, 1, 1, 2]);
-  assert.deepEqual(ssokLandsNow(), { grass: 1, sea: 2 }, '창의 프로필도');
+  assert.deepEqual(ssokLandsNow(), { grass: 1, sea: 2, fire: 0 }, '창의 프로필도');
   const s0 = stored();
   fakeIdb.failNext('profile');
   const f = await gameEnd(R, 2, 'ssok', 99, 0, { id: 'grass', v: 2 });
