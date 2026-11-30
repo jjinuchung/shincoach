@@ -31,7 +31,7 @@ export function monPrice(rarity) {
 /** 아이템 하나를 팔면 받는 코인 (못 파는 것은 0) — 산 값(코인)의 절반, 내림 */
 export function itemSellPrice(id) {
   const it = itemById(id);
-  if (!it || it.unique || it.kind === 'stone' || it.kind === 'egg') return 0;
+  if (!it || it.unique || it.kind === 'stone' || it.kind === 'egg' || it.kind === 'z' || it.kind === 'tera') return 0; // ⚡ 💍·Z크리스탈은 한 번만 사는 것 — 팔면 다시 살 수 있어 💰가 돈다 (Z 판) · 💎 🔮·◇도 (테라 판)
   const p = Number(it.price) || 0;
   return p > 0 ? Math.floor(p / 2) : 0;
 }

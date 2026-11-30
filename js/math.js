@@ -47,6 +47,8 @@ import { unlockState, MATH_PTS, nextTarget, previewGift, ownedVoucherIds, needOf
 import { GOLDEN, STONE_MATH, STONE_ENGLISH, BEASTBALL, RADAR, POTION, CALL_PAL, setFigure } from './items.js';
 import { dailyBonus, bonusText } from './mathbonus.js';
 import { eggFor, tickEgg, haveCount, monLv, hasKeystone, hasMegaStone, hasGmax } from './xp.js';
+import { gainTeraShard } from './xp.js'; // 💎 ⚔️ 이기면 ◇ 테라피스 하나 (테라 판)
+import { TERA_SHARD_LINE } from './tera.js';
 import { rocketPick, rocketAdmit, rocketCurrent, rocketLastAt, profileReady } from './xp.js'; // 🚀 로켓단 습격 (2026-10-09)
 import { ROCKET, shouldRocket, rocketNew } from './rocket.js';
 import { isRocketOpen } from './rocketview.js';
@@ -2965,7 +2967,8 @@ async function applyMathBattleResult(r) {
     gainXp(BATTLE.winXp);
     gainCoins(BATTLE.winCoins);
     updateChip();
-    mathToast(winLine(r.opponent, !!(w && w.first)));
+    gainTeraShard(); // 💎 ◇ 테라피스 하나 (🔁 다시 대결도)
+    mathToast(`${winLine(r.opponent, !!(w && w.first))} · ${TERA_SHARD_LINE}`);
   } else if (r.my && !lossCounts(r.opponent)) {
     mathToast(rematchLoseLine(r.my)); // 🔁 다시 대결은 패배로 안 센다 (v438)
   } else if (r.my) {

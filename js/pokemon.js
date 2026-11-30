@@ -891,11 +891,16 @@ export function formsOf(id) {
 // 🟢 지가르데 모습 (v352 — 셀을 모아 바뀌는 모습 · zygarde.js) — FORMS(변신 표)와 따로 둔다: 메가는 퍼펙트폼이 된 뒤에만이라
 //   formsOf(718)은 그대로 null(⭐ 변신 칸은 shop.js가 지가르데만 따로 그린다) · 그림 id는 PokeAPI zygarde-10·complete·mega에서 확인
 export const ZYG_FORMS = { ten: 10181, perfect: 10120, mega: 10301 };
+// 💎 테라스탈하면 모습이 바뀌는 포켓몬 (테라 판) — 테라파고스 스텔라폼(PokeAPI pokemon 10277 terapagos-stellar) · 나올 때의 테라스탈폼(10276)은 안 받는다
+//   변신 표(FORMS)엔 넣지 않는다(💠·🍲 칸과 시험이 FORMS 79종을 센다) · 🔮 테라스탈오브를 살 때 받아 둔다
+export const TERA_FORMS = { 1024: { stellar: 10277 } };
 
 /** 모습 그림 id — 변신 표 → 지가르데 모습 (없으면 0) */
 export function formIdOf(monId, kind) {
   const f = FORMS[monId];
   if (f && f[kind]) return f[kind];
+  const tf = TERA_FORMS[monId];
+  if (tf && tf[kind]) return tf[kind];
   return Number(monId) === 718 ? (ZYG_FORMS[kind] || 0) : 0;
 }
 
@@ -1068,6 +1073,7 @@ export async function loadForms() {
   const known = new Set();
   for (const f of Object.values(FORMS)) { if (f.mega) known.add(f.mega); if (f.gmax) known.add(f.gmax); }
   for (const fid of Object.values(ZYG_FORMS)) known.add(fid); // 🟢 지가르데 모습 (v352)
+  for (const t of Object.values(TERA_FORMS)) for (const fid of Object.values(t)) known.add(fid); // 💎 테라파고스 스텔라폼 (테라 판 — 오프라인에서도 뜨게)
   const recs = await readAllOnce();
   for (const r of recs) {
     if (!r.blob || !known.has(r.id) || formUrls.has(r.id)) continue;

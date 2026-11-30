@@ -48,6 +48,8 @@ import { loadGrammar, prepareNote, openGrammarNote, closeGrammarNote } from './g
 import { spellReady, spellSlot, grammarCount } from './spell.js'; // 🔤 진우 철자 노트 — 언제 낼까 (v356)
 import { syncSpellRows, spellRowsNow, spellWordsNow, openSpellNote, closeSpellNote } from './spellnote.js'; // 🔤 철자 쪽지 창 · 받아 둔 낱말 (v356)
 import { spellMap, spellDayMap, spellSeenMap } from './xp.js'; // 🔤 철자 노트 진도·쪽지 💰 받은 날 (v356)
+import { gainTeraShard } from './xp.js'; // 💎 ⚔️ 이기면 ◇ 테라피스 하나 (테라 판)
+import { TERA_SHARD_LINE } from './tera.js';
 import { wordsToday } from './korwords.js';
 import { syncVideoQs, videoList, normSay } from './grammarvideo.js'; // 🎬 영상 문장 문제 — 비공개 원고 받기 · 받아 둔 원고 · 대사 맞추기 (v350)
 import { addCell } from './zygview.js'; // 🟢 지가르데 셀 — 에세이·복습 끝 화면 구석 (v352)
@@ -749,7 +751,8 @@ async function applyBattleResult(r) {
     const w = r.opponent.rematch ? null : battleWin(r.opponent.id); // 🔁 이미 잡은 포켓몬은 또 주지 않는다 (v434)
     awardXp(BATTLE.winXp);
     awardCoins(BATTLE.winCoins);
-    showPlayerMessage(winLine(r.opponent, !!(w && w.first)), 5000);
+    gainTeraShard(); // 💎 ◇ 테라피스 하나 (🔁 다시 대결도 · 연습은 이 길을 안 탄다)
+    showPlayerMessage(`${winLine(r.opponent, !!(w && w.first))} · ${TERA_SHARD_LINE}`, 5000);
     setTimeout(() => dropMushroom('배틀에서 이겼어요'), 5200); // 🍄 승리 메시지 뒤에
   } else if (r.my && !lossCounts(r.opponent)) {
     showPlayerMessage(rematchLoseLine(r.my), 4500); // 🔁 다시 대결은 패배로 안 센다 (v438)

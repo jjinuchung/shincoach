@@ -8,7 +8,7 @@ import { mergeReviewFirst } from './mathchal.js'; // 🔍 🎯 까닭 고르기 
 import { mergePuzzle, puzzleOf } from './mathpuzzle.js'; // 🧩 수학 퍼즐 기록 (v296) — mathpuzzle.js도 아무것도 import하지 않는다
 import { mergeDetect, detectOf } from './detective.js'; // 🕵️ 나옹의 숙제 기록 (v299) — detective.js도 아무것도 import하지 않는다
 import { canEvolve, capReason, evoAt, haveOf, lvOf, nextCost, candyCount, candyOf, candyCost } from './evolve.js'; // 🧬 레벨업·진화 규칙 (순수) — evolve.js도 아무것도 import하지 않는다
-import { SHINY_USES, SHINY_CHARGE, PARCEL_COIN, parcelOf, parcelGot, itemById, MEGASTONE, STONE_ENGLISH, videoOwed } from './items.js'; // 🌈 이로치 스톤 3회 · 📦 구호품 — items.js는 아무것도 import하지 않는다 (순환 없음)
+import { SHINY_USES, SHINY_CHARGE, PARCEL_COIN, parcelOf, parcelGot, itemById, MEGASTONE, STONE_ENGLISH, videoOwed } from './items.js'; // 🌈 이로치 스톤 3회 · 📦 구호품 — items.js는 ztera.js(아무것도 import하지 않음)만 부른다 (순환 없음)
 import { marketOpen, fusionId, parseFusionId, fusionHeld, cleanName, mergeFusions, copyFusions, FUSION_COST } from './fusion.js'; // 🔀 퓨전 규칙 (순수, import 없음)
 import { tradeCheck, tradersFor, mergeTrades, copyTrades } from './trade.js'; // 🤝 교환 상인 규칙 (순수 — fusion·evolve만 import)
 import { sellCheck, saleKey, mergeSales, copySales } from './sell.js'; // 💰 5일장 팔기 규칙 (순수 — fusion·evolve·items만 import)
@@ -36,6 +36,9 @@ import { copyPiano, mergePiano, PIANO_DAILY } from './piano.js'; // 🎹 음악 
 import { copyEnTest, mergeEnTest, mergeEnThrow, EN_TEST_DAILY } from './entest.js'; // 🎬 영어 영상 시험 칸·🎯 영어 잡기 장부 복사·병합·하루 칸 (v430 — 순수, grammar·korean만 import)
 import { copyLake, mergeLake } from './fishing.js'; // 🎣 학습 낚시터 도감·하루 💰 복사·병합 (v366 — 순수, 아무것도 import하지 않음)
 import { SSOK_DAILY, SSOK_DAY_LISTS } from './ssokworld.js'; // 🌀 쏙쏙 여섯 땅 하루 칸 (v440 — 순수, 아무것도 import하지 않음)
+import { teraTypeOf, teraCost, teraDefault, TERA_FIXED, TERA_SHARD_ID } from './tera.js'; // 💎 테라스탈타입 바꾸기 규칙 (순수 — journey·montypes만, db를 안 부른다)
+import { TYPES as TERA_TYPES } from './journey.js'; // 💎 18타입 (진화 때 이어받을 값 확인)
+import { BATTLE_DAILY } from './ztera.js'; // ⚔️ 배틀 하루 칸 — 끝까지 한 판·이김·특별한 힘·맞힌 턴 없이 이긴 판 (Z 판 — 순수, 아무것도 import하지 않음)
 import { GAME_DAY_LISTS } from './gameday.js'; // 🎮 게임별 판 수 하루 칸 (v444 — 순수, 아무것도 import하지 않음)
 import { healMoveHouse } from './moveday.js'; // 🚚 이사를 끝낸 기록과 가방이 갈라지면 집 선물만 되찾기 (v397 — 순수)
 import { copyJourney, mergeJourney } from './journey.js'; // 🎒 포켓몬 대여행 복사·병합 (v341 — 순수, evolve·items·montypes만 import)
@@ -524,6 +527,8 @@ const DAILY_SUMS = ['seconds', 'speakAttempts', 'speakPass', 'puzzles', 'puzzleS
   'gamePlays', 'gameBonus', 'uGame',
   //   🌀 쏙쏙 여섯 땅 (2026-11-26 v440, ssokworld.js) — 끝까지 한 판(이기든 로켓단이 도망가든 · ✕로 그만둔 판은 안 셈) · 그 가운데 🏅 보스를 이긴 판 (📤 usage에만)
   ...SSOK_DAILY,
+  //   ⚔️ 트레이너 배틀 (2026-11-30 Z 판, ztera.js) — 끝까지 한 판 · 이긴 판 · 💠·🍲·Z를 쓴 판 · 맞힌 턴 없이 이긴 판 (📤 usage에만)
+  ...BATTLE_DAILY,
   // 🏦 증권시장 화면에 머문 초 (2026-10-22 v319 — 🕒 사용 기록)
   'uStock',
   // 🎒 포켓몬 대여행 창에 머문 초 (2026-10-26 v341 — 🕒 사용 기록)
@@ -1840,6 +1845,30 @@ export function applyDyeTx(monId, dyeId) {
 }
 
 /**
+ * 💎 테라스탈타입 바꾸기 (테라 판) — **저장된** 프로필로 한 트랜잭션: ◇ 테라피스를 빼고 그 종 칸에 적는 일을 함께(두 창이 같은 피스로 둘 다 바꾸지 못하게).
+ * 자기 타입끼리는 공짜 · 다른 타입은 TERA_SHARDS개 · 고정 종(오거폰·테라파고스)·18타입 밖(스텔라 포함)은 거절 · 데리고 있어야
+ * @param {string} moveType 앱 기술 타입(battle.typeOf — 처음 타입을 셀 때 · db는 battle.js를 안 부른다)
+ * @returns {{ok:boolean, why?:'fixed'|'bad'|'caught'|'shards', same?:boolean, cost?:number}}
+ */
+export function teraRule(profile, monId, to, moveType) {
+  const id = Number(monId);
+  if (TERA_FIXED[id]) return { ok: false, why: 'fixed' };
+  if (!TERA_TYPES.includes(to)) return { ok: false, why: 'bad' };
+  const m = (profile.mons || {})[id] || {};
+  if (teraTypeOf(id, moveType, m) === to) return { ok: true, same: true };
+  if (haveOf((profile.caught || {})[id], m) < 1) return { ok: false, why: 'caught' };
+  const cost = teraCost(id, moveType, m, to);
+  if ((Number((profile.items || {})[TERA_SHARD_ID]) || 0) < cost) return { ok: false, why: 'shards' };
+  if (cost) addCount(profile.items, TERA_SHARD_ID, -cost);
+  // 처음 타입으로 되돌리면 칸을 지운다 — 「저장된 값 = 바꾼 것」이라 진화할 때 바꾼 것만 이어진다 (내부 리뷰)
+  if (to === teraDefault(id, moveType)) { const { tera: _t, ...rest } = m; profile.mons[id] = rest; } else profile.mons[id] = { ...m, tera: to };
+  return { ok: true, cost };
+}
+export function applyTeraTx(monId, to, moveType) {
+  return mutateProfile((p) => teraRule(p, monId, to, moveType));
+}
+
+/**
  * 📦 아빠의 구호품 받기 (2026-10-05) — 배포 파일 coach/gifts.json의 한 줄을 가방에 넣고 받은 id를 적는다. **한 트랜잭션**:
  * 두 창이 같은 구호품을 동시에 받아도 저장된 프로필로 판정하니 한 번만 들어간다. 받은 id(parcels)는 병합에서 합집합
  * @returns {{ok:boolean, why?:string, items?:Object}} why: 'bad'(틀린 줄) | 'done'(이미 받음)
@@ -2121,6 +2150,8 @@ export function evolveRule(profile, fromId, toId, hpMax = 100, now = Date.now(),
     //    꼬부기의 옛 시각을 물려주면, 그 사이 되돌렸던 어니부기의 옛 백업(더 늦은 시각)이 병합에서 이겨 이로치가 꺼졌다 (Codex 29차 #3).
     //    이미 이로치였으면 진화형의 시각 그대로 (…t에 들어 있다)
     ...(m.shiny && !t.shiny ? { shiny: true, shinyAt: now } : {}),
+    // 💎 바꾼 테라스탈타입은 진화형이 이어받는다 — 진화형에 바꾼 기록이 없을 때만(있으면 그대로) · 옛 종 기록은 남긴다 · 고정 종(오거폰·테라파고스)엔 안 줌 (테라 판)
+    ...(TERA_TYPES.includes(m.tera) && !TERA_TYPES.includes(t.tera) && !TERA_FIXED[to] ? { tera: m.tera } : {}),
   };
 
   const next = { ...m, evo: (Number(m.evo) || 0) + 1 };

@@ -85,6 +85,8 @@ const APP_SHELL = [
   './js/gamessok.js', // 🌀 쏙쏙! 파트너 모험 (v373)
   './js/ssokworld.js', // 🌀 쏙쏙 여섯 땅 — 땅 표·진행 (v440)
   './js/gameday.js', // 🎮 게임별 판 수 · 게임기 장면 말 (v444)
+  './js/ztera.js', // ⚡ Z기술 표 · ⚔️ 배틀 하루 칸 (Z 판)
+  './js/tera.js', // 💎 테라스탈 규칙 (테라 판)
   './js/gamesong.js', // 🎵 게임 음악 — 곡·소리 (v335)
   './js/gamebgm.js', // 🎵 게임 음악 — 틀고 멈추기 (v335)
   './coach/korean/nonsul.json',

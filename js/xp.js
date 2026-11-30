@@ -17,6 +17,7 @@ import {
   applySell, // 💰 5일장 팔기 (2026-10-05)
   applyCandyLevelUp, // 🍬 사탕으로 레벨업 (2026-10-17)
   applyUnmega, unmegaRule, applyDyeTx, dyeRule, // 💠 메가스톤 빼기 · 🎨 염색 — 저장된 기록으로 (Codex 32차 #1·#2)
+  applyTeraTx, teraRule, // 💎 테라스탈타입 바꾸기 (테라 판)
   applyRocketSteal, applyRocketWin, applyRocketAdmit, applyRocketStep, // 🚀 로켓단 습격 (2026-10-09) — 저장이 안 되면 메모리로 잇지 않는다 (Codex 43차 #2)
   applyHouseRule, copyHouse, // 🏠 진우네 집 (2026-10-10)
   applyDailyDelta, // 📈 국어 읽기 날마다 합계 (2026-10-22 v314)
@@ -59,6 +60,8 @@ import { canEvolve, capReason, evoOf, evoAt, haveOf, levelCapOf, lvOf, nextCost,
 import { stealables, pickTarget, hideout } from './rocket.js'; // 🚀 로켓단 습격 규칙 (순수)
 import { anchorFor, shinyUrl, subjectOf, isUltraBeast, isLegendary, isUnlocked, ROSTER, isLetterMon, isMusicMon, formsOf, formUrl } from './pokemon.js';
 import { ZYG_ID, zygOf, zygFindRule, zygFormRule, zygFormOf, zygPerfect, CORE_FORM_URL } from './zygarde.js'; // 🟢 지가르데 셀 모으기 (v352 — 순수)
+import { zMoveOf, ZRING_ID } from './ztera.js'; // ⚡ Z기술 — 💍·Z크리스탈로 이 포켓몬이 쓸 Z (Z 판 · 순수, 아무것도 import하지 않음)
+import { teraTypeOf, TERA_ORB_ID, TERA_SHARD_ID } from './tera.js'; // 💎 테라스탈타입 (테라 판 · 순수 — journey·montypes만)
 import { setNoDot } from './sprite.js'; // 🟢 10%폼 지가르데는 도트 대신 일러스트 (5세대 도트는 50%폼뿐 — v352)
 import { findVoucher, GIVEN_BY_DAD } from './unlock.js';
 
@@ -937,14 +940,23 @@ export function consumeItem(id) {
 
 /** 🛒 구매: 코인(과 스톤)이 모자라면 false. 차감과 가방 추가를 한 증분으로 */
 export async function buyItem(id) {
+  return (await buyItemWhy(id)).ok;
+}
+
+/**
+ * 🛒 구매 + 못 산 까닭 → { ok, why? } — why 'owned' = 한 번만 사는 물건(once · ⚡ 💍·Z크리스탈)이 **저장된** 가방에 벌써 있음
+ * (두 창에서 같이 눌러도 하나 · 화면의 가방은 그 창이 기억하는 옛 것이라 트랜잭션 안에서 판정 — 🎟️ 교환권과 같은 꼴) · 그 밖엔 💰·스톤 모자람
+ */
+export async function buyItemWhy(id) {
   const it = itemById(id);
-  if (!it || it.price <= 0) return false; // 🌟 황금 볼·🧤 스톤은 파는 물건이 아님 (학습으로만)
+  if (!it || it.price <= 0) return { ok: false }; // 🌟 황금 볼·🧤 스톤은 파는 물건이 아님 (학습으로만)
+  if (it.once && (profile.items[id] || 0) > 0) return { ok: false, why: 'owned' }; // 빠른 거르기
   const cost = costOf(it); // 🧤 스톤이 드는 물건은 코인 + 스톤 (purchaseRule이 둘 다 한 트랜잭션에서 판정)
-  if ((profile.coins || 0) < cost.coins) return false; // 빠른 거르기 (진짜 판정은 트랜잭션 안에서)
-  for (const sid of Object.keys(cost.items)) if ((profile.items[sid] || 0) < cost.items[sid]) return false;
-  const gain = { items: { [id]: 1 } };
+  if ((profile.coins || 0) < cost.coins) return { ok: false }; // 빠른 거르기 (진짜 판정은 트랜잭션 안에서)
+  for (const sid of Object.keys(cost.items)) if ((profile.items[sid] || 0) < cost.items[sid]) return { ok: false };
+  const gain = { items: { [id]: 1 }, ...(it.once ? { once: id } : {}) };
   const r = await runProfileOp(() => applyPurchase(cost, gain), (pf) => purchaseRule(pf, cost, gain));
-  return r.ok;
+  return { ok: !!(r && r.ok), ...(r && r.why ? { why: r.why } : {}) };
 }
 
 /**
@@ -1455,6 +1467,40 @@ export function megaReady(id) {
   const f = formsOf(id);
   const has = f && f.mega ? true : Number(id) === ZYG_ID && zygPerfect(profile.zyg);
   return !!(has && hasKeystone() && hasMegaStone(id));
+}
+/** ⚡ 💍 Z링을 가지고 있는지 (Z기술의 전제 · Z 판) */
+export function hasZRing() {
+  return itemCount(ZRING_ID) > 0;
+}
+/**
+ * ⚔️ 배틀의 특별한 힘 — 💠·🍲 말고 새로 더한 것을 한 곳에서 (세 과목의 「내보낼 포켓몬」 목록 세 벌은 그대로 · 기본안 1-4 #16)
+ * → { z: { crystal, ko, move, emoji, kind, sig } | null } · moveType = 앱 기술 타입(battle.typeOf — battle.js가 넘긴다 · xp.js는 battle.js를 안 부른다)
+ */
+export function battlePowers(id, moveType) {
+  return { z: zMoveOf(id, moveType, profile.items), tera: hasTeraOrb() ? { type: teraTypeOf(id, moveType, profile.mons[id]) } : null };
+}
+/** 💎 🔮 테라스탈오브를 가지고 있는지 (테라스탈의 전제 · 테라 판) */
+export function hasTeraOrb() {
+  return itemCount(TERA_ORB_ID) > 0;
+}
+/** 💎 이 포켓몬의 지금 테라스탈타입 (moveType = 앱 기술 타입 — 부르는 쪽이 넘긴다) */
+export function teraTypeNow(id, moveType) {
+  return teraTypeOf(id, moveType, profile.mons[id]);
+}
+/** 💎 ◇ 테라피스 하나 — ⚔️ 트레이너 배틀을 이기면(🔁 다시 대결도 · 연습은 결과를 안 반영해 이 길을 안 탄다) */
+export function gainTeraShard() {
+  addDelta({ items: { [TERA_SHARD_ID]: 1 } });
+  profile.items[TERA_SHARD_ID] = (profile.items[TERA_SHARD_ID] || 0) + 1;
+  return itemCount(TERA_SHARD_ID);
+}
+/**
+ * 💎 테라스탈타입 바꾸기 — 저장된 기록으로 한 트랜잭션(◇를 두 창이 나눠 쓰지 못하게) · 저장이 안 되면 같은 규칙을 메모리에
+ * @returns {Promise<{ok:boolean, why?:string, cost?:number}>}
+ */
+export async function setTeraType(monId, to, moveType) {
+  const r = await runProfileOp(() => applyTeraTx(monId, to, moveType), (pf) => teraRule(pf, monId, to, moveType));
+  const { profile: _p, ...rest } = r || {};
+  return { ok: false, ...rest };
 }
 /** 🟢 배틀의 지가르데 — { perfect } (지가르데가 아니면 null) · 퍼펙트폼 = 셀 100 → HP 절반 아래에서 스웜체인지 */
 export function zygBattle(id) {

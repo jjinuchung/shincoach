@@ -2,8 +2,15 @@
 // 도감(pokedex.js)과 플레이어 파트너 칩에서 연다. 코인·가방·꾸밈·HP 상태는 xp.js 프로필, 카탈로그는 items.js
 // 상태가 바뀌면 onChange(monId) 콜백 + document 'shincoach:profilechange' 이벤트 (플레이어 칩·도감이 각자 갱신)
 import { GEAR, DYE, POTION, CALL_PAL, HP, KEYSTONE, MEGASTONE, MUSHROOM, SOUP_MUSHROOMS, SHOP_BALLS, CATCH_SHOP, STONE_SHOP, STONES, SHINY_STONE, EXTENDERS, itemById, canBuy, priceText, setFigure, ENGLISH_STONE_HOW } from './items.js';
-import { getProfileSnapshot, inventory, coins, itemCount, buyItem, buyEgg, eggFor, getLook, equipGear, applyDye, caughtCount, haveCount, takenCount, monLv, growInfo, levelUpMon, candyLevelUpMon, evolveMon, rarityOf, shownRarity, rarityAskOf, askRarity, RARITY, RARITY_PARA, getPartner, setPartner, hpOf, usePotion, setGearPos, hasKeystone, hasMegaStone, hasGmax, equipMega, makeSoup, useShinyStone, shinyLeft, undoShiny, fusedCount, fledCount } from './xp.js';
+import { getProfileSnapshot, inventory, coins, itemCount, buyEgg, eggFor, getLook, equipGear, applyDye, caughtCount, haveCount, takenCount, monLv, growInfo, levelUpMon, candyLevelUpMon, evolveMon, rarityOf, shownRarity, rarityAskOf, askRarity, RARITY, RARITY_PARA, getPartner, setPartner, hpOf, usePotion, setGearPos, hasKeystone, hasMegaStone, hasGmax, equipMega, makeSoup, useShinyStone, shinyLeft, undoShiny, fusedCount, fledCount } from './xp.js';
 import { formsOf, formUrl, ensureForm, ensureShiny, subjectOf, ROSTER, forSubject, characterUrl, forHole, isLegendary, isTrueBase, ZYG_FORMS } from './pokemon.js';
+import { buyItemWhy, hasZRing } from './xp.js'; // ⚡ Z크리스탈 만들기(한 번만 — 이미 있으면 까닭 'owned') · 💍 Z링 (Z 판)
+import { Z_TYPE, zTypeId, zSigOf, zMoveOf } from './ztera.js'; // ⚡ Z기술 표 (순수 — 아무것도 import하지 않음)
+import { hasTeraOrb, setTeraType } from './xp.js'; // 💎 🔮 테라스탈오브 · 테라스탈타입 바꾸기 (테라 판)
+import { teraChoices, teraChanged, TERA_KO, TERA_SHARDS, TERA_SHARD_ID, STELLAR } from './tera.js'; // 💎 (순수)
+import { typesOf } from './journey.js'; // 💎 원래 타입 (자기 타입끼리는 공짜)
+import { TYPE_COLOR, TYPE_DARK_TEXT } from './gamesort.js'; // 💎 타입 색 (🔀 타입 나누기와 같은 색)
+import { typeOf, MOVES } from './battle.js'; // ⚡ 그 포켓몬의 배틀 기술 타입 = 쓸 수 있는 범용 Z (battle → catch → shop 고리는 함수 안에서만 써서 괜찮다)
 import { zygMap, zygForm } from './xp.js';
 import { ZYG_ID, STEP as ZYG_STEP, CELL_MAX, zygFormOf, zygFormOpen, zygPerfect } from './zygarde.js'; // 🟢 지가르데 모습 칸 (v352)
 import { pickHatch, eggProgress } from './egg.js';
@@ -123,7 +130,7 @@ function renderShop(msg, boughtId) {
   list.appendChild(shopSection('🎨 염색약', '포켓몬 색을 바꿔요. 한 번 쓰면 없어지고, 원래 색으로 돌아가는 건 공짜', DYE, boughtId));
   list.appendChild(shopSection('🧪 물약', '파트너 HP를 채워요. 퍼즐 정답을 그냥 보거나 따라 말하기를 넘기거나 하루 빠지면 HP가 깎여요', POTION, boughtId));
   // 📣 동료 부르기 (v324) — 배틀 소모품. 물약 칸 바로 밑에
-  list.appendChild(shopSection('⚔️ 배틀', '배틀에서 내 포켓몬 HP가 30 이하일 때 써요 — 📣 레벨이 같은 동료가 달려와 대신 맞아 주고, 내가 공격할 때마다 함께 공격해요. 같은 레벨이 없으면 레벨이 가장 가까운 동료가 와요 (한 배틀에 한 번 · 동료는 져도 패배가 안 늘어요)', [CALL_PAL], boughtId));
+  list.appendChild(shopSection('⚔️ 배틀', '배틀에서 내 포켓몬 HP가 30 이하일 때 써요 — 📣 레벨이 같은 동료가 달려와 대신 맞아 주고, 내가 맞히면(영어는 잘 말하면) 함께 공격해요. 같은 레벨이 없으면 레벨이 가장 가까운 동료가 와요 (한 배틀에 한 번 · 동료는 져도 패배가 안 늘어요)', [CALL_PAL], boughtId));
   list.appendChild(shopSection('🔴 몬스터볼', '등급이 올라갈수록 잡기 쉬워요. 던지면 없어져요 — 🔵 슈퍼볼 1.5배 · 🟡 하이퍼볼 2배 · 🟣 마스터볼은 반드시 잡혀요 (🌟 황금 볼은 🔁 복습으로만)', SHOP_BALLS, boughtId));
   list.appendChild(aquaSection());
   list.appendChild(shopSection('⭐ 메가진화', '🔑 키스톤은 한 번만 사면 계속 쓰고, 💠 메가스톤은 포켓몬에게 끼워요. 배틀에서 한 마리만 메가진화할 수 있어요 (🍄 거다이맥스는 살 수 없고 학습으로 모아요)', [KEYSTONE, MEGASTONE], boughtId));
@@ -154,10 +161,13 @@ function shopSection(title, sub, items, boughtId) {
     btn.appendChild(el('span', 'pr', priceText(it)));
     const n = itemCount(it.id);
     if (it.id === SHINY_STONE.id) { const left = shinyLeft(); if (left > 0) btn.appendChild(el('span', 'own', `남은 ${left}번`)); } // 🌈 스톤 하나 = 3번 — 개수보다 횟수가 아이에게 맞는 말
-    else if (n > 0) btn.appendChild(el('span', 'own', `가방에 ${n}개`));
+    else if (n > 0 && !it.once) btn.appendChild(el('span', 'own', `가방에 ${n}개`)); // ⚡ 한 번만 사는 것은 아래 「이미 있어요」만
     const { ok, short, shortStones } = canBuy(it.id, coins(), inventory());
     const brooding = it.kind === 'egg' ? eggFor(it.subject) : null; // 🥚 품는 알이 있으면 부화할 때까지 또 못 산다
-    if (brooding) {
+    if (it.once && n > 0) {
+      btn.disabled = true; // ⚡ 💍 Z링처럼 한 번만 사는 것 — 이미 있으면 (Z 판)
+      btn.appendChild(el('span', 'own', '이미 있어요'));
+    } else if (brooding) {
       btn.disabled = true;
       const pg = eggProgress(brooding);
       btn.appendChild(el('span', 'own', `품는 중 ${pg.done}/${pg.need}일`));
@@ -195,7 +205,9 @@ async function buy(id) {
   if (ctx) { ctx.busy = true; $('shop-msg').textContent = `🛒 ${it ? it.ko : ''} 사는 중…`; }
   // 살 수 있는지는 저장소에서 판정한다 (두 창에서 같은 코인으로 두 번 사지 못하게)
   let ok = false;
-  try { ok = !!it && await buyItem(id); } finally { if (ctx) ctx.busy = false; }
+  let why = '';
+  try { const r = it ? await buyItemWhy(id) : { ok: false }; ok = r.ok; why = r.why || ''; } finally { if (ctx) ctx.busy = false; }
+  if (!ok && why === 'owned') { renderShop(`${it.emoji} ${it.ko}${josaIga(it.ko)} 벌써 가방에 있어요 — 하나면 돼요`); return; } // ⚡ 한 번만 사는 것 (다른 창에서 먼저 샀을 때도)
   if (!ok) { renderShop(it && it.stones ? '💰 코인이나 🧤 스톤이 조금 모자라요. 배우고 다시 와요!' : '💰 코인이 조금 모자라요. 문장을 더 배우고 다시 와요!'); return; }
   unlock();
   sfx.ding();
@@ -207,12 +219,19 @@ async function buy(id) {
     if (ctx.onBought) ctx.onBought(id);
     return;
   }
+  if (it.id === 'teraorb') ensureForm(1024, 'stellar').catch(() => null); // 💎 테라파고스 스텔라폼 (테라 판 — 못 받으면 배틀에서 3초 다시)
   const hint = it.hint || (it.kind === 'gear' ? '🎒 내 포켓몬을 눌러 씌워 주세요' : it.kind === 'dye' ? '🎒 내 포켓몬을 눌러 색을 바꿔 주세요' : it.kind === 'ball' ? '🎯 잡기 화면에서 고를 수 있어요' : it.kind === 'mega' ? '🎒 내 포켓몬을 눌러 끼워 주세요' : '❤️ 파트너를 눌러 먹여 주세요'); // 물건마다 카탈로그의 hint가 우선
   renderShop(`${it.emoji} ${it.ko}${josaEul(it.ko)} 샀어요! ${hint}`, id);
   notify(null);
 }
 
 /** 받침에 따라 을/를 */
+function josaEun(word) {
+  const code = String(word || '').slice(-1).charCodeAt(0) - 0xAC00;
+  if (code < 0 || code > 11171) return '는';
+  return code % 28 === 0 ? '는' : '은';
+}
+
 function josaEul(word) {
   const code = String(word || '').slice(-1).charCodeAt(0) - 0xAC00;
   if (code < 0 || code > 11171) return '를';
@@ -224,12 +243,16 @@ function josaEul(word) {
 /** 잡은 포켓몬 상세 열기. m = { id, ko, url } (url 없으면 그림 없이) */
 export function openMon(m) {
   mon = m;
+  teraAsk = null; // 💎 지난번에 연 「한 번 더」·18칸은 새로 열 때 지운다 (Codex 262차)
+  teraPickOpen = null;
   renderMon('');
   $('mon').hidden = false;
 }
 
 export function closeMon() {
   $('mon').hidden = true;
+  teraAsk = null;
+  teraPickOpen = null;
   mon = null;
 }
 
@@ -579,6 +602,10 @@ function renderGrow() {
   // ⭐ 변신(메가·거다이맥스)은 진화형에 없을 수 있다 — 투자한 것이 묶여 버리니 미리 알려 준다
   const lostForm = formsOf(mon.id) && (hasMegaStone(mon.id) || hasGmax(mon.id)) && g.evo.every((e) => !formsOf(e.to));
   if (lostForm) eb.appendChild(el('p', 'mon-empty warn', '⚠️ 진화하면 ⭐ 변신(메가·거다이맥스)은 쓸 수 없어요 — 지금 모습에만 있는 힘이에요'));
+  // 💎 (테라 판) 진화형에 바꾼 기록이 없을 때만 이어받는다(db.evolveRule) — 다 있으면 그 말을 하지 않는다 (Codex 262차)
+  const mons = getProfileSnapshot().mons || {};
+  const blank = g.evo.filter((e) => !(mons[e.to] && mons[e.to].tera)).length; // 진화형 가운데 바꾼 기록이 없는 것
+  if (teraChanged(mon.id, typeOf(mon.id), mons[mon.id]) && blank) eb.appendChild(el('p', 'mon-empty', blank === g.evo.length ? '◆ 바꾼 테라스탈타입은 진화한 포켓몬이 이어받아요' : '◆ 바꾼 테라스탈타입은 진화한 포켓몬에 바꾼 기록이 없으면 이어받아요')); // 갈래 진화 (Codex 263차)
   emsg.textContent = g.evo.length > 1
     ? '🧬 진화할 모습을 골라요 — 한 번 고르면 되돌릴 수 없어요'
     : '🧬 진화할 수 있어요! (데리고 있는 한 마리가 진화해요)';
@@ -659,14 +686,19 @@ function renderForms() {
   const isZyg = !!mon && mon.caught !== false && Number(mon.id) === ZYG_ID;
   const z = isZyg ? zygMap() : null;
   const forms = isZyg ? { mega: zygPerfect(z) ? ZYG_FORMS.mega : 0 } : mon && mon.caught !== false ? formsOf(mon.id) : null;
-  if (!forms) { sec.hidden = true; return; }
+  // ⚡ Z줄(Z 판) — 💍 Z링이 있으면 잡은 포켓몬 모두 · 없으면 지금처럼 변신 표 포켓몬만(그 칸에 💍 안내 한 줄)
+  const zOpen = !!mon && mon.caught !== false && hasZRing();
+  const teraOpen = !!mon && mon.caught !== false && hasTeraOrb(); // 💎 🔮가 있으면 잡은 포켓몬 모두 (테라 판)
+  if (!forms && !zOpen && !teraOpen) { sec.hidden = true; return; }
   sec.hidden = false;
+  if (!forms) { zOnlySection(); return; } // ⚡💎 변신 표 밖 — Z줄·테라줄만
 
   const megaOn = hasMegaStone(mon.id);
   const gmaxOn = hasGmax(mon.id);
   const shrooms = itemCount(MUSHROOM.id);
+  const zNow = zMoveOf(mon.id, typeOf(mon.id), inventory());
   $('mon-form-now').textContent = megaOn && forms.mega ? '💠 메가진화 준비 완료' : gmaxOn ? '🍲 거다이맥스 준비 완료'
-    : isZyg ? `${zygFormOf(z)}%폼` : '아직 변신할 수 없어요';
+    : isZyg ? `${zygFormOf(z)}%폼` : zNow ? `Z ${zNow.move} 준비 완료` : teraNow() || '아직 변신할 수 없어요';
 
   // 변신한 모습 미리보기 (받아둔 그림이 있을 때만)
   const fig = $('mon-form-figure');
@@ -722,11 +754,167 @@ function renderForms() {
     }
   }
 
-  // 국어·논술·음악 화면엔 배틀이 없다 — 변신은 영어·수학 배틀에서 (배틀에 내보낼 포켓몬은 과목을 안 가린다 · 🔍 Codex 119차 · 🎹 v404)
+  zOptions(box, notes);
+  teraOptions(box, notes);
+  if (isZyg && fmZygMega(forms) && zNow) notes.push('Z기술을 먼저 쓰면 그 배틀엔 💠 메가진화가 없어요 — 특별한 힘은 한 배틀에 하나'); // 🟢 💠는 퍼펙트폼 뒤에만 열려 Z가 먼저 보인다 (내부 리뷰)
+
+  // 🎹 음악 화면엔 배틀이 없다 — 영어·수학·국어·논술 배틀에 내보내면 (배틀에 내보낼 포켓몬은 과목을 안 가린다 · 🔍 Codex 119차 · 🎹 v404) ·
+  //   국어·논술은 v325부터 ⚔️ 배틀이 있어 옛 줄 「변신은 영어·수학 배틀에서」를 지움 (Z 판)
   const subj = subjectOf(mon.id);
-  if (!isZyg && (subj === 'korean' || subj === 'nonsul' || subj === 'music')) notes.push('⚔️ 변신은 영어·수학 배틀에서 쓸 수 있어요');
+  if (!isZyg && subj === 'music') notes.push('⚔️ 영어·수학·국어·논술 배틀에 내보내면 쓸 수 있어요');
   if (!box.children.length && !notes.length) notes.push('이 포켓몬은 변신할 수 없어요');
   $('mon-form-msg').textContent = notes.join('  ·  ');
+}
+
+/** 🟢 지가르데 💠가 열렸나 (셀 100 · 메가스톤을 끼움) */
+function fmZygMega(forms) {
+  return !!(forms && forms.mega && hasMegaStone(ZYG_ID));
+}
+
+/** ⚡ 변신 표 밖 포켓몬(💍가 있을 때만 칸이 보인다) — Z줄과 🎹 음악 안내만 */
+function zOnlySection() {
+  const zNow = zMoveOf(mon.id, typeOf(mon.id), inventory());
+  $('mon-form-now').textContent = zNow ? `Z ${zNow.move} 준비 완료` : teraNow();
+  $('mon-form-figure').hidden = true;
+  const box = $('mon-form');
+  box.innerHTML = '';
+  const notes = [];
+  if (hasZRing()) zOptions(box, notes); // 💍·🔮 안내는 변신 표 포켓몬 칸에만 (하나만 있는 592종 칸이 다른 하나의 안내로 차지 않게)
+  if (hasTeraOrb()) teraOptions(box, notes);
+  if (subjectOf(mon.id) === 'music') notes.push('⚔️ 영어·수학·국어·논술 배틀에 내보내면 쓸 수 있어요');
+  if (!box.children.length && !notes.length) notes.push('이 포켓몬은 특별한 힘을 쓸 수 없어요');
+  $('mon-form-msg').textContent = notes.join('  ·  ');
+}
+
+/** 💎 상태 줄의 테라 — 🔮가 있으면 「◆ 불꽃 테라스탈」 (없으면 '') */
+function teraNow() {
+  if (!hasTeraOrb()) return '';
+  return `◆ ${TERA_KO[teraChoices(mon.id, typeOf(mon.id), (getProfileSnapshot().mons || {})[mon.id]).now]} 테라스탈`;
+}
+
+let teraAsk = null;      // 💎 { id, to, at } — 「한 번 더 누르면 바꿔요」를 기다리는 바꾸기 (피스를 쓰거나, 피스로 바꾼 타입을 버릴 때) · 5초 안에만
+let teraPickOpen = null; // 💎 다른 타입 18칸을 연 포켓몬 id
+
+/** 받침에 따라 로/으로 (ㄹ 받침은 로) */
+function josaRo(word) {
+  const code = String(word || '').slice(-1).charCodeAt(0) - 0xAC00;
+  if (code < 0 || code > 11171) return '로';
+  const jong = code % 28;
+  return jong === 0 || jong === 8 ? '로' : '으로';
+}
+
+/**
+ * 💎 테라줄 (테라 판) — 🔮가 없으면 안내 한 줄 · 고정 종(오거폰·테라파고스)은 글만 ·
+ * 자기 타입끼리 [◆ 비행으로 바꾸기 · 공짜] · [◇ 다른 타입으로 · 테라피스 10개] → 18타입 색 칸 → 「한 번 더 누르면 바꿔요」(브라우저 확인 창 대신 두 번 누르기) ·
+ * 피스로 바꾼 타입에서 자기 타입으로 돌아갈 때도 「다시 하려면 테라피스를 또 써야 해요」를 먼저 · 바꾸기는 데리고 있을 때만(xp.setTeraType — 한 트랜잭션)
+ */
+function teraOptions(box, notes) {
+  if (!hasTeraOrb()) { notes.push('🔮 테라스탈오브가 있으면 테라스탈할 수 있어요 — 🛒 스톤 상점'); return; }
+  const id = mon.id;
+  const ch = teraChoices(id, typeOf(id), (getProfileSnapshot().mons || {})[id]);
+  const now = TERA_KO[ch.now];
+  if (ch.fixed) {
+    notes.push(ch.now === STELLAR ? '◆ 테라스탈타입 스텔라 — 테라파고스는 스텔라로만 테라스탈해요' : `◆ 테라스탈타입 ${now} — ${mon.ko}${josaEun(mon.ko)} 가면 타입으로 정해져 있어요`);
+    return;
+  }
+  notes.push(`◆ 테라스탈타입 ${now}`);
+  if (haveCount(id) <= 0) { notes.push(`${mon.ko}${josaEul(mon.ko)} 데리고 있을 때 바꿀 수 있어요`); return; }
+  const asking = (t) => !!teraAsk && teraAsk.id === id && teraAsk.to === t && Date.now() - teraAsk.at < 5000; // ⚪ 이로치 빼기처럼 5초
+  const paidNow = !typesOf(id).includes(ch.now); // 지금 타입이 피스로 바꾼 것 — 버리면 다시 하려면 또 피스
+  for (const t of ch.free) {
+    const ask = asking(t);
+    box.appendChild(option('◆', ask ? `${TERA_KO[t]}${josaRo(TERA_KO[t])} 바꾸기!` : `${TERA_KO[t]}${josaRo(TERA_KO[t])} 바꾸기`, ask ? '한 번 더 누르면 바꿔요' : '공짜', ask, 'tera-type', async () => {
+      if (paidNow && !asking(t)) {
+        teraAsk = { id, to: t, at: Date.now() };
+        renderMon(`다시 ${now}${josaRo(now)} 하려면 테라피스를 또 써야 해요. ${TERA_KO[t]}${josaRo(TERA_KO[t])} 바꿀까요? — 한 번 더 누르면 바꿔요`);
+        return;
+      }
+      await doTera(t);
+    }));
+  }
+  const shards = itemCount(TERA_SHARD_ID);
+  const open = teraPickOpen === id;
+  box.appendChild(option('◇', open ? '다른 타입 닫기' : '다른 타입으로', `테라피스 ${TERA_SHARDS}개`, open, '', () => {
+    teraPickOpen = open ? null : id;
+    teraAsk = null;
+    renderMon();
+  }));
+  if (teraAsk && teraAsk.id === id) box.appendChild(option('✕', '그만', '', false, '', () => { teraAsk = null; renderMon(); }));
+  if (!open) return;
+  const pick = el('div', 'mon-tera-pick');
+  for (const t of ch.paid) {
+    const ask = asking(t);
+    const b = option('◆', ask ? `${TERA_KO[t]}${josaRo(TERA_KO[t])} 바꾸기!` : TERA_KO[t], ask ? '한 번 더 누르면 바꿔요' : '', ask, 'tera-type', async () => {
+      if (!asking(t)) {
+        teraAsk = { id, to: t, at: Date.now() };
+        renderMon(`테라피스 ${TERA_SHARDS}개를 써서 ${mon.ko}의 테라스탈타입을 ${TERA_KO[t]}${josaRo(TERA_KO[t])} 바꿀까요? — 한 번 더 누르면 바꿔요`);
+        return;
+      }
+      await doTera(t);
+    });
+    b.style.background = TYPE_COLOR[t];
+    b.style.color = TYPE_DARK_TEXT.has(t) ? '#1f2937' : '#fff';
+    if (shards < TERA_SHARDS) b.disabled = true;
+    pick.appendChild(b);
+  }
+  box.appendChild(pick);
+  notes.push('앱에서는 테라피스 타입을 가리지 않아요 — 바꿀 때 타입을 골라요 · 스텔라는 아직 앱에서 고를 수 없어요');
+  if (shards < TERA_SHARDS) notes.push('◇ 테라피스가 더 모이면 바꿀 수 있어요');
+}
+
+/** 💎 테라스탈타입 바꾸기 — 저장이 끝나는 사이 다른 포켓몬을 열면 그 창은 안 건드린다(change의 m) */
+async function doTera(t) {
+  const m = mon;
+  teraAsk = null;
+  teraPickOpen = null;
+  const r = await setTeraType(m.id, t, typeOf(m.id));
+  if (!r.ok) {
+    if (mon === m) renderMon(r.why === 'shards' ? '◇ 테라피스가 더 모이면 바꿀 수 있어요' : r.why === 'caught' ? '데리고 있을 때 바꿀 수 있어요' : '앗, 못 바꿨어요');
+    return;
+  }
+  change(true, `바꿨어요! ◆ ${TERA_KO[t]} 테라스탈타입`, m);
+}
+
+/**
+ * ⚡ Z줄 (Z 판) — 💍가 없으면 안내 한 줄 · 있으면 이 포켓몬의 전용 Z크리스탈(있으면)과 배틀 기술 타입의 범용 Z크리스탈:
+ * 가진 것은 글 한 줄(무슨 Z가 나가나 · 전용이 원작과 다른 점) · 없는 것은 [만들기] 💰+스톤(한 번만 · 저장된 가방으로 판정 — xp.buyItemWhy)
+ */
+function zOptions(box, notes) {
+  if (!hasZRing()) { notes.push('💍 Z링이 있으면 Z기술을 쓸 수 있어요 — 🛒 스톤 상점'); return; }
+  const t = typeOf(mon.id);
+  const sig = zSigOf(mon.id);
+  const rows = [];
+  if (sig) rows.push({ it: itemById(sig.id), move: sig.move, sig });
+  if (Z_TYPE[t]) rows.push({ it: itemById(zTypeId(t)), move: Z_TYPE[t].move, sig: null });
+  const bag = inventory();
+  let short = false;
+  for (const { it, move, sig: s } of rows) {
+    if (!it) continue;
+    if ((bag[it.id] || 0) > 0) { notes.push(zHaveLine(it, move, s)); continue; }
+    if (s && haveCount(mon.id) <= 0) { notes.push(`${it.ko}${josaEul(it.ko)} ${mon.ko}${josaEul(mon.ko)} 데리고 있을 때 만들 수 있어요`); continue; } // 전용은 그 포켓몬만 — 진화로 보냈거나 떠난 종에 💰·스톤이 묶이지 않게(못 판다 · 내부 리뷰)
+    const btn = option(it.emoji, `${it.ko} 만들기`, priceText(it), false, 'mon-z', async () => {
+      const m = mon; // 저장하는 사이 창을 닫아도 (v394 꼴)
+      const r = await buyItemWhy(it.id);
+      if (!r.ok) {
+        if (mon === m) renderMon(r.why === 'owned' ? `${it.ko}${josaIga(it.ko)} 벌써 가방에 있어요` : '💰와 스톤이 조금 더 있어야 해요');
+        return;
+      }
+      change(true, s ? `${it.ko}${josaEul(it.ko)} 얻었어요! ${m.ko}${josaIga(m.ko)} 배틀에서 Z ${move}${josaEul(move)} 쓸 수 있어요`
+        : `${it.emoji} ${it.ko}${josaEul(it.ko)} 얻었어요! ${MOVES[t].ko} 기술 포켓몬은 모두 Z ${move}${josaEul(move)} 쓸 수 있어요`, m);
+    });
+    if (!canBuy(it.id, coins(), bag).ok) { btn.disabled = true; short = true; }
+    box.appendChild(btn);
+  }
+  if (short) notes.push('💰와 스톤이 조금 더 있어야 해요');
+  if (sig && Z_TYPE[t] && (bag[sig.id] || 0) > 0 && (bag[zTypeId(t)] || 0) > 0) notes.push(`둘 다 있으면 ${sig.ko}${josaIga(sig.ko)} 먼저 나가요`);
+}
+
+/** ⚡ 가진 Z크리스탈 한 줄 — 전용은 원작과 다른 점까지 (기본안 8절 #7~#10 · 대조 점검 1절 #3·#13) */
+function zHaveLine(it, move, s) {
+  if (!s) return `${it.emoji} ${it.ko} — 배틀에서 Z ${move}!`;
+  if (s.kind === 'boost') return `${it.ko} — ${move}! 이 배틀 동안 맞히면 공격이 세져요 · 원작에선 턴을 쓰는 기술이에요 — 앱에서는 메가진화처럼 턴을 안 써요`;
+  if (s.kind === 'guardian') return `${it.ko} — 배틀에서 Z ${move}! · 원작에선 상대 HP의 3/4를 깎는 기술이에요 — 앱에서는 다른 Z기술과 같은 힘이에요`;
+  return `${it.ko} — 배틀에서 Z ${move}! · 원작에선 ${s.base}${josaEul(s.base)} 알아야 써요 — 앱에서는 ${it.ko}만 있으면 돼요`;
 }
 
 /** 🟢 지가르데 모습 고르기 칸 (v352) — 1%(v359)·10%·50% · 셀 수와 퍼펙트폼 안내 · 💠는 셀 100 뒤(아래 메가 칸이 그린다) */

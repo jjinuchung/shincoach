@@ -10,6 +10,8 @@ import { getDaily, claimDailyCount, releaseDailyCount } from './db.js';
 import { todayKey } from './track.js';
 import { guardStart } from './timeup.js'; // ⏳ 국어 하루 시간 — 배틀은 새로 시작하는 것 (🔍 Codex 129차 #5)
 import { getProfileSnapshot, getPartner, isTired, getLook, lossesOf, haveCount, monLv, hasKeystone, hasMegaStone, hasGmax, battleWin, battleLoss, gainXp, gainCoins, consumeItem, inventory, getLevelInfo, korWordsMap, megaReady, zygBattle } from './xp.js';
+import { gainTeraShard } from './xp.js'; // 💎 ⚔️ 이기면 ◇ 테라피스 하나 (테라 판)
+import { TERA_SHARD_LINE } from './tera.js';
 import { ROSTER, loadCharacters, isUnlocked, formsOf, formUrl } from './pokemon.js';
 import { POTION, CALL_PAL } from './items.js';
 import { josa } from './catch.js';
@@ -216,7 +218,8 @@ async function applyResult(r) {
     const w = r.opponent.rematch ? null : battleWin(r.opponent.id); // 🔁 이미 잡은 포켓몬은 또 주지 않는다 (v434)
     gainXp(BATTLE.winXp);
     gainCoins(BATTLE.winCoins);
-    toast(winLine(r.opponent, !!(w && w.first)));
+    gainTeraShard(); // 💎 ◇ 테라피스 하나 (🔁 다시 대결도)
+    toast(`${winLine(r.opponent, !!(w && w.first))} · ${TERA_SHARD_LINE}`);
   } else if (r.my && !lossCounts(r.opponent)) {
     toast(rematchLoseLine(r.my)); // 🔁 다시 대결은 패배로 안 센다 (v438)
   } else if (r.my) {

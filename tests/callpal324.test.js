@@ -1,5 +1,5 @@
 // 📣 동료 부르기 (v324, 2026-10-23 진우 아이디어 → 아버님 "진행해") — node --test tests/callpal324.test.js
-//  배틀에서 HP가 바닥날 무렵 쓰면 레벨이 같은(없으면 가장 가까운) 동료가 달려와 대신 맞고 함께 공격한다 · 한 배틀에 한 번 · 동료는 패배가 안 는다
+//  배틀에서 HP가 바닥날 무렵 쓰면 레벨이 같은(없으면 가장 가까운) 동료가 달려와 대신 맞고 함께 공격한다(맞힌 턴에만 · 11-30) · 한 배틀에 한 번 · 동료는 패배가 안 는다
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -29,6 +29,10 @@ test('📣 아이템: 💰60 · 배틀 소모품 · 등록부·상점·🎁 상�
   // Codex 128차 #1: 같은 레벨이 없을 때 누가 오는지도 말한다 — 다른 레벨 동료가 와도 고장으로 보이지 않게
   assert.match(CALL_PAL.hint, /레벨이 같은 동료\(없으면 레벨이 가장 가까운 동료\)/);
   assert.ok(read('js/shop.js').includes('같은 레벨이 없으면 레벨이 가장 가까운 동료가 와요'));
+  // 함께 공격은 맞힌 턴에만 (11-30) — 상점·가방 글도 「공격할 때마다」가 아니다
+  assert.match(CALL_PAL.hint, /대신 맞아 주고, 내가 맞히면\(영어는 잘 말하면\) 함께 공격해요/);
+  assert.ok(read('js/shop.js').includes('대신 맞아 주고, 내가 맞히면(영어는 잘 말하면) 함께 공격해요.'));
+  assert.ok(!read('js/shop.js').includes('공격할 때마다 함께'));
 });
 
 test('📣 누가 오나: 지금 싸우는 포켓몬과 레벨이 같은 동료 · 없으면 가장 가까운 레벨 · 여럿이면 고르게 · 싸우는 포켓몬 자신은 빼고', () => {
@@ -67,12 +71,15 @@ test('📣 단추: 가방에 있고 이번 배틀에 안 불렀으면 보인다 
   assert.ok(read('js/battle.js').includes("$('battle-my-hp').classList.toggle('low', ui.myHp <= 30);"));
 });
 
-test('📣 함께 공격: 그 턴 내 등급으로 동료의 확실한 기술 × 동료 레벨 — 잘 말하고 잘 풀수록 세게', () => {
-  for (const tier of ['star', 'pass', 'fail', 'none']) {
+test('📣 함께 공격: 맞힌 턴에만 — 그 턴 내 등급으로 동료의 확실한 기술 × 동료 레벨 · 틀린 턴은 0 (11-30 아버님 「추천대로」)', () => {
+  for (const tier of ['star', 'pass']) {
     assert.equal(palDamage(tier, 1), damageForTier('safe', tier), tier);
     assert.equal(palDamage(tier, 12), Math.round(damageForTier('safe', tier) * lvMult(12)), tier);
   }
-  assert.ok(palDamage('star', 3) > palDamage('pass', 3) && palDamage('pass', 3) > palDamage('fail', 3) && palDamage('fail', 3) > palDamage('none', 3));
+  for (const tier of ['fail', 'none']) {
+    for (const lv of [1, 12, 100]) assert.equal(palDamage(tier, lv), 0, `${tier} Lv${lv}`); // v324엔 🔁15·😶5 × 레벨
+  }
+  assert.ok(palDamage('star', 3) > palDamage('pass', 3) && palDamage('pass', 3) > 0);
   assert.ok(palDamage('star', 1) < damageForTier('strong', 'star'), '동료는 거드는 쪽 — 내 강한 기술보다 약하다');
 });
 
@@ -85,7 +92,7 @@ test('📣 배틀 화면 연결: 상대 공격은 동료가 대신 · 동료가 
   assert.ok(b.includes('  ui.pal = null;         // 📣 아직 아무도 안 불렀다\n  ui.palHp = 0;\n  ui.palUsed = false;\n  palBox(false);'));
   // 상대 공격은 동료가 맞는다
   assert.ok(b.includes('const pal = palOn() ? ui.pal : null;'));
-  assert.ok(b.includes("    ui.palHp = Math.max(0, ui.palHp - dmg);\n    hitFx('pal', dmg, false);\n  } else {\n    ui.myHp = Math.max(0, ui.myHp - dmg);"));
+  assert.ok(b.includes("    ui.palHp = Math.max(0, ui.palHp - dmg);\n    hitFx('pal', dmg, false);\n  } else {\n    ui.myHp = Math.max(0, ui.myHp - got);")); // 💎 내 쪽은 테라 버팀 뒤 값(got — 테라 판) · 동료는 그대로
   // 함께 공격 — 말하기 턴·문제 턴 둘 다, 상대가 쓰러지면 바로 이김
   assert.equal(b.split("  await palAttack(tier); if (!alive()) return; // 📣 동료가 옆에 있으면 함께 공격\n  if (ui.enemyHp <= 0) { endFight('win'); return; }").length - 1, 2);
   // 결과 — 패배·보상은 my만, pal은 기록만

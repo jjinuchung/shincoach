@@ -4,7 +4,16 @@
 // 못 잡은 상대가 없으면 이미 잡은 포켓몬과 🔁 다시 대결 — 이겨도 포켓몬 없이 ⚡💰만 (v434 pickFoe)
 // 상대 레벨은 내보낸 포켓몬 레벨 ±2 · 상대 공격도 같은 레벨 배수 · 🔁 다시 대결에서 진 것은 패배로 안 센다 (v438 foeLevel·lossCounts)
 // 위쪽은 순수 규칙(테스트 가능), 아래쪽은 화면(DOM)
-import { rarityOf, shownRarity, RARITY } from './xp.js';
+// ⚡ Z기술(Z 판 · 2026-11-30) — 💠·🍲 옆 「Z」 단추 · 맞힌 턴에만(💠·🍲도 이제 맞힌 턴에만 — 아버님 「추천대로」) · 한 배틀에 특별한 힘 하나
+// 💎 테라스탈(테라 판) — 「◆ 테라스탈!」 · 턴을 안 쓴다 · 맞힌 턴에 테라스탈타입 기술 ×4/3·굉장 ×1.5(위 1.6) · 맞힌 턴 뒤 상대 공격 별로 ½·없음 0 (tera.js)
+import { rarityOf, shownRarity, RARITY, battlePowers } from './xp.js';
+import { Z_MULT, battleDayDelta } from './ztera.js'; // ⚡ Z 표·⚔️ 하루 칸 (순수 — 아무것도 import하지 않음)
+import { teraAtk, teraGuard, teraSuperVs, teraStrongName, TERA_KO, STELLAR } from './tera.js'; // 💎 테라스탈 (테라 판 · 순수 — journey·montypes만)
+import { typesOf } from './journey.js'; // 💎 원래 타입 (테라 글 「더 세져요」는 원래 타입일 때만)
+import { TYPE_COLOR, TYPE_DARK_TEXT } from './gamesort.js'; // 💎 타입 색 (🔀 타입 나누기와 같은 색)
+import { applyDailyDelta } from './db.js'; // 📤 ⚔️ 하루 칸 (게임기 판 수와 같은 길 — gameview)
+import { adoptDaily } from './timelimit.js';
+import { todayKey } from './track.js'; // 📤 배틀이 끝난 순간의 날짜 (timelimit 시계는 1초마다 날을 넘겨 자정 직후엔 어제일 수 있다 — Codex 260차)
 import * as bgm from './bgm.js';
 import { POTION, CALL_PAL, itemById, makeFigure, setFigure } from './items.js';
 import { sfx, vibrate, unlock } from './sfx.js';
@@ -27,7 +36,7 @@ export const BATTLE = {
   maxPerDay: 3,
   minDoneToday: 5,   // 오늘 이만큼 완료해야 등장 (대충 넘기기로는 못 만남)
   hp: 100,           // 양쪽 배틀 HP (파트너 HP와 별개)
-  maxTurns: 8,       // 이 안에 못 끝내면 HP 많은 쪽 승
+  maxTurns: 8,       // 이 안에 못 끝내면 HP 많은 쪽 승 (맞힌 턴이 하나도 없으면 짐 — timeUpOutcome)
   enemyMin: 15, enemyMax: 25, // 상대 공격 데미지 (Lv1 기준 — 상대 레벨 배수를 곱한다 · v438)
   foeLvSpread: 2,    // 상대 레벨 = 내보낸 포켓몬 레벨 ± 이만큼 (v438)
   winXp: 40, winCoins: 15,
@@ -58,6 +67,7 @@ export const FORM = {
   megaMult: 1.4,   // 메가진화: 공격 데미지 ×1.4
   gmaxMult: 1.6,   // 거다이맥스: ×1.6
   gmaxTurns: 3,    // 거다이맥스는 3턴만 (원작처럼)
+  boostMult: 1.4,  // ⚡ 이브이Z 나인이볼부스트: 💠 메가와 같은 힘 · 턴을 안 쓴다 (원작은 턴을 쓰는 변화 Z — 앱 줄임)
 };
 
 /** 🟢 지가르데 스웜체인지 (v352) — 셀 100을 모은 지가르데는 HP가 절반 아래로 떨어지면 한 배틀에 한 번 퍼펙트폼으로 · HP가 오른다 */
@@ -72,7 +82,35 @@ export function swarmDue(zyg, done, hp) {
 export function formMult(form, turnsLeft) {
   if (form === 'mega') return FORM.megaMult;
   if (form === 'gmax' && turnsLeft > 0) return FORM.gmaxMult;
+  if (form === 'boost') return FORM.boostMult;
   return 1;
+}
+
+/**
+ * 맞힌 턴인가 — 💠·🍲·Z 같은 특별한 힘은 이때만 들어간다 (🌟·🎯 · 영어는 잘 말함 · 수학·국어·논술은 정답).
+ * 전엔 틀린 턴에도 변신 배율을 곱해, 변신하고 확실한 기술만 누르면 다 틀려도 이겼다(Lv1 100% — 11-26 점검 묶음 ③ · Z 기본안 9절 3번)
+ */
+export function rightTier(tier) {
+  return tier === 'star' || tier === 'pass';
+}
+
+/**
+ * 💪 한 번은 맞혀야 이김 (11-30 아버님 「추천대로」) — 맞힌 턴(🎯·🌟)이 아직 없으면 상대는 HP 1로 버틴다(원작 「버티기」 꼴) · 8턴 끝 HP 비교도 진다.
+ * 틀린 턴 확실한 기술 🔁15 × 7턴 = 105가 상대 HP 100을 넘어, 📣 동료·⚗️ 큰 물약으로 HP만 벌면 다 틀려도 8턴째에 이겼다(시뮬 24/24) ·
+ * 한 번이라도 맞히면 지금까지와 같다
+ */
+export function enemyFloor(rightTurns) {
+  return rightTurns > 0 ? 0 : 1;
+}
+
+/** 8턴 끝 — HP가 같거나 많으면 내 승 · 맞힌 턴이 하나도 없으면 진다 (위 enemyFloor와 같은 규칙) */
+export function timeUpOutcome(myHp, enemyHp, rightTurns) {
+  return rightTurns > 0 && myHp >= enemyHp ? 'win' : 'lose';
+}
+
+/** ⚡ Z기술 데미지(맞힌 턴) = 강한 기술 그 등급 × Z_MULT × 레벨 — 만렙 🌟 96(한 방 아님) · 카푸Z 알로라의수호자도 같은 힘(대조 점검 1절 #3) */
+export function zDamage(tier, lv) {
+  return Math.round(damageForTier('strong', tier) * Z_MULT * lvMult(lv));
 }
 
 /**
@@ -272,11 +310,12 @@ export function damageFor(moveKey, result) {
 }
 
 /**
- * 📣 동료의 함께 공격 — 그 턴 내 등급(따라 말하기·문제 풀기)으로 동료의 확실한 기술 × 동료 레벨.
+ * 📣 동료의 함께 공격 — **맞힌 턴에만**(🎯·🌟) 그 등급으로 동료의 확실한 기술 × 동료 레벨 · 틀린 턴(🔁·😶)은 0.
  * 진우가 잘 말하고 잘 풀수록 동료도 세게 — 동료에게 맡겨 두기만 해서는 이기지 못한다
+ * (v324엔 틀린 턴에도 🔁15·😶5 × 레벨로 함께 때려 확실한 기술만 누르면 다 틀려도 이겼다 — 💠·🍲·Z와 같은 규칙으로 · 11-30 아버님 「추천대로」)
  */
 export function palDamage(tier, lv) {
-  return Math.round(damageForTier('safe', tier) * lvMult(lv));
+  return rightTier(tier) ? Math.round(damageForTier('safe', tier) * lvMult(lv)) : 0;
 }
 
 /** 상대 공격 데미지 — Lv1이면 15~25 그대로 · 상대 레벨이 있으면 내 공격과 같은 레벨 배수(lvMult)를 곱한다 (v438) */
@@ -368,7 +407,7 @@ export function eligibleMine(caughtIds, partnerId, isTiredFn) {
 /**
  * 📣 동료 부르기 (v324, 2026-10-23 진우 아이디어 → 아버님 "진행해") — 아이템은 items.CALL_PAL.
  * · 내 포켓몬 HP가 at 이하(막대가 빨개질 때 — renderHp의 low와 같은 선)일 때만, 한 배틀에 한 번
- * · 동료는 HP hp를 가지고 내 포켓몬 옆에 서서 상대 공격을 대신 맞고, 내가 공격할 때마다 함께 공격한다(palDamage)
+ * · 동료는 HP hp를 가지고 내 포켓몬 옆에 서서 상대 공격을 대신 맞고, 내가 맞힌 턴마다 함께 공격한다(palDamage)
  * · 동료가 쓰러지면 물러난다 — 도와주러 온 친구라 패배는 늘지 않는다(승패·패배는 처음 내보낸 포켓몬만, 지금 규칙 그대로)
  */
 export const PAL = { at: 30, hp: 100 };
@@ -541,6 +580,9 @@ function showPick() {
     if (c.zyg && c.zyg.perfect) btn.appendChild(el('span', 'own mega', c.canMega ? '🟢 퍼펙트폼 · 💠 메가진화' : '🟢 퍼펙트폼'));
     else if (c.canMega) btn.appendChild(el('span', 'own mega', '💠 메가진화'));
     else if (c.canGmax) btn.appendChild(el('span', 'own mega', '🍲 거다이맥스'));
+    const pow = battlePowers(c.id, typeOf(c.id)); // ⚡ Z기술 — 💍와 맞는 크리스탈이 있으면 (배틀은 startFight에서 다시 셈 — 같은 가방)
+    if (pow.z) btn.appendChild(el('span', 'own mega zmove', `Z ${pow.z.move}`));
+    if (pow.tera) btn.appendChild(teraTag('span', 'own tera', pow.tera.type)); // 💎 「◆ 불꽃」 — 상대를 보고 누구를 테라스탈시킬지 여기서 고른다
     btn.addEventListener('click', () => startFight(c));
     pick.appendChild(btn);
   }
@@ -549,8 +591,13 @@ function showPick() {
 function startFight(c) {
   const o = ui.o;
   ui.my = c;
-  ui.form = null;        // ⭐ 지금 변신한 모습 ('mega' | 'gmax')
-  ui.formUsed = false;   // 이번 배틀에서 변신했는지 — 거다이맥스가 끝나도 그대로 (v394 · 배틀당 한 번)
+  ui.form = null;        // ⭐ 지금 변신한 모습 ('mega' | 'gmax' | 'boost' — ⚡ 이브이Z 나인이볼부스트)
+  ui.formUsed = false;   // 이번 배틀에서 변신했는지 — 거다이맥스가 끝나도 그대로 (v394 · 배틀당 한 번) · ⚡ Z를 맞혀 쓴 것도 (특별한 힘은 한 배틀에 하나)
+  ui.pow = battlePowers(c.id, typeOf(c.id)); // ⚡ 이 배틀의 Z기술 (💍 + 맞는 크리스탈 · 전용이 먼저)
+  ui.power = null;       // 📤 이 배틀에 쓴 특별한 힘 ('mega' | 'gmax' | 'z' | 'boost')
+  ui.rightTurns = 0;     // 📤 맞힌 턴 수 (「맞힌 턴 없이 이긴 판」)
+  ui.lastRight = false;  // 💎 방금 내 턴이 맞힌 턴이었나 — 테라 버팀은 그 뒤 상대 공격에만
+  ui.teraArt = false;    // 💎 테라파고스 스텔라폼 그림으로 바꿨나 (늦게 온 도트가 덮지 않게)
   ui.gmaxLeft = 0;       // 거다이맥스 남은 턴
   ui.zPerfect = false;   // 🟢 지가르데 퍼펙트폼이 됐는지 (v352 — 변신(form)과 따로: 퍼펙트폼 뒤에 💠 메가가 열린다)
   ui.myHp = BATTLE.hp;
@@ -568,6 +615,9 @@ function startFight(c) {
   nameWithLv($('battle-my-name'), c.ko, lvOf(c));
   $('battle-enemy-fig').className = 'mon-figure battle-fig';
   $('battle-my-fig').className = 'mon-figure battle-fig';
+  for (const b of stage.querySelectorAll('.battle-zband')) b.remove(); // ⚡ 지난 배틀의 Z 띠가 1초 안에 닫혔으면
+  for (const sel of ['.tera-gem', '.tera-facets', '.tera-bit']) for (const b of $('battle-my-fig').querySelectorAll(sel)) b.remove(); // 💎 지난 배틀의 보석관·결정 무늬·1초 안에 닫힌 배틀의 ◆ 조각 (className만 되돌리면 자식이 남는다 — 대조 점검 1절 #8)
+  $('battle-my-fig').style.removeProperty('--tera');
   showBattleMon($('battle-enemy-fig'), o.opponent, null);
   showBattleMon($('battle-my-fig'), c, c.look);
   fetchDot($('battle-enemy-fig'), o.opponent, null);
@@ -628,12 +678,27 @@ function palBox(on) {
  */
 async function transform(kind) {
   if (ui.form || ui.formUsed) return;
+  if (kind === 'boost' && !(ui.pow && ui.pow.z && ui.pow.z.kind === 'boost')) return;
+  if (kind === 'tera' && !(ui.pow && ui.pow.tera)) return;
   ui.form = kind;
   ui.formUsed = true;
+  ui.power = kind;
   ui.gmaxLeft = kind === 'gmax' ? FORM.gmaxTurns : 0;
   const fig = $('battle-my-fig');
   const my = ui.my;
   const run = ui.run;
+
+  if (kind === 'tera') { await teraOn(fig, my, run); return; }
+  if (kind === 'boost') {
+    // ⚡ 이브이Z 나인이볼부스트 — 모습은 그대로(번쩍만) · `.formed`(filter 빛)는 안 붙인다(2 GB 태블릿 — 대조 점검 1절 #8) · 턴을 안 쓴다
+    $('battle-msg').textContent = `Z ${my.ko}의 ${ui.pow.z.move}! 이 배틀 동안 ${ui.o.quiz ? '맞히면' : '잘 말하면'} 공격이 세져요`;
+    try { if (ui.o.sfx) ui.o.sfx.levelUp(); } catch { /* 소리는 없어도 */ }
+    fig.classList.add('morphing');
+    zBand(ui.pow.z.move);
+    setTimeout(() => fig.classList.remove('morphing'), 900);
+    try { renderActions(); } catch (e) { console.warn('변신 뒤 기술 버튼 그리기 실패:', e); }
+    return;
+  }
 
   $('battle-msg').textContent = kind === 'mega' ? `💠 ${my.ko}, 메가진화!` : `🍲 ${my.ko}, 거다이맥스!`;
   try { if (ui.o.sfx) ui.o.sfx.levelUp(); } catch { /* 소리는 없어도 */ }
@@ -656,9 +721,108 @@ async function transform(kind) {
   fig.classList.toggle('gmax', kind === 'gmax'); // 거다이맥스는 거대하게
   fig.classList.add('formed');                   // 변신 중에는 빛나는 테두리 (그림을 못 받아도 달라 보인다)
   setTimeout(() => fig.classList.remove('morphing'), 900);
+  const right = ui.o.quiz ? '맞히면' : '잘 말하면'; // 💠·🍲도 맞힌 턴에만 (Z 판)
   $('battle-msg').textContent = kind === 'mega'
-    ? `💠 ${my.ko} 메가진화! 공격이 강해졌어요${url ? '' : ' (모습 그림을 아직 못 받았어요)'}`
-    : `🍲 ${my.ko} 거다이맥스! ${FORM.gmaxTurns}턴 동안 아주 강해져요${url ? '' : ' (모습 그림을 아직 못 받았어요)'}`;
+    ? `💠 ${my.ko} 메가진화! ${right} 공격이 강해져요${url ? '' : ' (모습 그림을 아직 못 받았어요)'}`
+    : `🍲 ${my.ko} 거다이맥스! ${FORM.gmaxTurns}턴 동안 ${right} 아주 강해져요${url ? '' : ' (모습 그림을 아직 못 받았어요)'}`;
+}
+
+/** 💎 타입 색 이름표 「◆ 불꽃」 (밝은 색은 진한 글씨 · 스텔라는 무지개 대신 하늘색) */
+function teraTag(tag, cls, type) {
+  const t = el(tag, cls, `◆ ${TERA_KO[type] || type}`);
+  t.style.background = TYPE_COLOR[type] || '#38bdf8';
+  t.style.color = TYPE_DARK_TEXT.has(type) ? '#1f2937' : '#fff';
+  return t;
+}
+
+/** 💎 머리 위 테라스탈 주얼 — 정지 SVG 육각 보석(타입 색 두 톤 · 스텔라는 여섯 색 면) · id 없음 */
+function teraGemSvg(type) {
+  if (type === STELLAR) {
+    const cs = ['#ef4444', '#f59e0b', '#facc15', '#22c55e', '#3b82f6', '#a855f7'];
+    const pts = [[17, 2], [31, 11], [31, 23], [17, 32], [3, 23], [3, 11]];
+    const faces = pts.map((p, i) => { const q = pts[(i + 1) % 6]; return `<polygon points="17,17 ${p[0]},${p[1]} ${q[0]},${q[1]}" fill="${cs[i]}"/>`; }).join('');
+    return `<svg viewBox="0 0 34 34" aria-hidden="true">${faces}<polygon points="17,2 31,11 31,23 17,32 3,23 3,11" fill="none" stroke="#fff" stroke-width="2"/></svg>`;
+  }
+  const c = TYPE_COLOR[type] || '#38bdf8';
+  return `<svg viewBox="0 0 34 34" aria-hidden="true"><polygon points="17,2 31,11 31,23 17,32 3,23 3,11" fill="${c}" stroke="#fff" stroke-width="2"/><polygon points="17,2 31,11 17,17 3,11" fill="#fff" opacity=".45"/><polygon points="17,17 31,23 17,32" fill="#000" opacity=".15"/></svg>`;
+}
+
+/** 💎 결정 무늬 — 흰 선만(면 채움 없음 · 폭 1.5) · 그림 위에 얹는 정지 SVG */
+const TERA_FACETS = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M18 32 L50 8 L82 32 M18 32 L50 56 L82 32 M50 56 L50 92 M18 32 L30 78 M82 32 L70 78 M30 78 L50 92 L70 78" fill="none" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke" opacity=".75"/></svg>';
+
+/**
+ * 💎 테라스탈! — 턴을 안 쓴다 · 그림은 그대로(테라파고스만 스텔라폼 — 없으면 3초 받아 보고, 못 받아도 결정 모습은 한다) ·
+ * 타입 색 테두리 + 결정 무늬 + 머리 위 보석관(정지) · ◆ 조각 여섯이 한 번 튀었다 사라짐(0.7초 · 움직임 줄이기면 없음) · filter·끝없는 움직임 없음(2 GB)
+ */
+async function teraOn(fig, my, run) {
+  const type = ui.pow.tera.type;
+  const ko = TERA_KO[type];
+  const moveType = typeOf(my.id);
+  const said = `◆ ${my.ko}, 테라스탈!`;
+  $('battle-msg').textContent = said;
+  try { if (ui.o.sfx) ui.o.sfx.levelUp(); } catch { /* 소리는 없어도 */ }
+  fig.classList.add('morphing', 'tera');
+  fig.classList.remove('formed'); // 🟢 퍼펙트폼이 먼저 붙였으면 — 테라엔 filter 빛을 안 쓴다
+  fig.style.setProperty('--tera', TYPE_COLOR[type] || '#38bdf8');
+  const facets = el('span', 'tera-facets');
+  facets.innerHTML = TERA_FACETS;
+  fig.appendChild(facets);
+  const gem = el('span', 'tera-gem');
+  gem.innerHTML = teraGemSvg(type);
+  fig.appendChild(gem);
+  teraBits(type);
+  setTimeout(() => fig.classList.remove('morphing'), 900);
+  try { renderActions(); } catch (e) { console.warn('테라스탈 뒤 기술 버튼 그리기 실패:', e); }
+  const right = ui.o.quiz ? '맞히면' : '잘 말하면';
+  if (type === STELLAR) {
+    let url = my.teraUrl || null;
+    if (!url) {
+      url = await Promise.race([
+        ensureForm(my.id, 'stellar').catch(() => null),
+        new Promise((res) => setTimeout(() => res(null), 3000)),
+      ]).catch(() => null);
+      if (url) my.teraUrl = url;
+    }
+    if (ui.run !== run || ui.form !== 'tera') return; // 그 사이 배틀이 끝났거나 다시 시작됐다
+    if (url) { fig.classList.remove('dot'); setFigure(fig, url, null); ui.teraArt = true; }
+    if ($('battle-msg').textContent !== said) return; // 그림을 기다리는 사이 다른 글이 떴다(테라클러스터를 눌렀거나 그 턴이 끊김) — 덮지 않는다 (내부 리뷰 · Codex 263차)
+    $('battle-msg').textContent = `◆ ${my.ko}, 스텔라 타입으로 테라스탈했어요! 스텔라폼! — 강한 기술이 테라클러스터가 됐어요${url ? '' : ' (모습 그림을 아직 못 받았어요)'}`;
+    return;
+  }
+  // 테라스탈타입은 원래 가진 값 — 「○ 타입으로 테라스탈했어요」(원작 「테라스탈해서 ○타입이 되었다」 꼴) · ×4/3은 원래 타입일 때만이라 「더 세져요」도 그때만 (내부 리뷰)
+  const head = `◆ ${my.ko}, ${ko} 타입으로 테라스탈했어요!`;
+  $('battle-msg').textContent = type !== moveType ? `${head} — 강한 기술이 ◆ 테라버스트가 됐어요`
+    : typesOf(my.id).includes(type) ? `${head} — ${right} ${ko} 기술이 더 세져요` : head;
+}
+
+/** 💎 ◆ 조각 여섯 — 내 그림 칸 가운데에서 한 번 튀었다 사라짐 (끝나면 지움 · 움직임 줄이기면 없음) */
+function teraBits(type) {
+  try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch { /* 없어도 */ }
+  const side = $('battle-my-fig'); // 그림 가운데에서 튄다 (.battle-side 한가운데가 아니라 — 내부 리뷰)
+  if (!side) return;
+  const c = TYPE_COLOR[type] || '#38bdf8';
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI * 2 * i) / 6;
+    const b = el('span', 'tera-bit', '◆');
+    b.style.color = c;
+    b.style.setProperty('--dx', `${Math.round(Math.cos(a) * 46)}px`);
+    b.style.setProperty('--dy', `${Math.round(Math.sin(a) * 46)}px`);
+    side.appendChild(b);
+    setTimeout(() => b.remove(), 800);
+  }
+}
+
+/**
+ * ⚡ Z 띠 — 기술 이름이 큰 글자로 옆으로 한 번 지나간다(1초 · transform·opacity만 · 끝나면 지움).
+ * 화면을 덮는 반투명 막은 없다(대여행 배너의 a.dim은 따라 하지 않음 — 대조 점검 1절 #10) · 움직임 줄이기면 띄우지 않는다(글만)
+ */
+function zBand(name) {
+  try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch { /* 없어도 */ }
+  const stage = $('battle-stage');
+  if (!stage) return;
+  const b = el('div', 'battle-zband', `${name}!`);
+  stage.appendChild(b);
+  setTimeout(() => b.remove(), 1100);
 }
 
 /**
@@ -682,8 +846,9 @@ async function swarmChange(run) {
     if (url) z.perfectUrl = url;
   }
   if (!ui.open || ui.run !== run) return;
-  if (url && !ui.form) { fig.classList.remove('dot'); setFigure(fig, url, null); }
-  fig.classList.add('formed');
+  // 💎 테라·⚡ 부스트는 그림을 안 바꾸는 힘이라 퍼펙트폼 그림으로 바꾼다(보석관·무늬는 setFigure가 안 건드려 그대로) · 테라엔 .formed 빛(filter)을 안 붙인다 (Codex 262차)
+  if (url && (!ui.form || ui.form === 'tera' || ui.form === 'boost')) { fig.classList.remove('dot'); setFigure(fig, url, null); }
+  if (ui.form !== 'tera') fig.classList.add('formed');
   setTimeout(() => fig.classList.remove('morphing'), 900);
   ui.myHp = Math.min(BATTLE.hp, ui.myHp + ZYG.perfectHp);
   renderHp();
@@ -703,23 +868,30 @@ function renderActions() {
   const box = $('battle-actions');
   box.innerHTML = '';
   box.hidden = false;
-  // ⭐ 아직 변신 안 했으면 변신 버튼을 맨 앞에
+  // ⭐ 아직 변신 안 했으면 변신 버튼을 맨 앞에 · ⚡ Z도 같은 줄(특별한 힘은 한 배틀에 하나 — formUsed를 넷이 함께)
   if (!ui.form && !ui.formUsed) {
+    const right = ui.o.quiz ? '맞히면' : '잘 말하면'; // 특별한 힘은 맞힌 턴에만 (Z 판)
+    const z = ui.pow && ui.pow.z;
+    const tera = ui.pow && ui.pow.tera;
+    const zHint = !z ? '' : z.kind === 'boost' ? `이 배틀 동안 ${right} ×${FORM.boostMult}` : `한 번 · 잘 ${ui.o.quiz ? '풀수록' : '말할수록'} 아주 세게`;
     for (const [kind, ok, emoji, name, hint] of [
-      ['mega', ui.my.canMega && (!ui.my.zyg || ui.zPerfect), '💠', '메가진화!', `공격 ×${FORM.megaMult}`], // 🟢 지가르데는 퍼펙트폼이 된 뒤에만 (원작 · v352)
-      ['gmax', ui.my.canGmax, '🍲', '거다이맥스!', `${FORM.gmaxTurns}턴 동안 ×${FORM.gmaxMult}`],
+      ['mega', ui.my.canMega && (!ui.my.zyg || ui.zPerfect), '💠', '메가진화!', `${right} 공격 ×${FORM.megaMult}`], // 🟢 지가르데는 퍼펙트폼이 된 뒤에만 (원작 · v352)
+      ['gmax', ui.my.canGmax, '🍲', '거다이맥스!', `${FORM.gmaxTurns}턴 동안 ${right} ×${FORM.gmaxMult}`],
+      ['z', !!z, 'Z', z ? `${z.move}!` : '', zHint], // ⚡ 맞히면 크게 · 틀리면 Z가 남는다 · 이브이Z는 💠처럼 턴을 안 쓴다
+      ['tera', !!tera, '◆', '테라스탈!', tera ? `${TERA_KO[tera.type]} 타입으로${teraSuperVs(tera.type, ui.o.opponent.id) ? ' · 효과가 굉장할 것 같다!' : ''}` : ''], // 💎 턴을 안 쓴다
     ]) {
       if (!ok) continue;
-      const btn = el('button', 'btn battle-move form');
+      const btn = el('button', 'btn battle-move form' + (kind === 'z' ? ' zmove' : kind === 'tera' ? ' teramove' : ''));
       btn.type = 'button';
       btn.appendChild(el('span', 'em', emoji));
       btn.appendChild(el('span', 'nm', name));
       btn.appendChild(el('span', 'hint', hint));
-      btn.addEventListener('click', () => transform(kind));
+      btn.addEventListener('click', () => (kind !== 'z' ? transform(kind) : z.kind === 'boost' ? transform('boost') : playerTurn('z')));
       box.appendChild(btn);
     }
   }
-  for (const mv of movesOf(ui.my.id)) {
+  for (const base of movesOf(ui.my.id)) {
+    const mv = moveOf(base.key); // 💎 테라 동안엔 강한 기술이 테라버스트·테라클러스터
     const btn = el('button', 'btn battle-move');
     btn.type = 'button';
     btn.appendChild(el('span', 'em', mv.emoji));
@@ -767,6 +939,7 @@ async function palTurn() {
   if (!pal || ui.myHp > PAL.at || !ui.o.usePal || !ui.o.usePal()) return;
   ui.busy = true;
   ui.palUsed = true;
+  ui.lastRight = false; // 💎 동료 부르기 턴은 맞힌 턴이 아니다(테라 버팀 없음)
   ui.pal = pal;
   ui.palHp = PAL.hp;
   ui.turn++;
@@ -779,19 +952,36 @@ async function palTurn() {
   fig.classList.add('pal-in');
   setTimeout(() => fig.classList.remove('pal-in'), 700);
   renderHp();
-  $('battle-msg').textContent = `${CALL_PAL.emoji} "도와줘!" — ${pal.ko}${josa(pal.ko, '이', '가')} 달려왔어요! 이제 ${pal.ko}${josa(pal.ko, '이', '가')} 대신 맞고 함께 싸워요`;
+  $('battle-msg').textContent = `${CALL_PAL.emoji} "도와줘!" — ${pal.ko}${josa(pal.ko, '이', '가')} 달려왔어요! 이제 ${pal.ko}${josa(pal.ko, '이', '가')} 대신 맞고, ${ui.o.quiz ? '맞히면' : '잘 말하면'} 함께 공격해요`;
   sfx.whoosh();
   await sleep(1500); if (!alive()) return;
   await enemyTurn(); if (!alive()) return;
   if (ui.myHp <= 0) { endFight('lose'); return; }
-  if (ui.turn >= BATTLE.maxTurns) { endFight(ui.myHp >= ui.enemyHp ? 'win' : 'lose'); return; }
+  if (ui.turn >= BATTLE.maxTurns) { endFight(timeUpOutcome(ui.myHp, ui.enemyHp, ui.rightTurns)); return; }
   ui.busy = false;
   $('battle-msg').textContent = '기술을 골라요';
   renderActions();
 }
 
 /**
- * 📣 동료의 함께 공격 — 내 공격 뒤에(상대가 아직 서 있으면). 데미지 0이면 건너뛴다
+ * 상대 HP 깎기(내 공격·📣 동료 공격 모두 여기로) — 맞힌 턴이 아직 없으면 HP 1에서 멈춘다(enemyFloor)
+ * → { hit: 실제로 깎은 양, held: 쓰러질 공격을 버텼나 }
+ */
+function hitEnemy(dmg) {
+  const before = ui.enemyHp;
+  ui.enemyHp = Math.max(enemyFloor(ui.rightTurns), before - dmg);
+  return { hit: before - ui.enemyHp, held: before - dmg < ui.enemyHp && ui.enemyHp > 0 };
+}
+
+/** 💪 버텼을 때 한 줄 — 왜 안 쓰러지는지(문제 풀기 「맞혀야」 · 따라 말하기 「잘 말해야」) */
+function holdLine() {
+  const ko = ui.o.opponent.ko;
+  return `💪 ${ko}${josa(ko, '이', '가')} 버텼어요! 한 번은 ${ui.o.quiz ? '맞혀야' : '잘 말해야'} 이길 수 있어요`;
+}
+
+/**
+ * 📣 동료의 함께 공격 — 내 공격 뒤에(상대가 아직 서 있으면) · 맞힌 턴에만(palDamage) ·
+ * 틀린 턴엔 때리지 않고 한 줄로 까닭을 보여 준다(옆에 선 동료가 가만있어도 고장 난 줄 알지 않게)
  * @param {'star'|'pass'|'fail'|'none'} tier 그 턴 내 등급
  */
 async function palAttack(tier) {
@@ -799,14 +989,57 @@ async function palAttack(tier) {
   const run = ui.run;
   const alive = () => ui.open && ui.run === run;
   const dmg = palDamage(tier, ui.pal.lv);
-  if (dmg <= 0) return;
+  if (dmg <= 0) {
+    $('battle-msg').textContent = `${CALL_PAL.emoji} ${ui.pal.ko}${josa(ui.pal.ko, '은', '는')} ${ui.o.quiz ? '맞히면' : '잘 말하면'} 함께 공격해요`;
+    await sleep(1000);
+    return;
+  }
   const t = MOVES[typeOf(ui.pal.id)] || MOVES.normal;
   $('battle-msg').textContent = `${CALL_PAL.emoji} ${ui.pal.ko}도 함께! ${t.emoji} ${t.safe} 데미지 ${dmg}`;
-  ui.enemyHp = Math.max(0, ui.enemyHp - dmg);
+  hitEnemy(dmg); // 맞힌 턴 뒤라 버팀은 없다(rightTurns ≥ 1) — 깎는 곳은 한 곳으로
   hitFx('enemy', dmg, false, 'pal');
   sfx.hit(); vibrate(20);
   renderHp();
   await sleep(1000); if (!alive()) return;
+}
+
+/** 이번 턴 기술 → { key, name, emoji } — 'strong'|'safe' · ⚡ 'z' = 이 배틀의 Z기술 (movesOf는 그대로 — 로켓단·게임기도 빌려 쓴다) */
+function moveOf(key) {
+  if (key === 'z') return { key: 'z', name: ui.pow.z.move, emoji: ui.pow.z.emoji };
+  const mv = movesOf(ui.my.id).find((m) => m.key === key);
+  const tn = ui.form === 'tera' && key === 'strong' ? teraStrongName(ui.pow.tera.type, typeOf(ui.my.id)) : null;
+  return tn ? { ...mv, name: tn, emoji: '◆' } : mv;
+}
+
+/** ⚡ Z 턴을 시작해도 되나 — 이 배틀의 Z가 있고(이브이Z 부스트는 턴이 아님) 특별한 힘을 아직 안 썼을 때만 (Z가 아니면 늘 true) */
+function zOk(key) {
+  if (key !== 'z') return true;
+  const z = ui.pow && ui.pow.z;
+  return !!z && z.kind !== 'boost' && !ui.form && !ui.formUsed;
+}
+
+/**
+ * 이번 턴 데미지와 메시지 뒤쪽 → { dmg, line } — 💠·🍲·이브이Z 배율과 ⚡ Z는 **맞힌 턴에만**(틀린 턴은 기술 그대로 × 레벨) ·
+ * Z를 맞히면 그때 특별한 힘을 쓴 것(formUsed) · 틀리면 강한 기술로 나가고 Z가 그대로 남는다
+ */
+function turnDamage(moveKey, tier, mv) {
+  const lv = ui.my && ui.my.lv;
+  const right = rightTier(tier);
+  if (right) ui.rightTurns = (ui.rightTurns || 0) + 1;
+  if (moveKey === 'z' && right) {
+    ui.formUsed = true;
+    ui.power = 'z';
+    const dmg = zDamage(tier, lv);
+    return { dmg, line: `Z ${mv.name} 데미지 ${dmg}` };
+  }
+  ui.lastRight = right;
+  const key = moveKey === 'z' ? 'strong' : moveKey;
+  const ta = right && ui.form === 'tera' ? teraAtk(ui.pow.tera.type, typeOf(ui.my.id), key, ui.my.id, ui.o.opponent.id) : null; // 💎 맞힌 턴에만
+  const dmg = Math.round(damageForTier(key, tier) * attackMult(right ? ui.form : null, ui.gmaxLeft, lv) * (ta ? ta.mult : 1));
+  if (moveKey !== 'z') return { dmg, line: `${mv.name} 데미지 ${dmg}${ta && ta.super ? ' · 효과가 굉장했다!' : ''}` };
+  const strong = movesOf(ui.my.id).find((m) => m.key === 'strong');
+  // 「다음 턴에 또」는 쓰지 않는다 — 마지막 턴이거나 📣 동료의 뒤이은 공격·상대 반격으로 그 턴에 끝날 수도 있다 (내부 리뷰 · Codex 261차)
+  return { dmg, line: `Z파워가 모이지 않았어요 · ${strong.name} 데미지 ${dmg} · Z파워는 그대로예요` };
 }
 
 /**
@@ -814,17 +1047,18 @@ async function palAttack(tier) {
  * 문항은 math.js가 그린다 (문제 생성기·그림·분수 표기가 전부 거기 있다) — 여기서는 자리와 등급만 맡는다.
  */
 async function quizTurn(moveKey) {
-  if (!ui.open || ui.busy) return;
+  if (!ui.open || ui.busy || !zOk(moveKey)) return;
   const run = ui.run;
   const alive = () => ui.open && ui.run === run;
   ui.busy = true;
   ui.turn++;
   $('battle-actions').hidden = true;
-  const mv = movesOf(ui.my.id).find((m) => m.key === moveKey);
+  const mv = moveOf(moveKey);
   const box = $('battle-quiz');
   box.hidden = false;
   box.innerHTML = '';
-  $('battle-msg').textContent = `${ui.my.ko}의 ${mv.emoji} ${mv.name}! 문제를 맞히면 공격!`;
+  $('battle-msg').textContent = moveKey === 'z' ? `💍 Z파워! ${ui.my.ko}의 ${mv.name}! 문제를 맞히면 공격!` : `${ui.my.ko}의 ${mv.emoji} ${mv.name}! 문제를 맞히면 공격!`;
+  if (moveKey === 'z') { try { if (ui.o.sfx) ui.o.sfx.levelUp(); } catch { /* 소리는 없어도 */ } }
   let res = null;
   try { res = await ui.o.quiz(box, { register: (stop) => { ui.speakStop = stop; } }); }
   catch (e) { res = null; }
@@ -843,49 +1077,53 @@ async function quizTurn(moveKey) {
   const correct = !!(res && res.correct);
   ui.streak = correct ? (ui.streak || 0) + 1 : 0;
   const tier = quizTier({ correct, skipped: !!(res && res.skipped), streak: ui.streak });
-  const mult = attackMult(ui.form, ui.gmaxLeft, ui.my && ui.my.lv);
-  const dmg = Math.round(damageForTier(moveKey, tier) * mult);
+  const { dmg, line } = turnDamage(moveKey, tier, mv);
   if (ui.form === 'gmax' && ui.gmaxLeft > 0) {
     ui.gmaxLeft--;
     if (ui.gmaxLeft === 0) revertForm();
   }
   const tierMsg = { star: `🌟 ${ui.streak}연속 정답!`, pass: '🎯 정답!', fail: '🔁 아쉬워요', none: '😶 안 풀었어요' }[tier];
-  $('battle-msg').textContent = `${tierMsg} → ${mv.name} 데미지 ${dmg}`;
+  $('battle-msg').textContent = `${tierMsg} → ${line}`;
+  if (moveKey === 'z' && rightTier(tier)) { zBand(mv.name); await sleep(700); if (!alive()) return; } // ⚡ Z 띠 → 기술 그림 → 맞는 연출
   if (dmg > 0) { await moveFx(tier === 'star'); if (!alive()) return; } // 🐸 기술 그림 (v306)
+  let held = false;
   if (dmg > 0) {
-    ui.enemyHp = Math.max(0, ui.enemyHp - dmg);
-    hitFx('enemy', dmg, tier === 'star');
+    const h = hitEnemy(dmg);
+    held = h.held;
+    if (h.hit > 0) hitFx('enemy', held ? h.hit : dmg, tier === 'star'); // 💪 버텼으면 실제로 깎은 만큼 · HP 1에서 또 버티면 숫자 없음
     sfx.hit(); vibrate(30);
   } else { sfx.wrong(); }
   renderHp();
   await sleep(1300); if (!alive()) return;
   if (ui.enemyHp <= 0) { endFight('win'); return; }
+  if (held) { $('battle-msg').textContent = holdLine(); await sleep(1300); if (!alive()) return; } // 💪 한 번은 맞혀야 이김
   await palAttack(tier); if (!alive()) return; // 📣 동료가 옆에 있으면 함께 공격
   if (ui.enemyHp <= 0) { endFight('win'); return; }
   await enemyTurn(); if (!alive()) return;
   ui.busy = false;
   if (ui.myHp <= 0) { endFight('lose'); return; }
-  if (ui.turn >= BATTLE.maxTurns) { endFight(ui.enemyHp <= ui.myHp ? 'win' : 'lose'); return; }
+  if (ui.turn >= BATTLE.maxTurns) { endFight(timeUpOutcome(ui.myHp, ui.enemyHp, ui.rightTurns)); return; }
   renderActions();
 }
 
 /** 내 턴: 기술 선택 → 문장 따라 말하기 → 데미지 */
 async function playerTurn(moveKey) {
   if (ui.o && ui.o.quiz) { await quizTurn(moveKey); return; } // 🔢 수학 배틀은 문제 풀기 턴
-  if (!ui.open || ui.busy) return;
+  if (!ui.open || ui.busy || !zOk(moveKey)) return;
   const run = ui.run;
   const alive = () => ui.open && ui.run === run;
   ui.busy = true;
   ui.turn++;
   $('battle-actions').hidden = true;
   const cue = ui.o.nextCue();
-  const mv = movesOf(ui.my.id).find((m) => m.key === moveKey);
+  const mv = moveOf(moveKey);
   const sp = $('battle-speak');
   sp.hidden = false;
   $('battle-sentence').textContent = cue ? cue.en : '';
   $('battle-speak-status').textContent = '🔊 듣고 나서 따라 말해요…';
   $('battle-speak-done').textContent = '⏭ 듣기 건너뛰기'; // 듣는 중 / 말하는 중에 버튼 뜻이 다름 (Codex #8)
-  $('battle-msg').textContent = `${ui.my.ko}의 ${mv.emoji} ${mv.name}! 문장을 따라 말하면 공격!`;
+  $('battle-msg').textContent = moveKey === 'z' ? `💍 Z파워! ${ui.my.ko}의 ${mv.name}! 문장을 따라 말하면 공격!` : `${ui.my.ko}의 ${mv.emoji} ${mv.name}! 문장을 따라 말하면 공격!`;
+  if (moveKey === 'z') { try { if (ui.o.sfx) ui.o.sfx.levelUp(); } catch { /* 소리는 없어도 */ } }
   let result = null;
   try {
     result = await ui.o.speak(cue, {
@@ -907,29 +1145,32 @@ async function playerTurn(moveKey) {
     return;
   }
   const tier = speakTier(result);
-  const mult = attackMult(ui.form, ui.gmaxLeft, ui.my && ui.my.lv);
-  const dmg = Math.round(damageFor(moveKey, result) * mult);
+  const { dmg, line } = turnDamage(moveKey, tier, mv);
   if (ui.form === 'gmax' && ui.gmaxLeft > 0) {
     ui.gmaxLeft--;
     if (ui.gmaxLeft === 0) revertForm(); // 3턴이 지나면 원래 모습으로
   }
   const tierMsg = { star: '🌟 완벽해요!', pass: '🎯 잘했어요!', fail: '🔁 조금 아쉬워요', none: '😶 말소리가 없었어요' }[tier];
   const heard = result && result.transcript ? ` "${result.transcript}"` : '';
-  $('battle-msg').textContent = `${tierMsg}${heard} → ${mv.name} 데미지 ${dmg}`;
+  $('battle-msg').textContent = `${tierMsg}${heard} → ${line}`;
+  if (moveKey === 'z' && rightTier(tier)) { zBand(mv.name); await sleep(700); if (!alive()) return; } // ⚡ Z 띠 → 기술 그림 → 맞는 연출
   if (dmg > 0) { await moveFx(tier === 'star'); if (!alive()) return; } // 🐸 기술 그림 (v306)
+  let held = false;
   if (dmg > 0) {
-    ui.enemyHp = Math.max(0, ui.enemyHp - dmg);
-    hitFx('enemy', dmg, tier === 'star');
+    const h = hitEnemy(dmg);
+    held = h.held;
+    if (h.hit > 0) hitFx('enemy', held ? h.hit : dmg, tier === 'star'); // 💪 버텼으면 실제로 깎은 만큼 · HP 1에서 또 버티면 숫자 없음
     sfx.hit(); vibrate(30);
   } else { sfx.wrong(); }
   renderHp();
   await sleep(1300); if (!alive()) return;
   if (ui.enemyHp <= 0) { endFight('win'); return; }
+  if (held) { $('battle-msg').textContent = holdLine(); await sleep(1300); if (!alive()) return; } // 💪 한 번은 맞혀야 이김
   await palAttack(tier); if (!alive()) return; // 📣 동료가 옆에 있으면 함께 공격
   if (ui.enemyHp <= 0) { endFight('win'); return; }
   await enemyTurn(); if (!alive()) return;
   if (ui.myHp <= 0) { endFight('lose'); return; }
-  if (ui.turn >= BATTLE.maxTurns) { endFight(ui.myHp >= ui.enemyHp ? 'win' : 'lose'); return; }
+  if (ui.turn >= BATTLE.maxTurns) { endFight(timeUpOutcome(ui.myHp, ui.enemyHp, ui.rightTurns)); return; }
   ui.busy = false;
   $('battle-msg').textContent = '기술을 골라요';
   renderActions();
@@ -945,6 +1186,7 @@ async function potionTurn(potionId) {
   ui.busy = true;
   ui.turn++;
   $('battle-actions').hidden = true;
+  ui.lastRight = false; // 💎 물약 턴은 맞힌 턴이 아니다(테라 버팀 없음)
   const before = ui.myHp;
   ui.myHp = Math.min(BATTLE.hp, ui.myHp + it.heal);
   $('battle-msg').textContent = `${it.emoji} ${it.ko}! ${ui.my.ko} HP ${before} → ${ui.myHp}`;
@@ -953,7 +1195,7 @@ async function potionTurn(potionId) {
   await sleep(1000); if (!alive()) return;
   await enemyTurn(); if (!alive()) return;
   if (ui.myHp <= 0) { endFight('lose'); return; }
-  if (ui.turn >= BATTLE.maxTurns) { endFight(ui.myHp >= ui.enemyHp ? 'win' : 'lose'); return; }
+  if (ui.turn >= BATTLE.maxTurns) { endFight(timeUpOutcome(ui.myHp, ui.enemyHp, ui.rightTurns)); return; }
   ui.busy = false;
   $('battle-msg').textContent = '기술을 골라요';
   renderActions();
@@ -966,16 +1208,20 @@ async function enemyTurn() {
   const t = MOVES[typeOf(o.opponent.id)];
   const dmg = enemyDamage(Math.random, ui.foeLv); // 상대 레벨 배수 (v438)
   const pal = palOn() ? ui.pal : null; // 📣 동료가 서 있으면 동료가 대신 맞는다
-  $('battle-msg').textContent = `상대 ${o.opponent.ko}의 ${t.emoji} ${t.safe}!${pal ? ` ${pal.ko}${josa(pal.ko, '이', '가')} 막아요!` : ''}`;
+  // 💎 테라 버팀 — 맞힌 턴 뒤 · 내가 맞을 때만 · 상대 기술 타입이 내 테라스탈타입에 별로면 ½ · 효과 없음이면 0 (손해 쪽 약점은 안 넣음)
+  const guard = !pal && ui.form === 'tera' && ui.lastRight ? teraGuard(ui.pow.tera.type, typeOf(o.opponent.id)) : 1;
+  ui.lastRight = false;
+  const got = Math.round(dmg * guard);
+  $('battle-msg').textContent = `상대 ${o.opponent.ko}의 ${t.emoji} ${t.safe}!${pal ? ` ${pal.ko}${josa(pal.ko, '이', '가')} 막아요!` : guard === 0 ? ' 효과가 없는 것 같다…' : guard < 1 ? ' 효과가 별로인 듯하다…' : ''}`;
   await sleep(700); if (!alive()) return;
   if (pal) {
     ui.palHp = Math.max(0, ui.palHp - dmg);
     hitFx('pal', dmg, false);
   } else {
-    ui.myHp = Math.max(0, ui.myHp - dmg);
-    hitFx('my', dmg, false);
+    ui.myHp = Math.max(0, ui.myHp - got);
+    if (got > 0) hitFx('my', got, false); // 💎 효과 없음(0)이면 「-0」·흔들림 없음 (내부 리뷰)
   }
-  sfx.hit(); vibrate(40);
+  if (pal || got > 0) { sfx.hit(); vibrate(40); }
   renderHp();
   await sleep(1100); if (!alive()) return;
   if (!pal && swarmDue(ui.my.zyg, ui.zPerfect, ui.myHp)) await swarmChange(run);
@@ -1032,7 +1278,8 @@ function fetchDot(fig, mon, look, anyForm = false) {
   const run = ui.run;
   ensureAnim(mon.id).then((u) => {
     // 변신 중이면(🟢 퍼펙트폼도 — 늦게 온 50%폼 도트가 덮지 않게 · Codex 157차) 내 포켓몬 그림은 건드리지 않는다 · 📣 동료(anyForm)는 내 변신과 상관없이
-    if (u && ui.open && ui.run === run && (anyForm || (!ui.form && !ui.zPerfect))) showBattleMon(fig, mon, look);
+    // ⚡ 이브이Z 부스트·💎 테라(테라파고스 빼고)는 모습을 안 바꾸니 도트를 받으면 바꿔 끼운다(일러스트로 멈춘 채 남지 않게 — 대조 점검 1절 #8)
+    if (u && ui.open && ui.run === run && (anyForm || ((!ui.form || ui.form === 'boost' || (ui.form === 'tera' && !ui.teraArt)) && !ui.zPerfect))) showBattleMon(fig, mon, look);
   }).catch(() => {});
 }
 
@@ -1066,7 +1313,9 @@ function endFight(outcome) {
     sfx.success(); vibrate([40, 60, 40, 60, 160]); burstConfetti();
   } else {
     $('battle-my-fig').classList.add('down');
-    $('battle-msg').textContent = '😢 졌어요…';
+    // 💪 내 HP가 남았는데 진 판 = 8턴 끝 · 맞힌 턴이 없으면 HP가 많아도 진다(timeUpOutcome) — 까닭을 한마디
+    const why = ui.myHp > 0 && !ui.rightTurns ? ` 한 번은 ${o.quiz ? '맞혀야' : '잘 말해야'} 이길 수 있어요` : '';
+    $('battle-msg').textContent = `😢 졌어요…${why}`;
     const losses = (ui.my.losses || 0) + 1;
     const tip = loseTip(!!o.quiz);
     res.textContent = o.practice ? (lossCounts(o.opponent) ? '(연습) 진짜 배틀이면 패배가 1 늘어요' : '(연습) 다시 대결은 져도 패배가 늘지 않아요') // v438
@@ -1075,6 +1324,15 @@ function endFight(outcome) {
     sfx.fail(); vibrate(200);
   }
   // 📣 pal = 불러온 동료(id·ko) — 결과 반영(패배·보상)은 my만 본다. 동료는 패배가 늘지 않는다
-  ui.result = { outcome, my: ui.my, opponent: o.opponent, turns: ui.turn, pal: ui.pal ? { id: ui.pal.id, ko: ui.pal.ko } : null };
+  ui.result = { outcome, my: ui.my, opponent: o.opponent, turns: ui.turn, power: ui.power || null, rightTurns: ui.rightTurns || 0, pal: ui.pal ? { id: ui.pal.id, ko: ui.pal.ko } : null };
   $('battle-continue').hidden = false;
+  if (!o.practice) recordDay(ui.result); // 📤 ⚔️ 하루 칸 (연습은 안 셈)
+}
+
+/** 📤 끝난 배틀 하나를 오늘 기록에 (실패해도 배틀은 그대로 — 📤 한 줄만 빠진다) */
+function recordDay(r) {
+  const d = battleDayDelta(r);
+  if (!d) return;
+  const day = todayKey();
+  applyDailyDelta(day, d).then((saved) => { if (saved) adoptDaily(saved); }).catch(() => {});
 }

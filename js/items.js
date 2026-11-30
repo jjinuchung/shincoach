@@ -1,6 +1,7 @@
 // 🛒 아이템: 💰 코인 규칙, 상점 카탈로그(🎀 장식·🎨 염색약·🧪 물약), ❤️ HP 규칙, 🎁 랜덤 상자, 꾸민 포켓몬 그림(figure) 만들기
 // 그림은 이모지 오버레이 + CSS filter 라 파일이 필요 없음 (오프라인·저작권 문제 없음)
 // 위쪽은 순수 규칙(테스트 가능), 아래쪽은 DOM 헬퍼. 프로필(코인·가방·꾸밈 상태)은 xp.js 가 들고 있음
+import { Z_TYPE, Z_SIG, ZRING_ID, zTypeId } from './ztera.js'; // ⚡ Z크리스탈 표 (ztera.js는 아무것도 import하지 않는다 — 순환 없음)
 
 // ── 💰 코인 (XP와 별개: XP는 레벨·해금, 코인은 상점) ──
 export const COIN = {
@@ -72,10 +73,10 @@ export const POTION = [
 /**
  * 📣 동료 부르기 (v324, 2026-10-23 진우 아이디어 → 아버님 "진행해") — 배틀 소모품. 원작에서 야생 포켓몬이 "동료를 불렀다!" 하는 것을 진우 쪽에서.
  * 배틀 중 내 포켓몬 HP가 바닥날 무렵(battle.PAL.at 이하) 쓰면, 내 포켓몬 가운데 **레벨이 같은**(없으면 가장 가까운) 동료가 달려와
- * 대신 맞아 주고 함께 공격한다 — 규칙은 battle.js(pickPal·palDamage). 한 배틀에 한 번.
+ * 대신 맞아 주고, 내가 맞힌 턴엔 함께 공격한다 — 규칙은 battle.js(pickPal·palDamage). 한 배틀에 한 번.
  * 물약(HP만 채움)보다 비싸게 — 동료는 HP 100짜리 방패이자 함께 싸우는 공격이다
  */
-export const CALL_PAL = { id: 'callpal', emoji: '📣', ko: '동료 부르기', price: 60, kind: 'battle', hint: '⚔️ 배틀에서 내 포켓몬 HP가 30 이하가 되면 "📣 동료 부르기"를 눌러요 — 레벨이 같은 동료(없으면 레벨이 가장 가까운 동료)가 달려와 대신 맞아 주고 함께 싸워요' };
+export const CALL_PAL = { id: 'callpal', emoji: '📣', ko: '동료 부르기', price: 60, kind: 'battle', hint: '⚔️ 배틀에서 내 포켓몬 HP가 30 이하가 되면 "📣 동료 부르기"를 눌러요 — 레벨이 같은 동료(없으면 레벨이 가장 가까운 동료)가 달려와 대신 맞아 주고, 내가 맞히면(영어는 잘 말하면) 함께 공격해요' };
 
 // ── ❤️ HP: 파트너 한 마리에게만. "틀림"이 아니라 "대충 넘김·안 함"에만 깎임 (틀리는 건 배움의 과정) ──
 export const HP = {
@@ -171,7 +172,24 @@ export function shinyUsesLeft(bag) {
   const b = bag || {};
   return (Number(b[SHINY_STONE.id]) || 0) * SHINY_USES + (Number(b[SHINY_CHARGE]) || 0);
 }
-export const STONE_SHOP = [RADAR, EGG_MATH, EGG_ENGLISH, EGG_KOREAN, SHINY_STONE, BEASTBALL];
+/**
+ * ⚡ Z기술 (2026-11-30 · 기본안 「추천대로」 — ztera.js) — 💍 Z링(스톤 상점 · 하나면 충분) + 🎒 도감 ⭐ 칸에서 만드는 Z크리스탈.
+ * 모두 한 번만(once — 이미 있으면 xp.buyItem이 저장된 가방으로 거절) · 못 판다(sell.js kind 'z') · 스톤이 들어 🎁 상자에 안 나온다(LOOT) ·
+ * 크리스탈은 가방에 있으면 그 기술 타입 포켓몬 누구나(전용은 그 포켓몬만) — 끼우고 빼는 길이 없어 두 창 복제가 없다
+ */
+export const ZRING = { id: ZRING_ID, emoji: '💍', ko: 'Z링', price: 600, stones: { stone_math: 1, stone_english: 1, stone_korean: 1 }, kind: 'z', once: true, hint: '가방에 Z크리스탈이 있으면 그 타입 포켓몬이 배틀에서 Z기술을 한 번 써요 — 🎒 내 포켓몬을 눌러 ⭐ 칸에서 Z크리스탈을 만들어요' };
+/** 범용 Z크리스탈 15 — 💰200 + 🔷1 (같은 「전기Z」가 과목마다 값이 다르지 않게) */
+export const Z_CRYSTALS = Object.keys(Z_TYPE).map((t) => ({ id: zTypeId(t), emoji: `${Z_TYPE[t].emoji}Z`, ko: Z_TYPE[t].ko, price: 200, stones: { stone_math: 1 }, kind: 'z', once: true, zType: t }));
+/** 전용 Z크리스탈 13 — 💰300 + 그 포켓몬 과목 스톤 2 */
+export const Z_SIG_CRYSTALS = Z_SIG.map((s) => ({ id: s.id, emoji: `${Z_TYPE[s.type].emoji}Z`, ko: s.ko, price: 300, stones: { [s.stone]: 2 }, kind: 'z', once: true, sig: true }));
+/**
+ * 💎 테라스탈 (테라 판 · 2026-11-30 · tera.js) — 🔮 테라스탈오브(스톤 상점 · 하나면 충분 · 배틀마다 저절로 가득) ·
+ * ◇ 테라피스(⚔️ 트레이너 배틀을 이기면 하나 · 못 삼 · 못 팖 · 🎁 상자 밖) — 테라스탈타입을 다른 타입으로 바꿀 때 10개.
+ * id는 tera.js TERA_ORB_ID·TERA_SHARD_ID와 같아야 한다(items.js는 journey.js를 못 부른다 — 시험으로 고정)
+ */
+export const TERA_ORB = { id: 'teraorb', emoji: '🔮', ko: '테라스탈오브', price: 600, stones: { stone_math: 1, stone_english: 1, stone_korean: 1 }, kind: 'tera', once: true, hint: '배틀에서 한 번 테라스탈! 배틀이 끝나면 다시 채워져요 — 🎒 내 포켓몬을 눌러 ⭐ 칸에서 테라스탈타입을 볼 수 있어요' };
+export const TERA_SHARD = { id: 'terashard', emoji: '◇', ko: '테라피스', price: 0, kind: 'tera' };
+export const STONE_SHOP = [RADAR, EGG_MATH, EGG_ENGLISH, EGG_KOREAN, SHINY_STONE, BEASTBALL, ZRING, TERA_ORB];
 
 /**
  * ⏳ 시간 연장권 (2026-10-01, 진우 요청 → 아버님 "이대로 진행"): 하루 시간 제한이 다 됐을 때 그 과목을 15분 더.
@@ -222,6 +240,11 @@ export const ITEMS = [
   SHINY_STONE,
   BEASTBALL,
   ...EXTENDERS,
+  ZRING,
+  ...Z_CRYSTALS,
+  ...Z_SIG_CRYSTALS,
+  TERA_ORB,
+  TERA_SHARD,
 ];
 const byId = {};
 for (const it of ITEMS) byId[it.id] = it;
@@ -402,7 +425,7 @@ export function videoStoneDue(summaries, received) {
 }
 
 /** 🎁 레벨업 선물 상자에서 나올 수 있는 것 (🌟 황금 볼·⭐ 메가 아이템·🍄 다이버섯·🧤 스톤·스톤 상점 물건은 제외 — 귀한 것이라 따로 모아야 한다) */
-const LOOT = ITEMS.filter((it) => it.kind !== 'ball' && it.kind !== 'mega' && it.kind !== 'mushroom' && it.kind !== 'stone' && !it.stones); // 스톤이 드는 물건은 종류를 불문하고 제외
+const LOOT = ITEMS.filter((it) => it.kind !== 'ball' && it.kind !== 'mega' && it.kind !== 'mushroom' && it.kind !== 'stone' && it.kind !== 'tera' && !it.stones); // 스톤이 드는 물건은 종류를 불문하고 제외 · 💎 ◇ 테라피스는 배틀 승리로만(스톤이 안 들어 따로 뺀다)
 
 /** 🎁 레벨업 선물 상자: 아이템 중 하나를 고르게 뽑음 */
 export function lootBox(rng = Math.random) {

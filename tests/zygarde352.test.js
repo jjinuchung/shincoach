@@ -367,7 +367,7 @@ test('🟢 스웜체인지: 퍼펙트폼이 열렸고 · 이번 배틀에 아직
   assert.ok(src.includes("['mega', ui.my.canMega && (!ui.my.zyg || ui.zPerfect), '💠'"), '지가르데의 💠는 퍼펙트폼 뒤에만');
   assert.ok(src.includes('ui.myHp = Math.min(BATTLE.hp, ui.myHp + ZYG.perfectHp);'), 'HP가 오른다(100까지)');
   // HP가 바뀌는 곳은 enemyTurn 한 곳 — 거기서만 본다 (물약은 HP를 올리기만)
-  assert.equal(count(src, 'ui.myHp = Math.max(0, ui.myHp - dmg)'), 1);
+  assert.equal(count(src, 'ui.myHp = Math.max(0, ui.myHp - got)'), 1); // 💎 테라 버팀 뒤 값 (테라 판)
 });
 
 test('🟢 배틀을 열 때 받던 도트가 스웜체인지 뒤에 와도 퍼펙트폼 그림을 덮지 않는다 · 📣 동료 도트는 그대로 바뀐다 (Codex 157차)', async () => {

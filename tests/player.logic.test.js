@@ -26,6 +26,7 @@ const VOCAB_KNOWN = new Set([
   ...JSON.parse(fsNode.readFileSync(new URL('../vocab/basic.json', import.meta.url), 'utf8')),
 ]);
 import { wordTimings as realWordTimings } from '../js/srt.js';
+import { TERA_SHARD_LINE as REAL_SHARD_LINE } from '../js/tera.js'; // 💎 이긴 뒤 ◇ 글 꼬리는 진짜 (테라 판)
 import { winLine as realWinLine, lossCounts as realLossCounts, rematchLoseLine as realRematchLoseLine } from '../js/battle.js'; // ⚔️ 이긴 뒤 알림 한 줄은 진짜 (v434) · 다시 대결 패배 안 셈도 진짜 (v438)
 import { isSpeakable as realIsSpeakable, createVocab as realCreateVocab } from '../js/vocab.js';
 import { soundOnly as realSoundOnly } from '../js/sounds.js';
@@ -254,6 +255,7 @@ function loadPlayer() {
     getProfileSnapshot: () => ({ caught: battleState.caught }), lossesOf: () => 0,
     // 🧬 레벨업·진화 (2026-09-25): 배틀 후보는 **보유**(도감 누적 − 진화로 내보낸 수)로 고른다
     haveCount: (id) => battleState.caught[id] || 0, monLv: (id) => battleState.lv[id] || 1, // 종마다 레벨 (v438 — 상대 레벨이 이걸 따른다)
+    gainTeraShard: () => { battleState.shards = (battleState.shards || 0) + 1; return battleState.shards; }, TERA_SHARD_LINE: REAL_SHARD_LINE, // 💎 이기면 ◇ 하나 (테라 판)
     battleWin: (id) => { battleState.won.push(id); return { first: true }; }, battleLoss: (id) => { battleState.lost.push(id); return { losses: 1, lost: false }; },
     consumeItem: () => true, inventory: () => ({}), POTION: [], GOLDEN: { id: 'goldenball', emoji: '🌟', ko: '황금 몬스터볼', mult: 2, kind: 'ball' },
     STONE_ENGLISH: { id: 'stone_english', emoji: '🔶', ko: '영어스톤', subject: 'english', kind: 'stone' }, // 🧤 스톤 (2026-09-22)
@@ -1271,7 +1273,8 @@ test('⚔️ 🔁 다시 대결(v434): 열린 포켓몬을 다 잡았어도 배�
   o.onDone({ outcome: 'win', my: o.mine.find((m) => m.id === 4), opponent: o.opponent, turns: 3 });
   assert.deepEqual(battleState.won, [], '이미 잡은 포켓몬은 또 주지 않는다');
   assert.ok(xpLog.includes(40) && coinLog.includes(15), '⚡💰는 그대로');
-  assert.equal(els['player-msg'].textContent, '🎉 피카츄를 이겼어요! ⚡+40 💰+15');
+  assert.equal(els['player-msg'].textContent, '🎉 피카츄를 이겼어요! ⚡+40 💰+15 · ◇ 테라피스를 얻었어요'); // 💎 다시 대결도 ◇ 하나 (테라 판)
+  assert.equal(battleState.shards, 1);
   // 🔁 다시 대결에서 지면 패배로 안 센다 (v438 — v434까지는 +1이었다)
   run('state.battlePending = { id: 7, ko: "꼬부기", url: "z", rematch: true }; goTo(7)');
   await tick();

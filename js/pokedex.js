@@ -99,7 +99,11 @@ function gauntletEl(p) {
 function bagText() {
   const inv = inventory();
   // ⏳ 연장권은 두 과목이 같은 ⏳라 과목 표시를 붙인다 (⏳🔢×1 ⏳🎤×2)
-  const parts = Object.keys(inv).map((id) => itemById(id)).filter((it) => it && it.id !== SHINY_STONE.id).map((it) => `${it.emoji}${it.kind === 'extend' ? (it.subject === 'math' ? '🔢' : '🎤') : ''}×${inv[it.id]}`);
+  const all = Object.keys(inv).map((id) => itemById(id)).filter((it) => it && it.id !== SHINY_STONE.id);
+  // ⚡ Z크리스탈(Z 판)은 하나씩이라 개수 없이 한 묶음으로 — 「Z ⚡🔥 · 피카츄Z」(범용은 그림 글자 · 전용은 이름)
+  const zc = all.filter((it) => it.kind === 'z' && it.id !== 'zring');
+  const parts = all.filter((it) => !zc.includes(it)).map((it) => `${it.emoji}${it.kind === 'extend' ? (it.subject === 'math' ? '🔢' : '🎤') : ''}×${inv[it.id]}`);
+  if (zc.length) parts.push(`Z ${[zc.filter((it) => !it.sig).map((it) => it.emoji.replace(/Z$/, '')).join(''), ...zc.filter((it) => it.sig).map((it) => it.ko)].filter(Boolean).join(' · ')}`);
   // 🌈 이로치의 스톤은 개수가 아니라 남은 횟수로 (스톤 하나 = 3번, 뜯은 스톤의 남은 횟수 포함)
   const left = shinyUsesLeft(inv);
   if (left > 0) parts.push(`${SHINY_STONE.emoji}${left}번`);

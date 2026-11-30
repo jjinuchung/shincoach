@@ -104,7 +104,9 @@ test('🎒 도감 창 「⭐ 변신」 칸은 변신 표에 있는 잡은 포켓
   assert.match(body, /const forms = isZyg \? \{ mega: zygPerfect\(z\) \? ZYG_FORMS\.mega : 0 \} : mon && mon\.caught !== false \? formsOf\(mon\.id\) : null;/);
   const head = body.slice(0, body.indexOf('if (!forms)'));
   assert.ok(!/subjectOf|forSubject|english/.test(head), '변신 칸을 보일지는 과목으로 거르지 않는다');
-  assert.match(body, /if \(!isZyg && \(subj === 'korean' \|\| subj === 'nonsul' \|\| subj === 'music'\)\) notes\.push\('⚔️ 변신은 영어·수학 배틀에서 쓸 수 있어요'\);/, '국어·논술 포켓몬엔 어디서 쓰는지 한 줄 (🔍 Codex 119차) — 과목은 이 안내에만');
+  // Z 판: 국어·논술은 v325부터 ⚔️ 배틀이 있어 옛 줄 「변신은 영어·수학 배틀에서」를 지우고 🎹 음악 포켓몬에게만 어디서 쓰는지 한 줄 — 과목은 이 안내에만
+  assert.match(body, /if \(!isZyg && subj === 'music'\) notes\.push\('⚔️ 영어·수학·국어·논술 배틀에 내보내면 쓸 수 있어요'\);/, '🎹 음악 포켓몬엔 어디서 쓰는지 한 줄 (🔍 Codex 119차)');
+  assert.ok(!body.includes('⚔️ 변신은 영어·수학 배틀에서'), '틀린 옛 안내 없음');
   assert.ok(formsOf(815).gmax && formsOf(812).gmax && formsOf(99).gmax && formsOf(36).mega, '수학·국어·논술 포켓몬도 표에');
 });
 
