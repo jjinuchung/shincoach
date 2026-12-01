@@ -476,6 +476,18 @@ export function secsOf(song, perf, t, dur) {
 }
 
 /**
+ * 🎹 진행바 (v446, 12-01 진우 바람 → 아버님 「이대로」) — 박 t가 그 판(곡 전체·한 줄)의 어디쯤인지 0~1 (순수)
+ * 박이 아니라 곡 시간으로 잰다(빠르기가 바뀌는 곡도 고르게 차오른다 · 빠르기 밀기는 앞뒤가 같이 바뀌어 상관없음) · 준비 박(t<0)은 0 · 끝 뒤는 1
+ */
+export function progressOf(song, perf, t) {
+  if (!song || !perf) return 0;
+  const total = secsOf(song, perf, 0, perf.end);
+  if (!(total > 0)) return 0; // 빈 판(끝 0)·끝을 모르는 판도 여기서
+  const at = Math.min(Math.max(0, Number(t) || 0), perf.end);
+  return Math.min(1, secsOf(song, perf, 0, at) / total);
+}
+
+/**
  * 1·2번 괄호 한 조각의 모양 (순수) — 책 번호 num 마디에서
  * open: 괄호의 첫 마디(왼쪽 갈고리 + 「1.」) · close: 괄호의 끝 마디이고 그 끝에서 되돌아갈 때(도돌이표 끝)만 오른쪽 갈고리
  * (배열에서 몇째인지로 정하면 괄호 묶음이 둘인 곡에서 되돌아가지 않는 2번 괄호도 닫혔다 — Codex 207차 P3-4)

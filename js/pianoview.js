@@ -28,8 +28,10 @@
 // 🎯 v429 (11-15 아버님 「추천대로」) — 책 곡 열 번 · ♪ 다섯 칸마다 음악 포켓몬이 그냥 오던 「왔어요」 창(pn-arrive) 자리를 **다른 과목과 같은 잡기 화면**으로:
 //   몫이 찬 그 자리에서 바로 잡기(catch.openCatch — 가방의 볼 · 한 번 던지기 · 못 잡으면 그 기회 끝) · 안 던지고 닫았거나 밀린 기회는
 //   곡 목록·무대의 「🎯 음악 포켓몬 잡기」 단추로(숫자 없음) · 국어 runKorCatch와 같은 안전(띄우기 전 빼기 · 판정 때 장부 줄 지우기 · 안 던지면 돌려주기) · 🐾 안내 판 5
+// 🎹 v446 (12-01 진우 바람 「음악이 얼마나 진행됐는지」 → 아버님 「이대로」) — 건반 맨 위 분홍 선이 진행바: 그 판에서 지나온 만큼 왼쪽부터 금빛으로
+//   차오른다(drawProgress · piano.progressOf — 곡 시간으로) · 🎹·🎧 모두 · 숫자 없음 · 자유롭게 치기는 분홍 선 그대로
 import { setScene } from './blackbox.js';
-import { perform, stepsOf, keyWindow, whiteIdx, isBlack, midiOfWhite, solOf, goodPass, nextHint, slotsOf, pressKind, barNum, timeSig, pulseOf, tripletGroups, shownDur, endingShape, bpmAt, secsOf, LEVELS, SPEED, NOTES_PER_MON,
+import { perform, stepsOf, keyWindow, whiteIdx, isBlack, midiOfWhite, solOf, goodPass, nextHint, slotsOf, pressKind, barNum, timeSig, pulseOf, tripletGroups, shownDur, endingShape, bpmAt, secsOf, progressOf, LEVELS, SPEED, NOTES_PER_MON,
   TAPS_PER_MON, beatScore, beatGrade, GRADE_DAILY, STALL, MUTE, SLOW, dayKeyOf, playKeysH, pickMusicCands, CANDS } from './piano.js';
 import { allSongs, syncSongs, saveMidiCheck } from './pianosongs.js';
 import { pianoTap, pianoListen, pianoNow, pianoMonsDue, pianoTakeThrow, pianoGiveBackThrow, pianoJudged, pianoThrowsLeft, caughtCount, rarityOf, catchAttempt, inventory, getLevelInfo, isTired, getLook } from './xp.js';
@@ -931,12 +933,37 @@ function drawBars() {
   ctx.restore();
 }
 
+/** 🎹 진행바 (v446, 12-01 진우 바람 → 아버님 「이대로」) — 건반 맨 위 분홍 선이 그 판에서 지나온 만큼 금빛으로 찬다 · 숫자는 안 쓴다
+ *  곡 시간으로(piano.progressOf) · 준비 박엔 비고 · 🎹 치기에서 기다리는 동안은 같이 멈춘다 · 🎹·🎧 모두 · 자유롭게 치기는 분홍 선 그대로
+ *  바로 위 88건반 작은 띠(mapY ~ 건반 위 6px)와 겹치지 않게 높이 PROG.h */
+const PROG = { h: 4, track: 'rgba(255,170,205,0.4)', fill: '#ffd34d', head: '#fff6d8' };
+function drawProgress(top) {
+  const y = top - PROG.h;
+  ctx.fillStyle = PROG.track;
+  ctx.fillRect(0, y, G.W, PROG.h);
+  const p = progressOf(S.song, S.perf, S.t);
+  if (!(p > 0)) return;
+  const w = G.W * p;
+  ctx.fillStyle = PROG.fill;
+  ctx.fillRect(0, y, w, PROG.h);
+  // 맨 앞 빛 점 — 번짐이 88건반 띠로 올라가지 않게 띠 아래 ~ 건반 위 사이만 칠한다(건반은 뒤에 그려 아래를 덮음 · Codex 265차 P3)
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, G.mapY + 7, G.W, top - G.mapY - 7); ctx.clip();
+  ctx.shadowColor = PROG.fill;
+  ctx.shadowBlur = 6;
+  ctx.fillStyle = PROG.head;
+  ctx.beginPath(); ctx.arc(Math.max(3, Math.min(w, G.W - 3)), y + PROG.h / 2, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 /** 건반 — names면 흰 건반마다 계이름(🎹 자유롭게 치기 · v408) · 아니면 도에만 */
 function drawKeys(now, names = false) {
   const top = G.keysTop;
   const kh = G.keysH;
-  ctx.fillStyle = 'rgba(255,170,205,0.85)';
-  ctx.fillRect(0, top - 3, G.W, 3);
+  if (S.screen === 'free' || !S.perf) {
+    ctx.fillStyle = 'rgba(255,170,205,0.85)';
+    ctx.fillRect(0, top - 3, G.W, 3);
+  } else drawProgress(top);
   const st = S.steps[S.si];
   const lit = (midi) => {
     const fl = S.flash.get(midi);
