@@ -3743,6 +3743,16 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .pshow-stage.is-night .pshow-dim, .pshow-stage.is-morning .pshow-sun { opacity: 1; }
 .pshow-stage.is-nap.is-on .pshow-pal-img, .pshow-stage.is-pet.is-on .pshow-pal-img { animation: pv-breathe 2.4s ease-in-out infinite; }
 .pshow-fly.is-zzz { font-size: 1.3rem; }
+/* 👀 포켓몬 렌즈 (v447) — 침대 머리판 위 렌즈 통 · 밤엔 어둠(.pshow-dim) 아래 · 끼고 뺄 때 뚜껑(.pv-lens-lid)이 바깥쪽 경첩으로 열린다(transform만) ·
+   ✨는 그 자리에서 반짝(눈 · 통) — 떠오르는 .pshow-fly 움직임 대신 */
+.pshow-lens { position: absolute; left: 5%; bottom: 65.5%; width: 13%; z-index: 3; pointer-events: none; }
+.pshow-lens svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pshow-lens .pv-lens-lid { transform-box: fill-box; transform-origin: 0% 100%; transition: transform 0.35s ease-out; }
+.pshow-lens .pv-lens-lid.is-r { transform-origin: 100% 100%; }
+.pshow-stage.is-lens-open .pshow-lens .pv-lens-lid { transform: rotate(-40deg); }
+.pshow-stage.is-lens-open .pshow-lens .pv-lens-lid.is-r { transform: rotate(40deg); }
+.pshow-fly.is-lens { font-size: 1.15rem; animation: pv-lens-pop 1.1s ease-out forwards; }
+@keyframes pv-lens-pop { 0% { opacity: 0; transform: scale(0.3); } 35% { opacity: 1; transform: scale(1.25); } 100% { opacity: 0; transform: scale(0.9); } }
 /* 🛋️ 같이 쉬기 — 파트너가 어깨에 기댄다 */
 .pshow-stage.is-sofa .pshow-dev, .pshow-stage.is-sofa .pshow-front { left: 11%; bottom: 1%; width: 78%; }
 .pshow-stage.is-sofa .pshow-me { left: 24%; bottom: 16%; }

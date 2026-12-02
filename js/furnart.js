@@ -120,6 +120,25 @@ export const FURN_ART = {
       ['circle', { cx: 37.5, cy: 20, r: 1.8, fill: '#f06595' }],
     ],
   },
+  // 👀 포켓몬 렌즈 (v447) — 작은 협탁 위에 몬스터볼 무늬 렌즈 통(왼쪽·오른쪽 눈 둘을 잇는 다리)
+  lens: {
+    vb: '0 0 64 52', shape: 'box', parts: [
+      ['rect', { x: 9, y: 32, width: 5, height: 18, fill: '#8a5a2b' }],
+      ['rect', { x: 50, y: 32, width: 5, height: 18, fill: '#8a5a2b' }],
+      ['rect', { x: 14, y: 32, width: 36, height: 10, fill: '#a86f38', stroke: '#7a4c22', 'stroke-width': 1.2 }],
+      ['circle', { cx: 32, cy: 37, r: 1.6, fill: '#f2d07a' }],
+      ['rect', { x: 4, y: 26, width: 56, height: 7, rx: 2, fill: '#c08446', stroke: '#8a5a2b', 'stroke-width': 1.2 }],
+      ['rect', { x: 20, y: 13, width: 24, height: 6, rx: 3, fill: '#e9ecef', stroke: '#3b302b', 'stroke-width': 1 }],
+      ['circle', { cx: 19, cy: 16, r: 9, fill: '#fff', stroke: '#3b302b', 'stroke-width': 1.2 }],
+      ['path', { d: 'M10 16 A9 9 0 0 1 28 16 Z', fill: '#e5484d', stroke: '#3b302b', 'stroke-width': 1.2 }],
+      ['circle', { cx: 19, cy: 16, r: 2.8, fill: '#fff', stroke: '#3b302b', 'stroke-width': 1.2 }],
+      ['circle', { cx: 15, cy: 11.5, r: 1.5, fill: '#ffc9c9' }],
+      ['circle', { cx: 45, cy: 16, r: 9, fill: '#fff', stroke: '#3b302b', 'stroke-width': 1.2 }],
+      ['path', { d: 'M36 16 A9 9 0 0 1 54 16 Z', fill: '#e5484d', stroke: '#3b302b', 'stroke-width': 1.2 }],
+      ['circle', { cx: 45, cy: 16, r: 2.8, fill: '#fff', stroke: '#3b302b', 'stroke-width': 1.2 }],
+      ['circle', { cx: 41, cy: 11.5, r: 1.5, fill: '#ffc9c9' }],
+    ],
+  },
 };
 
 // 🔄 세로로 놓은 두 칸 가구의 그림 (v334 · 2026-10-25 진우 "소파를 세로로도") — 가구 id로 고른다 · viewBox 64×100 · shape 'turn'(0.9em × 1.4em)

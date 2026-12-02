@@ -162,7 +162,7 @@ function endLook(scene) {
     const sc = stage.querySelector('.pv-score');
     if (sc) sc.textContent = `⭐ ${cur.score}`;
   }
-  if (scene === 'nap') { stage.classList.remove('is-night'); stage.classList.add('is-morning'); }
+  if (scene === 'nap') { stage.classList.remove('is-night', 'is-lens-open'); stage.classList.add('is-morning'); } // 👀 건너뛰면 렌즈 통 뚜껑도 닫는다 (v447)
   if (scene === 'sofa') stage.classList.add('is-lean');
   if (scene === 'teddy') {
     const y = stage.querySelector('.pv-tossy');
@@ -240,12 +240,38 @@ async function runMeal(stage, L) {
 
 // ── 🛏️ 가구 놀기 (v365) — 보기만 하는 장면 여섯 ──
 
-async function runNap(stage, L) {
-  say(L.start[0]);
-  stage.classList.add('is-on', 'is-night');
+/** 👀 렌즈 ✨ 자리(무대 %) — 끼기는 캐릭터 두 눈 · 빼기는 렌즈 통 두 칸 (1024×600 걷기 사진에서 잼 · 무대는 16:10 고정이라 폭이 바뀌어도 같은 자리) */
+const LENS_AT = { wear: [[20, 57], [24, 57]], back: [[6, 27.5], [13.5, 27.5]] };
+/** 👀 포켓몬 렌즈 (v447) — 렌즈 통 뚜껑이 열리고 ✨ 둘(끼기 = 눈에서 · 빼기 = 통에서) → 뚜껑 닫힘 · 건너뛰면 false */
+async function lensStep(stage, wear) {
+  stage.classList.add('is-lens-open');
   sfx.tick();
+  await pause(500);
+  if (skip) return false;
+  for (const [x, y] of wear ? LENS_AT.wear : LENS_AT.back) {
+    fly('✨', x, y, 'is-lens');
+    sfx.tick();
+    await pause(450);
+    if (skip) return false;
+  }
+  await pause(500);
+  stage.classList.remove('is-lens-open');
+  return !skip;
+}
+async function runNap(stage, L) {
+  // 👀 렌즈를 끼고 자면 말이 앞뒤로 하나씩 더 — [끼기, 쿨쿨, 아침, 빼기] (playLines)
+  const lens = !!stage.querySelector('.pshow-lens');
+  const [put, sleep, wake, out] = lens ? L.start : [null, L.start[0], L.start[1], null];
   const me = $q('.pshow-me');
   const pal = $q('.pshow-pal');
+  if (put) {
+    say(put);
+    stage.classList.add('is-on');
+    if (!(await lensStep(stage, true))) return;
+  }
+  say(sleep);
+  stage.classList.add('is-on', 'is-night');
+  sfx.tick();
   for (let k = 0; k < 6; k++) {
     await pause(600);
     if (skip) return;
@@ -255,11 +281,16 @@ async function runNap(stage, L) {
   if (skip) return;
   stage.classList.remove('is-night');
   stage.classList.add('is-morning');
-  if (L.start[1]) say(L.start[1]);
+  if (wake) say(wake);
   sfx.twinkle();
   hop(me);
   hop(pal);
   await pause(1500);
+  if (skip || !out) return;
+  say(out);
+  if (!(await lensStep(stage, false))) return;
+  hop(me);
+  await pause(900);
 }
 async function runSofa(stage, L) {
   say(L.start[0]);
@@ -526,7 +557,7 @@ function close() {
 
 /**
  * 장면 보이기 → Promise(닫으면 풀린다). scene = 'tv' | 'game' | 'pc' | 'piano'
- * scene에 'meal'(🍚 식탁)도 · 🛏️ 가구 놀기(v365) 'nap' | 'sofa' | 'pet' | 'teddy' | 'book' | 'plant' | 'flower' | 'window' | 'toy'(o.sky = 🔭 하늘) · o ={ look, name, mon: { ko, url } | null, wall, floor, lv, bond, tier, chain, heart, day, score? (🎮 미니 게임 점수 — v307) }
+ * scene에 'meal'(🍚 식탁)도 · 🛏️ 가구 놀기(v365) 'nap' | 'sofa' | 'pet' | 'teddy' | 'book' | 'plant' | 'flower' | 'window' | 'toy'(o.sky = 🔭 하늘) · o ={ look, name, mon: { ko, url } | null, wall, floor, lv, bond, tier, chain, heart, day, score? (🎮 미니 게임 점수 — v307), lens? (👀 낮잠에 포켓몬 렌즈 — v447) }
  * 🐾 손님(v385): o.guest = { ko, url } · o.gHeart = 손님이 💗를 받았나 · 'hello'(🤝 인사하기 — 가구 없이) · 📸 단추는 「같이 사진 찍기」
  * 이미 떠 있으면 새로 띄우지 않고 바로 풀린다(두 번 눌러도 겹치지 않게)
  */
@@ -537,7 +568,7 @@ export function showPlay(scene, o = {}) {
     onDone = resolve;
     skip = false;
     hearted = false;
-    const lines = playLines(scene, { mon: o.mon ? o.mon.ko : '', guest: o.guest ? o.guest.ko || '' : '', gHeart: !!o.gHeart, name: o.name, heart: !!o.heart, lv: o.lv, chain: o.chain, sky: o.sky }, o.day);
+    const lines = playLines(scene, { mon: o.mon ? o.mon.ko : '', guest: o.guest ? o.guest.ko || '' : '', gHeart: !!o.gHeart, name: o.name, heart: !!o.heart, lv: o.lv, chain: o.chain, sky: o.sky, lens: !!o.lens }, o.day);
     // 🎮 점수 — 미니 게임(v307)을 하고 왔으면 그 점수, 아니면 날마다 다른 장면용 수
     const score = Number.isSafeInteger(o.score) && o.score >= 0 ? o.score : 12 + ((Math.abs(Number(o.day) || 0) * 5) % 9);
     cur = { scene, o, lines, score, photo: typeof o.onPhoto === 'function' ? o.onPhoto : null, shot: false, saving: null }; // 📸 (v384)

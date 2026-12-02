@@ -11,7 +11,7 @@
 //  · 날은 트랜잭션 안의 시각으로 센다 · 지난 날보다 **뒤인 날**에만 준다(시계를 되돌려도 또 받지 않게 — 기록은 늘 큰 쪽)
 //  · 💗는 늘기만 한다 — 병합은 칸마다 큰 쪽(두 창·옛 백업을 합쳐도 늘어나지 않는다)
 //  · 진화하면 💗를 이어받는다 — 읽을 때 진화 전 모습들의 💗 중 가장 큰 것(bondOf), 주면 그 수 + 1을 지금 모습에 적는다(옛 칸은 지우지 않음 — 단조)
-import { houseOf, houseShape, takenCells, furnById, turnOf, CUSHION } from './house.js';
+import { houseOf, houseShape, takenCells, furnById, turnOf, CUSHION, LENS_ID } from './house.js';
 import { avatarOf, partnerSpot } from './avatar.js';
 import { evoFrom, evoOf, haveOf } from './evolve.js';
 import { dayNum } from './korean.js';
@@ -189,6 +189,16 @@ export function palHome(profile, spot) {
   const c = room && room.items.filter((i) => i.id === CUSHION).sort((a, b) => a.u - b.u)[0];
   if (c) return { room: room.id, x: c.x, y: c.y, cushion: true };
   return partnerSpot(profile, spot);
+}
+
+/**
+ * 👀 포켓몬 렌즈 (v447 · 순수) — 그 방에 렌즈·침대가 놓였나 → { lens, bed }
+ * 렌즈가 침대와 같은 방에 있으면 😴 낮잠 장면에서 끼고 잔다(서랍에 있거나 다른 방이면 안 낌 — 침대 옆에 두는 진짜 습관처럼)
+ */
+export function lensRoom(profile, roomId) {
+  const room = houseOf(profile).rooms.find((r) => r.id === roomId);
+  const has = (id) => !!room && room.items.some((i) => i.id === id);
+  return { lens: has(LENS_ID), bed: has('f_bed') };
 }
 
 /** 🛋️ 방에 놀 수 있는 가구·기기가 하나라도 놓였나 (순수 — 처음 한 번 안내 「가구를 눌러 보세요」를 띄울지 · v365) */

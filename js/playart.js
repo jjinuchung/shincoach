@@ -39,8 +39,11 @@ export function whoOf(name) {
   return { subj: `${n}${iga(n)}`, with: `${n}${wa(n)}`, of: `${n}의`, bare: n };
 }
 
+/** 👀 포켓몬 렌즈 (v447) — 😴 낮잠 장면의 끼기·빼기 말 */
+export const LENS_SAY = { put: '👀 포켓몬 렌즈를 끼고 자요 — 쏙! 쏙!', out: '👀 렌즈를 쏙 빼니 — 와, 잘 보인다!' };
+
 /**
- * 장면 말 (순수) — { start: [말…], end } · ctx = { mon: 파트너 이름|'', name: 이름표, heart, lv, chain: [이름…] } · day = 날 번호(📺 소식을 날마다 바꾼다)
+ * 장면 말 (순수) — { start: [말…], end } · ctx = { mon: 파트너 이름|'', name: 이름표, heart, lv, chain: [이름…], lens: 👀 렌즈를 끼고 자나(낮잠 · v447) } · day = 날 번호(📺 소식을 날마다 바꾼다)
  * 아이 화면 규칙: "오늘 몇 번 남음" 같은 셈은 쓰지 않는다 · 포켓몬 사실은 말하지 않는다(앱 안의 레벨·진화 줄만)
  */
 export function playLines(scene, ctx = {}, day = 0) {
@@ -91,6 +94,8 @@ export function playLines(scene, ctx = {}, day = 0) {
     start = [M ? `🎹 건반을 눌러 ${M}에게 들려줘요` : '🎹 건반을 눌러 봐요'];
   } else if (scene === 'nap') {
     start = [M ? `😴 ${withM}이불 속에 쏙 — 쿨쿨` : '😴 이불 속에 쏙 — 쿨쿨', '☀️ 잘 잤다! 기지개 쭉~'];
+    // 👀 포켓몬 렌즈 (v447) — 침대 방에 렌즈가 있으면 자기 전에 끼고(맨 앞) 일어나서 뺀다(맨 뒤)
+    if (ctx.lens) start = [LENS_SAY.put, ...start, LENS_SAY.out];
   } else if (scene === 'sofa') {
     start = M
       ? [`🛋️ ${withM}소파에 나란히 앉았어요`, `💬 ${M}: "${pick(PAL_SAY, 1)[0]}"`, `💬 ${W.bare}: "${pick(ME_SAY, 1)[0]}"`]
@@ -177,6 +182,19 @@ export function bedSvg(part) {
     + `<rect x="12" y="52" width="124" height="9" rx="3" fill="#c98b52" stroke="${LINE}" stroke-width="1.5"/>`
     + `<rect x="126" y="30" width="10" height="34" rx="3" fill="#a8703f" stroke="${LINE}" stroke-width="1.5"/>`
     + `<rect x="16" y="61" width="6" height="8" fill="#8a5a2b"/><rect x="118" y="61" width="6" height="8" fill="#8a5a2b"/>`
+    + '</svg>';
+}
+
+/** 👀 포켓몬 렌즈 통 (v447) — 침대 머리판 위 · 몬스터볼 무늬 눈 둘 · 끼고 뺄 때 위 뚜껑(.pv-lens-lid — 바깥쪽으로)이 열려 안의 렌즈가 보인다(css transform)
+ *  뚜껑 이름은 🧩 장난감 상자의 .pv-lid(is-on이면 열림)와 겹치지 않게 따로 */
+export function lensSvg() {
+  const eye = (cx, side) => `<circle cx="${cx}" cy="17" r="9" fill="#fff" stroke="${LINE}" stroke-width="1.3"/>`
+    + `<circle cx="${cx}" cy="17" r="5" fill="#a5d8ff" stroke="#4dabf7" stroke-width="1"/>`
+    + `<path d="M${cx - 9} 17 A9 9 0 0 0 ${cx + 9} 17 Z" fill="#fff" stroke="${LINE}" stroke-width="1.3"/>`
+    + `<g class="pv-lens-lid${side}"><path d="M${cx - 9} 17 A9 9 0 0 1 ${cx + 9} 17 Z" fill="#e5484d" stroke="${LINE}" stroke-width="1.3"/>`
+    + `<circle cx="${cx}" cy="17" r="2.8" fill="#fff" stroke="${LINE}" stroke-width="1.2"/></g>`;
+  return `<svg class="pv pv-lens" viewBox="0 0 54 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">`
+    + `<rect x="17" y="14" width="20" height="6" rx="3" fill="#e9ecef" stroke="${LINE}" stroke-width="1"/>${eye(12, '')}${eye(42, ' is-r')}`
     + '</svg>';
 }
 
@@ -435,7 +453,7 @@ export function doorSvg() {
 }
 
 /**
- * 장면 무대 (순수 HTML 글자) — o = { look, name, mon: { ko, url } | null, guest: { ko, url } | null, wall, floor, lv, bond, tier, uid }
+ * 장면 무대 (순수 HTML 글자) — o = { look, name, mon: { ko, url } | null, guest: { ko, url } | null, wall, floor, lv, bond, tier, uid, lens: 👀 낮잠에 렌즈 통(v447) }
  * 자리(왼쪽·폭)는 css가 장면마다(.pshow-stage.is-tv …) 정한다 · 🐾 손님(v385)은 .pshow-guest — 자리는 css가 장면마다
  */
 export function stageHtml(scene, o = {}) {
@@ -479,6 +497,7 @@ export function stageHtml(scene, o = {}) {
     + pal
     + guest
     + (front ? `<div class="pshow-front">${front}</div>` : '')
+    + (scene === 'nap' && o.lens ? `<div class="pshow-lens">${lensSvg()}</div>` : '') // 👀 포켓몬 렌즈 (v447) — 사진(o.lens 없음)엔 안 그린다
     + (scene === 'nap' ? '<div class="pshow-dim"></div><div class="pshow-sun"></div>' : '')
     + '<div class="pshow-fx" aria-hidden="true"></div>'
     + '</div>';

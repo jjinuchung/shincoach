@@ -70,6 +70,8 @@ const isHouseObj = (h) => !!h && typeof h === 'object' && !Array.isArray(h);
 export const STAIR_W = 2;
 /** 🧊 냉장고 가구 id — 놓인 냉장고를 누르면 [🧊 열기] (v436) */
 export const FRIDGE_ID = 'f_fridge';
+/** 👀 포켓몬 렌즈 가구 id — 침대와 같은 방에 놓이면 😴 낮잠 장면에서 끼고 자고 아침에 뺀다 (v447 · homeplay.lensRoom) */
+export const LENS_ID = 'f_lens';
 
 /**
  * 가구 — id는 'f_'로 시작 · w = 차지하는 칸(가로) · at = 'floor' 바닥 | 'wall' 벽 · group = small 소품 | furn 가구 | device 기기
@@ -89,6 +91,9 @@ export const FURN = [
   { id: 'f_window', emoji: '🌤️', art: 'window', ko: '창문', w: 1, at: 'wall', price: 300, group: 'small' },
   // 🐾 방에 놓으면 🤝 파트너가 그 위에 앉는다 (homeplay.palHome)
   { id: 'f_cushion', emoji: '🐾', art: 'cushion', ko: '파트너 쿠션', w: 1, at: 'floor', price: 300, group: 'small' },
+  // 👀 포켓몬 렌즈 (v447 · 12-01 진우 바람 → 아버님 기본안 「이대로」) — 협탁 위 몬스터볼 무늬 렌즈 통(furnart) ·
+  // 렌즈 이모지가 없어 알림 글엔 👀 · 렌즈 통이 여럿이면 어색해 하나만(max)
+  { id: LENS_ID, emoji: '👀', art: 'lens', ko: '포켓몬 렌즈', w: 1, at: 'floor', price: 300, group: 'small', max: 1 },
   // 가구 — 2~3일
   { id: 'f_chair', emoji: '🪑', ko: '의자', w: 1, at: 'floor', price: 500, group: 'furn' },
   { id: 'f_drawer', emoji: '🗄️', ko: '서랍장', w: 1, at: 'floor', price: 700, group: 'furn' },

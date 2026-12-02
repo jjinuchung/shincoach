@@ -18,7 +18,7 @@
 //   남은 시간 · ⏏️ 꺼내기(두 번 — 보상 없음) · 다 쉬면 캡슐을 눌러 ✨ 받기 · 깜짝 진화면 진우가 갈래를 고르거나 그대로 둔다. 규칙은 rest.js
 // 🔍 Codex 46차 #1: 다른 창에서 돌아와 프로필을 다시 읽으면(app.js visibilitychange) 열린 집을 새로 그린다 — 화면은 옛 2층 10 × 7인데
 //   누르면 새 1층 8 × 6으로 셈해 다른 칸·다른 층에 놓였다. 그린 모양(ui.drawn)과 지금 모양이 다르면 놓기·끌기·칠하기·도구는 하지 않고 다시 그린다(stale)
-import { FURN, PAINT, GROW, PAINT_BASE, FIRST_ROOM, SECOND_ROOM, FURN_MAX_2F, START_GIFT, HEAL, furnById, paintById, growById, canPlace, houseCost, houseBuyCheck, houseBuyRule, houseStartRule, placeRule, moveRule, flipRule, turnRule, canTurn, turnOf, storeRule, paintRule, restsOf, STAIR_W, canStair, stairMoveRule, stairStartRule, stairSaved, takenCells, FRIDGE_ID, foodBuyCheck, foodBuyRule, fridgePlaced } from './house.js';
+import { FURN, PAINT, GROW, PAINT_BASE, FIRST_ROOM, SECOND_ROOM, FURN_MAX_2F, START_GIFT, HEAL, furnById, paintById, growById, canPlace, houseCost, houseBuyCheck, houseBuyRule, houseStartRule, placeRule, moveRule, flipRule, turnRule, canTurn, turnOf, storeRule, paintRule, restsOf, STAIR_W, canStair, stairMoveRule, stairStartRule, stairSaved, takenCells, FRIDGE_ID, foodBuyCheck, foodBuyRule, fridgePlaced, LENS_ID } from './house.js';
 import { FOODS, ZONE_KO, CAP as FOOD_CAP, foodById } from './food.js'; // 🥕 마트 음식 (v436 · 순수)
 import { openFridge, closeFridge } from './fridgeview.js'; // 🧊 냉장고 화면 (v436)
 import { houseDo, houseNow, houseLeft, houseShapeNow, coins, itemCount, stones, getProfileSnapshot, onProfileReload, profileLoading, restStart, restCancel, restClaim, ownedMonIds, monExp, houseFurnMax, hpOf, monLv, getPartner, homePlay } from './xp.js';
@@ -34,7 +34,7 @@ import { actorOf, dropActor, leave as stairLeave, arriveStart as stairArriveStar
 import { avatarSvg } from './avatarart.js';
 import { closetBox, closetReset, tagOf } from './avatarview.js'; // 👕 옷장 탭
 import { syncHatMarks } from './hatmarks.js'; // 🧢 지우 모자 무늬 받기 (v293)
-import { PLAYS, playSpot, bondOf, chainOf, bondTier, palHome, hasPlayable, partnerOf } from './homeplay.js'; // 🎮 일상 행동 규칙 (순수, 2026-10-18)
+import { PLAYS, playSpot, bondOf, chainOf, bondTier, palHome, hasPlayable, partnerOf, lensRoom } from './homeplay.js'; // 🎮 일상 행동 규칙 (순수, 2026-10-18)
 import { SCENE_OF, playLines, skyOf } from './playart.js';
 import { showPlay, closePlay } from './playshow.js'; // 🎮 장면
 import { openGames, closeGames, GAME_DEVICE, dailyNow } from './gameview.js'; // 🎮 게임기 미니 게임 (v307) · 🐾 오늘 공부 시간(v385)
@@ -789,6 +789,13 @@ function toolsEl(it) {
 
 // ───────────────────── 🎮 일상 행동 (2026-10-18) ─────────────────────
 
+/** 👀 포켓몬 렌즈 (v447) — 가게 카드 한 줄 · 놓인 렌즈를 누르면(그 방에 침대가 있나) */
+export const LENS_HINT = {
+  shop: '침대 옆에 두면 😴 낮잠 잘 때 끼어요',
+  bed: '👀 포켓몬 렌즈 — 침대에서 😴 낮잠 잘 때 끼어요',
+  none: '👀 포켓몬 렌즈 — 침대가 있는 방에 놓아 주세요',
+};
+
 /** 🚶 걸어가는 시간(ms) */
 const WALK_MS = 600;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -890,6 +897,7 @@ async function playAt(it) {
         wall: wallC, floor: floorC, onPhoto,
         lv: r.mon ? monLv(r.mon) : 0, bond: r.bond, tier: bondTier(r.bond), chain: r.mon ? chainOf(r.mon).map(rosterKo).filter(Boolean) : [],
         heart: r.heart, day: dayNum(Date.now()), score, sky: skyOf(new Date().getHours()), // 🔭 창밖은 태블릿 시계로 (v365)
+        lens: scene === 'nap' && lensRoom(pf, rid).lens, // 👀 침대 방에 포켓몬 렌즈가 있으면 끼고 잔다 (v447)
       });
       if (!live()) return;
       await back();
@@ -1051,6 +1059,7 @@ async function guestPlayAt(it) {
         wall: wallC, floor: floorC, onPhoto,
         lv: pid ? monLv(pid) : 0, bond: pBond, tier: bondTier(pBond), chain: pid ? chainOf(pid).map(rosterKo).filter(Boolean) : [],
         day: dayNum(Date.now()), sky: skyOf(new Date().getHours()),
+        lens: scene === 'nap' && lensRoom(pf, rid).lens, // 👀 손님과 낮잠도 (v447)
       });
       if (!live()) return;
       await back();
@@ -1374,6 +1383,7 @@ function shopCard(it, c, pf) {
   b.appendChild(el('span', 'house-shop-name', it.ko));
   if (grow) b.appendChild(el('span', 'house-shop-what', it.what));
   if (PLAYS[it.id]) b.appendChild(el('span', 'house-shop-what', `놓으면 ${PLAYS[it.id].btn}`)); // 🛏️ 사기 전에 쓸 곳이 보이게 (v365)
+  if (it.id === LENS_ID) b.appendChild(el('span', 'house-shop-what', LENS_HINT.shop)); // 👀 (v447)
   b.appendChild(el('span', 'house-shop-price', priceText(it.id)));
   const have = c.have || 0;
   // 🏗️ 아직 안 산 넓히기는 💰·🔷·🔶를 각각 얼마나 모았는지 — 모자란 과목이 눈에 띄게 (차례가 안 됐으면 먼저 살 것)
@@ -1961,7 +1971,9 @@ function tap(d) {
     const it = d.id === HEAL && room() ? room().items.find((i) => i.u === d.u) : null;
     if (it && it.rest && restLeft(it.rest, Date.now()) === 0) { claimAt(it.u, undefined, it.rest.id); return; } // 💊 다 쉰 캡슐 — 누르면 바로 ✨ 받기
     ui.sel = ui.sel === d.u ? 0 : d.u; ui.arm = ''; ui.outArm = 0; ui.meSel = false; ui.guestSel = false;
-    if (it && it.rest && ui.sel) { const ko = monKo(it.rest.mon); ui.msg = `💤 ${ko}${iga(ko)} 쉬는 중이에요 — ${minsLeft(restLeft(it.rest, Date.now()))}`; } else ui.msg = '';
+    if (it && it.rest && ui.sel) { const ko = monKo(it.rest.mon); ui.msg = `💤 ${ko}${iga(ko)} 쉬는 중이에요 — ${minsLeft(restLeft(it.rest, Date.now()))}`; }
+    else if (d.id === LENS_ID && ui.sel) ui.msg = lensRoom(getProfileSnapshot(), roomId()).bed ? LENS_HINT.bed : LENS_HINT.none; // 👀 쓰는 곳을 이름으로 (v447)
+    else ui.msg = '';
     render(); return;
   }
   ui.arm = ui.arm === d.id ? '' : d.id;
