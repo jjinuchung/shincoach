@@ -12,6 +12,7 @@
 //   · 그날 둘 다 「내려 둔 사이 닫힘」 · 연 지 58분 → 숨은 까닭·다시 켜진 길을 가르려고)
 //   끝나기 전 일의 때 — 숨음·다시 보임·손댐·마이크 켬/끔·영상 재생/멈춤·❄️ 얼림/깨어남(Chrome Page Lifecycle)·오류를 「끝나기 N초 전」으로 ·
 //   메모리 흐름(5분마다 한 번 · 마지막 여섯) · 다시 켜진 간격과 길(이 창의 navigation type — Chrome이 다시 불러옴 reload / 새로 엶 navigate)
+// (v448 · 12-03) 🚀 앱이 열리는 데 걸린 시간 — 최근 20번(noteBoot · crash-log.md 맨 아래 절) · 느린 시작에 뜨던 「브라우저가 오래된 것 같아요」를 가르려고
 // ★ 아이 화면에는 아무것도 안 보인다 — 📤 usage/crash-log.md로 아버님·Claude만 본다 (아이 화면에 셈 문구 금지, 2026-10-15)
 // ★ 이 파일 위쪽(규칙)은 아무것도 import하지 않는다 — 테스트가 DOM 없이 부른다. 아래쪽(박동)만 브라우저를 쓴다
 
@@ -170,8 +171,62 @@ export function crashLine(c) {
   return `- ${parts.join(' · ')}`;
 }
 
-/** usage/crash-log.md 글 (순수) — 새로 꺼진 것이 생길 때만 글이 바뀐다 (지금 시각은 안 적는다) */
-export function crashLogText(log, today) {
+// ───────────────────── 🚀 앱이 열리는 데 걸린 시간 (v448) ─────────────────────
+// 12-03 아버님 사진: 태블릿에서 가끔 「앱을 시작하지 못했어요. 브라우저가 오래된 것 같아요」 — 다시 시작하다 보면 안 뜸 · 뒤로는 앱이 열려 있었다.
+// v447까지 index.html 감시 타이머는 4초 안에 🏠 홈을 못 그리면 무조건 그 말을 띄우고 지우지 않았다(시작 때 코드 7 MB를 읽는 2 GB 태블릿에선 느린 시작).
+// v448: 감시가 진짜 옛 브라우저와 느린 시작을 가르고(index.html), 여기서는 실제로 몇 초 걸렸는지 남긴다 — 아이 화면엔 안 보임 · 📤 crash-log.md 맨 아래 절
+export const BOOT_KEY = 'shincoach.bootLog';
+export const BOOT_KEEP = 20;
+/** v447까지 감시가 「오래된 브라우저」를 띄우던 때 · v448 감시가 「늦게 열리고 있어요」를 띄우는 때 (index.html과 같은 수 — 시험이 맞춰 본다) */
+export const BOOT_OLD_WARN_MS = 4000;
+export const BOOT_SLOW_MS = 20000;
+
+/** 시작 한 번 (순수) — { at, ms, ver, nav, fresh: 새 판 첫 시작, disc: 🗑 Chrome이 버렸다 다시 연 창, hid: 여는 동안 화면이 숨었음 } · 깨졌으면 null */
+export function bootOf(o) {
+  if (!o || typeof o !== 'object') return null;
+  const at = num(o.at);
+  const ms = num(o.ms);
+  if (!(at > 0) || !(ms > 0) || ms > 3600000) return null;
+  return { at: Math.round(at), ms: Math.round(ms), ver: str(o.ver, 12), nav: navOk(o.nav) ? o.nav : '', fresh: o.fresh ? 1 : 0, disc: o.disc ? 1 : 0, hid: o.hid ? 1 : 0 };
+}
+/** 적어 둔 것에 하나 더 (순수 · 최근 BOOT_KEEP · 깨진 줄은 버림) */
+export function addBoot(log, b) {
+  const list = (log && Array.isArray(log.boots) ? log.boots : []).map(bootOf).filter(Boolean);
+  const one = bootOf(b);
+  return { boots: (one ? [...list, one] : list).slice(-BOOT_KEEP) };
+}
+/** 새 판 첫 시작인가 (순수) — 지난번 시작의 판과 다르면 · 처음 적는 것이면 모름(false) */
+export function freshOf(log, ver) {
+  const list = (log && Array.isArray(log.boots) ? log.boots : []).map(bootOf).filter(Boolean);
+  const last = list.length ? list[list.length - 1] : null;
+  return !!(last && last.ver && typeof ver === 'string' && ver && last.ver !== ver);
+}
+const secOf = (ms) => `${(Math.round(ms / 100) / 10).toFixed(1)}초`;
+/** 📤 절 줄들 (순수) — 적어 둔 것이 없으면 [] · 가운데값·가장 긴 것은 숨은 채 연 것을 빼고(화면이 가려진 동안은 브라우저가 늦게 돌린다) */
+export function bootLines(log) {
+  const list = (log && Array.isArray(log.boots) ? log.boots : []).map(bootOf).filter(Boolean);
+  if (!list.length) return [];
+  const seen = list.filter((b) => !b.hid).map((b) => b.ms).sort((a, b) => a - b);
+  const mid = seen.length ? (seen.length % 2 ? seen[(seen.length - 1) / 2] : (seen[seen.length / 2 - 1] + seen[seen.length / 2]) / 2) : 0;
+  const over = (t) => seen.filter((ms) => ms > t).length;
+  const lines = [
+    `## 🚀 앱이 열리는 데 걸린 시간 — 최근 ${BOOT_KEEP}번 (v448부터)`,
+    `- 읽는 법: 창을 연 때부터 앱이 🏠 홈 화면으로 넘어간 때까지(홈 그림이 다 그려진 때는 아님) · ${BOOT_OLD_WARN_MS / 1000}초 넘음 = v447까지 「앱을 시작하지 못했어요. 브라우저가 오래된 것 같아요」가 뜨던 기준을 넘긴 시작(앱은 조금 뒤 정상으로 열렸어요) · `
+      + `${BOOT_SLOW_MS / 1000}초 넘음 = 「앱이 늦게 열리고 있어요」 기준을 넘긴 시작 — 두 기준 모두 대략(감시 시계는 페이지 끝을 읽은 때부터라 조금 늦게 잼) · 새 판 첫 시작 = 지난번과 앱 판이 다름(「지금 바꾸기」 뒤 처음) · 🗑 = Chrome이 버렸다가 다시 연 창 · `
+      + '숨은 채 = 여는 동안 화면이 가려져 있었음(시간이 길게 잡혀 가운데값·가장 긴 것에서 뺌)',
+    seen.length
+      ? `- 가운데값 ${secOf(mid)} · ${BOOT_OLD_WARN_MS / 1000}초 넘음 ${over(BOOT_OLD_WARN_MS)}번 · ${BOOT_SLOW_MS / 1000}초 넘음 ${over(BOOT_SLOW_MS)}번 · 가장 긴 ${secOf(seen[seen.length - 1])} (보이는 채 연 ${seen.length}번)`
+      : '- 모두 숨은 채 열려 가운데값 없음',
+  ];
+  for (const b of list) {
+    const tags = [b.ver, b.nav ? NAV_KO[b.nav] : '', b.fresh ? '새 판 첫 시작' : '', b.disc ? '🗑' : '', b.hid ? '숨은 채' : ''].filter(Boolean);
+    lines.push(`- ${dayOfMs(b.at).slice(5)} ${hmOf(b.at)} · ${secOf(b.ms)}${tags.length ? ` · ${tags.join(' · ')}` : ''}`);
+  }
+  return lines;
+}
+
+/** usage/crash-log.md 글 (순수) — 꺼진 기록은 새로 꺼진 것이 생길 때만 바뀐다(지금 시각은 안 적는다) · boots(v448)가 있으면 맨 아래 🚀 절 (열 때마다 한 줄) */
+export function crashLogText(log, today, boots) {
   const from = dayBefore(today, CRASH_DAYS - 1);
   const list = (log && Array.isArray(log.crashes) ? log.crashes : []).filter((c) => c && num(c.at) > 0 && dayOfMs(c.at) >= from && dayOfMs(c.at) <= today);
   const fg = list.filter((c) => c.kind === 'fg').length;
@@ -189,12 +244,14 @@ export function crashLogText(log, today) {
   ];
   for (const c of list) lines.push(crashLine(c));
   if (!list.length) lines.push(`(최근 ${CRASH_DAYS}일 저절로 꺼진 기록 없음)`);
+  const bl = bootLines(boots);
+  if (bl.length) lines.push('', ...bl);
   return `${lines.join('\n').trim()}\n`;
 }
 
 // ───────────────────── 박동 (브라우저) ─────────────────────
 
-const bb = { sid: '', t0: 0, timer: null, mic: 0, speak: 0, err: '', ver: '', started: false, errAt: 0, closed: false, t: {}, h: [], hAt: 0, sp: [], hidAt: 0 };
+const bb = { sid: '', t0: 0, timer: null, mic: 0, speak: 0, err: '', ver: '', started: false, errAt: 0, closed: false, t: {}, h: [], hAt: 0, sp: [], hidAt: 0, booted: false };
 
 /** 그 일이 있었던 때 (v426 — 끝나기 전 일) */
 const mark = (k) => { bb.t[k] = Date.now(); };
@@ -329,9 +386,27 @@ function forgetMe() {
   } catch { /* 못 지우면 그대로 (참고 기록) */ }
 }
 
-/** 📤 usage/crash-log.md 글 — 적어 둔 것이 깨져 있어도 던지지 않는다 */
+/** 📤 usage/crash-log.md 글 — 적어 둔 것이 깨져 있어도 던지지 않는다 · 🚀 시작 시간(v448)도 함께 */
 export function crashLogNow(today) {
-  try { return crashLogText(readJson(LOG_KEY), today); } catch { return null; }
+  try { return crashLogText(readJson(LOG_KEY), today, readJson(BOOT_KEY)); } catch { return null; }
+}
+
+/**
+ * 🚀 이 창이 🏠 홈까지 열린 시간을 적는다 (v448 · app.js main이 __appReady 때 한 번) — 실패해도 앱은 그대로(이 시작만 빠진다)
+ * ms = performance.now()(창을 연 때부터) · 숨음은 index.html 감시가 window.__bootHid에 적어 둔다
+ */
+export function noteBoot(ver) {
+  if (bb.booted || typeof localStorage === 'undefined') return;
+  bb.booted = true;
+  try {
+    const ms = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0;
+    const log = readJson(BOOT_KEY);
+    const b = {
+      at: Date.now(), ms, ver, nav: navType(), fresh: freshOf(log, ver),
+      disc: typeof document !== 'undefined' && !!document.wasDiscarded, hid: typeof window !== 'undefined' && !!window.__bootHid,
+    };
+    localStorage.setItem(BOOT_KEY, JSON.stringify(addBoot(log, b)));
+  } catch { /* 못 적으면 이 시작만 빠진다 */ }
 }
 
 /** 앱 판 (서비스워커 캐시 이름 shincoach-vNNN 중 가장 큰 것) — 못 알면 '' */

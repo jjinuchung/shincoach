@@ -170,7 +170,7 @@ test('🛑 📤 잇기 — gatherFiles에 crashLog를 주면 usage/crash-log.md 
   assert.match(up, /const crashLog = await import\('\.\/blackbox\.js'\)\.then\(\(bb\) => bb\.crashLogNow\(today\)\)\.catch\(\(\) => null\);/, '못 만들어도 나머지는 올린다');
   assert.ok(up.includes('usagePlaces: usage ? usage.PLACES : undefined, crashLog, verLine, getReward: rewardNow,')); // v314 🏷️ 앱 판 줄이 사이에
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("import { initBlackbox } from './blackbox.js';"));
+  assert.match(app, /import \{ initBlackbox(, noteBoot)? \} from '\.\/blackbox\.js';/); // v448 🚀 시작 시간 noteBoot도
   assert.match(app, /\n {2}initBlackbox\(\);/);
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.ok(sw.includes("'./js/blackbox.js',") && sw.includes("'./js/sounds.js',"));

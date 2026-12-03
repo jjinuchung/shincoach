@@ -27,7 +27,8 @@ import { initCalmMusicSettings } from './calmfiles.js'; // 🌿 국어·논술 �
 import { initParcel, showParcelIfAny, retryParcel } from './parcel.js'; // 📦 아빠의 구호품 (coach/gifts.json으로 배포)
 import { autoSend } from './upload.js'; // 📤 Claude에게 기록 보내기 (비공개 저장소, 열쇠는 📊에서 — 없으면 아무것도 안 한다)
 import { initUsage, setUsageView } from './usage.js'; // 🕒 앱 사용 기록 — 화면마다 머문 초·쓴 때·연 수 (📤로만, v272)
-import { initBlackbox } from './blackbox.js'; // 🛑 앱이 저절로 꺼진 때 남기기 — 📤 usage/crash-log.md로만 (v292)
+import { initBlackbox, noteBoot } from './blackbox.js'; // 🛑 앱이 저절로 꺼진 때 남기기 — 📤 usage/crash-log.md로만 (v292) · 🚀 열리는 데 걸린 시간 (v448)
+import { APP_VERSION } from './version.js';
 import { loadHatMarks } from './hatmarks.js'; // 🧢 받아 둔 지우 모자 무늬를 그림에 (v293)
 import { loadFx, syncFx } from './battlefx.js'; // 🐸 받아 둔 기술 그림을 메모리에 · 받기 (v306)
 import { initUpdate, updView } from './update.js'; // 🆕 새 버전 받기 — 받는 중 % · 큰 창 [지금 바꾸기][나중에] (v425)
@@ -184,7 +185,14 @@ export function showError(message) {
   const el = document.getElementById('error-banner');
   if (!el) return;
   el.textContent = `⚠️ ${message}`;
+  delete el.dataset.boot; // 🚀 (v448) 진짜 오류는 다 열려도 지우지 않는다 — 시작 감시가 띄운 안내만 지운다
   el.hidden = false;
+}
+
+/** 🚀 시작 감시(index.html)가 띄운 안내만 지운다 — 늦게라도 다 열렸으면 틀린 말이 남지 않게 · showError가 띄운 오류는 그대로 (v448) */
+function hideBootBanner() {
+  const el = document.getElementById('error-banner');
+  if (el && el.dataset.boot) { el.hidden = true; delete el.dataset.boot; }
 }
 
 window.addEventListener('error', (e) => showError(`오류: ${e.message || e.type}`));
@@ -223,6 +231,8 @@ async function main() {
   try { const pk = await import('./pokemon.js'); await Promise.all([pk.loadShiny().catch(() => 0), pk.loadForms().catch(() => 0)]); } catch { /* 그림 없이 */ }
   showView('home'); // 🏠 과목 고르기부터 (영어는 카드를 눌러 들어간다)
   window.__appReady = true; // index.html의 시작 감시 타이머 해제
+  hideBootBanner(); // 🚀 (v448) 늦게 열려 감시가 띄운 안내는 지운다
+  noteBoot(APP_VERSION); // 🚀 (v448) 🏠 홈까지 걸린 시간 — 📤 usage/crash-log.md 맨 아래 (안에서 오류를 삼킨다)
   // 🔒 아빠가 데려간 포켓몬이 있으면 한 번 알려 준다 — 조용히 사라지면 앱이 고장 난 줄 안다
   // 📦 그다음(🔒 알림이 없으면 바로) 아빠의 구호품이 왔으면 한 번 — [📦 받기]를 눌러야 가방에
   showTakenNoticeIfAny().then((shown) => (shown ? false : showParcelIfAny())).catch(() => {});
