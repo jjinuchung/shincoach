@@ -1,7 +1,7 @@
 // 서비스워커: 앱 셸(HTML/CSS/JS/아이콘)을 버전별로 통째로 캐시 → 오프라인 실행 + 홈 화면 설치
 // ★ 코드를 수정해 배포할 때마다 CACHE_VERSION을 올릴 것 (안 올리면 기기에 예전 코드가 남음)
 // 전략: 앱 셸은 cache-first (한 버전의 파일이 항상 함께 제공되어 새 HTML + 옛 JS 섞임 방지)
-const CACHE_VERSION = 'v448';
+const CACHE_VERSION = 'v449';
 const CACHE_PREFIX = 'shincoach-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const APP_SHELL = [
@@ -358,16 +358,21 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 앱 셸 파일 → cache-first, 캐시에 없으면 네트워크에서 받아 캐시에 보관
+  // 🚀 (v449) 먼저 주소 그대로 찾는다 — ignoreSearch로 찾으면 Chrome이 캐시 항목(270여 개)을 하나씩 다 훑어,
+  //   모듈 207개를 여는 데 PC 헤드리스에서도 16초가 걸렸다(주소 그대로면 0.5초 · 태블릿 시작 6~8초의 큰 몫).
+  //   물음표(?…)가 붙은 주소만, 그대로 못 찾았을 때 예전처럼 물음표를 떼고 한 번 더 찾는다
   event.respondWith(
-    caches.open(CACHE_NAME).then((cache) => cache.match(req, { ignoreSearch: true }).then((hit) => {
-      if (hit) return hit;
-      return fetch(req).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          event.waitUntil(cache.put(req, copy).catch(() => {}));
-        }
-        return res;
-      });
-    }))
+    caches.open(CACHE_NAME).then((cache) => cache.match(req)
+      .then((hit) => hit || (url.search ? cache.match(req, { ignoreSearch: true }) : undefined))
+      .then((hit) => {
+        if (hit) return hit;
+        return fetch(req).then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            event.waitUntil(cache.put(req, copy).catch(() => {}));
+          }
+          return res;
+        });
+      }))
   );
 });
