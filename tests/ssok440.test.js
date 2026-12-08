@@ -91,7 +91,7 @@ test('🚫 원작 이름 (v440 — 새 파일·CSS까지 넓힘): 땅 표·쏙�
 // ───────────────────── 🌿 풀밭은 v373 그대로 ─────────────────────
 const OLD = ['len', 'arenaX', 'pits', 'ground', 'solids', 'blocks', 'fruits', 'mechas', 'drones', 'volts', 'cages', 'mballs', 'chunks', 'seq'];
 const v439 = (st) => Object.fromEntries(OLD.map((k) => [k, st[k]]));
-test('🌿 풀밭 = v439 판 그대로 (v440): 씨앗 400개 길(v439 칸)·안 누르는 120판이 v439로 뽑은 값과 같다 · 땅을 안 넘겨도 \'grass\'를 넘겨도 같다', () => {
+test('🌿 풀밭 = v439 판 그대로 (v440): 씨앗 400개 길(v439 칸)·안 누르는 120판의 보스 전까지가 v439~v449로 뽑은 값과 같다(보스는 v450) · 땅을 안 넘겨도 \'grass\'를 넘겨도 같다', () => {
   const h = createHash('sha1');
   for (let s = 1; s <= 400; s++) {
     const a = ssokStage(seeded(s));
@@ -101,13 +101,19 @@ test('🌿 풀밭 = v439 판 그대로 (v440): 씨앗 400개 길(v439 칸)·안 
     h.update(JSON.stringify(v439(a)));
   }
   assert.equal(h.digest('hex'), 'a290fdd91d36c1fd800651ac2678219aa84308ef', 'v439 코드로 뽑은 길 해시');
+  // v450 보스 어렵게 — 보스가 나오기 전까지(길)는 v449 코드로 뽑은 값 그대로 · 판 끝(보스)은 v450 코드로 뽑은 값
+  //   (v449까지 판 끝 해시 6038c11d… = v439 그대로였다 · 같은 꼴을 옛 코드에서 다시 뽑아 맞는지 확인한 뒤 나눔)
+  const pre = [];
   const out = [];
   for (let s = 1; s <= 120; s++) {
     const st = ssokStart(0, seeded(s));
+    while (!st.done && !st.boss && st.last < MAX_MS) ssokTick(st, st.last + 16);
+    pre.push([s, st.last, st.score, st.rescues, st.helps]);
     while (!st.done && st.last < MAX_MS) ssokTick(st, st.last + 16);
     out.push([s, st.doneAt, st.score, st.rescues, st.helps]);
   }
-  assert.equal(createHash('sha1').update(JSON.stringify(out)).digest('hex'), '6038c11d7bc2997fc3eb13cbc71a34593c10cd64', 'v439 코드로 뽑은 안 누르는 판 해시');
+  assert.equal(createHash('sha1').update(JSON.stringify(pre)).digest('hex'), 'f667b3e3ebf1ae6ffaa33209274c484aa84e42d4', 'v449 코드로 뽑은 안 누르는 판 — 보스 전까지 해시');
+  assert.equal(createHash('sha1').update(JSON.stringify(out)).digest('hex'), '7fc92576e732a80779ac9208e22d5bde20e1bc26', 'v450 코드로 뽑은 안 누르는 판 해시(❤️ 셋을 잃고 도망)');
   const st = ssokStage(seeded(1));
   assert.equal(st.world, 'grass');
   assert.deepEqual(st.boss, { ...BOSS, sup: [] }, '풀밭 보스 = BOSS · 굉장 없음');
@@ -252,7 +258,7 @@ test('💥 굉장 (v440): 🌊 💧 보스에 ⚡이면 2칸 + 「효과가 굉�
   assert.deepEqual(all(evs, 'great'), [], '풀밭 큰 메카는 배지 없음');
 });
 
-test('🚢 바다 보스 (v440): 별만으로 15초 안에 이김 · ⚡만으로 더 빨리(맞힐 때마다 굉장) · 안 누르면 도망 — 깎은 만큼만 ⭐ · 셋째마다 못 빨아들이는 큰 것 · 멈춤에 처음 체력은 안 밀림', () => {
+test('🚢 바다 보스 (v440 · v450 체력 20): 별만으로 15~25초에 이김 · ⚡만으로 더 빨리(맞힐 때마다 굉장) · 안 누르면 ❤️ 셋을 잃고 도망 — 깎은 만큼만 ⭐ · 둘째마다 못 빨아들이는 큰 것 · 멈춤에 처음 체력은 안 밀림', () => {
   const s = toArena(8);
   const s0 = s.score;
   play(s, BOSS.ms + 2000, (x, t) => {
@@ -260,7 +266,7 @@ test('🚢 바다 보스 (v440): 별만으로 15초 안에 이김 · ⚡만으�
     if (x.mouth) { if (x.sucking) ssokRightUp(x, t); else ssokRight(x, t); return; }
     if (!x.sucking) ssokRight(x, t);
   });
-  assert.ok(s.win && s.doneAt - s.boss.t0 < 15000, `별만 · ${Math.round((s.doneAt - s.boss.t0) / 100) / 10}초`);
+  assert.ok(s.win && s.doneAt - s.boss.t0 > 15000 && s.doneAt - s.boss.t0 < 25000, `별만 · ${Math.round((s.doneAt - s.boss.t0) / 100) / 10}초`);
   assert.equal(s.score - s0, BOSS.win + Math.floor((s.boss.until - s.doneAt) / BOSS.bonusMs));
   const e = toArena(9);
   e.ability = 'elec';
@@ -268,13 +274,13 @@ test('🚢 바다 보스 (v440): 별만으로 15초 안에 이김 · ⚡만으�
   assert.ok(e.win && e.doneAt - e.boss.t0 < 9000, `⚡ · ${Math.round((e.doneAt - e.boss.t0) / 100) / 10}초`);
   assert.ok(all(evs, 'great').length >= 3 && all(evs, 'great').every((x) => x.by === 'elec'));
   assert.equal(e.bossDmg, BOSS.hp, '×2여도 깎은 칸은 체력만큼');
-  assert.equal(e.bossPts, BOSS.win + Math.floor((e.boss.until - e.doneAt) / BOSS.bonusMs), '⚡로 이겨도 보스 몫은 ⭐10 + 빨리 이긴 덤 그대로(굉장으로 더 받지 않는다)');
+  assert.equal(e.bossPts, BOSS.win + Math.floor((e.boss.until - e.doneAt) / BOSS.bonusMs), '⚡로 이겨도 보스 몫은 ⭐20 + 빨리 이긴 덤 그대로(굉장으로 더 받지 않는다)');
   const n = toArena(10);
   const before = n.score;
   const ne = play(n, BOSS.ms + 2000);
-  assert.ok(n.fled && !n.win);
+  assert.ok(n.fled && n.knocked && !n.win);
   assert.equal(n.score - before, n.bossDmg);
-  assert.deepEqual(all(ne, 'thrown').slice(0, 6).map((r) => r.kind), ['bolt', 'bolt', 'ball', 'bolt', 'bolt', 'ball']);
+  assert.deepEqual(all(ne, 'thrown').slice(0, 6).map((r) => r.kind), ['bolt', 'ball', 'bolt', 'ball', 'bolt', 'ball']);
   const m = toArena(11);
   const max = m.boss.max;
   ssokShift(m, 5000);
@@ -651,7 +657,7 @@ test('🖥️ 도망간 판 · 끝 글 중 ✕ (v440): 끝까지 간 판이라 l
   assert.ok(can && can.innerHTML.includes('x="7" y="14" width="26" height="12"'), '🌊 작은 R 깡통 그림');
   s.rollers = []; // 깡통은 치우고 부표만 맞아 본다
   s.boss.nextAt = s.last;
-  s.boss.seq = 2; // 셋째 = 못 빨아들이는 큰 것
+  s.boss.seq = 1; // 둘째 = 못 빨아들이는 큰 것 (v450 — 전엔 셋째)
   w.adv(50);
   const roll = find(w.field.children[2], 'gs-roller').find((e) => e.classList.contains('is-ball'));
   assert.ok(roll && roll.innerHTML.includes('M4 12h32'), '🌊 큰 R 부표 그림');

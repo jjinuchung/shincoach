@@ -50,10 +50,10 @@ const flat = (seed = 1) => {
   return s;
 };
 
-test('🌀 게임 목록 · 음악 (v373): 열여섯째 쏙쏙! 파트너 모험 · 60초 · 달려라 파트너 곡 · 이름에 「커비」 없음', () => {
+test('🌀 게임 목록 · 음악 (v373): 열여섯째 쏙쏙! 파트너 모험 · 70초(v450 — 보스 30초) · 달려라 파트너 곡 · 이름에 「커비」 없음', () => {
   const g = GAMES.find((x) => x.id === 'ssok');
   assert.ok(g);
-  assert.deepEqual([g.emoji, g.ko, g.sec], ['🌀', '쏙쏙! 파트너 모험', SSOK_SEC]);
+  assert.deepEqual([g.emoji, g.ko, g.sec, SSOK_SEC], ['🌀', '쏙쏙! 파트너 모험', SSOK_SEC, 70]);
   assert.equal(GAMES.length, 16);
   assert.ok(GAME_SONGS.find((x) => x.id === 'run').games.includes('ssok'));
   const src = readFileSync(new URL('../js/gamessok.js', import.meta.url), 'utf8');
@@ -292,7 +292,7 @@ const dodge = (x, t) => {
   if (x.onGround && x.rollers.some((r) => r.kind === 'ball' && r.x > x.x && r.x - (x.x + ME.w) < 3)) { ssokLeft(x, t); ssokLeftUp(x, t); }
 };
 
-test('🤖 보스 — 별만으로 이긴다 (v373): 굴러오는 볼트를 빨아들여 되뱉으면 2칸 · ⚡ 찌리리공은 폴짝 넘는다 · 20초 안에 이기면 ⭐10 + 남은 5초마다 1', () => {
+test('🤖 보스 — 별만으로 이긴다 (v373 · v450 체력 20 · 30초): 굴러오는 볼트를 빨아들여 되뱉으면 2칸 · ⚡ 찌리리공은 폴짝 넘는다 · 🎾 튀는 공은 가만히 · 이기면 ⭐20 + 남은 5초마다 1', () => {
   const s = toArena();
   assert.equal(ssokCam(s), s.stage.arenaX);
   assert.ok(ssokHurry(s));
@@ -303,7 +303,11 @@ test('🤖 보스 — 별만으로 이긴다 (v373): 굴러오는 볼트를 빨�
     if (!x.sucking) ssokRight(x, t);
   });
   assert.ok(s.win, `이김 · 체력 ${s.boss.hp} · 꽈당 ${s.bumps}`);
-  assert.ok(s.doneAt - s.boss.t0 < 15000, `${Math.round((s.doneAt - s.boss.t0) / 100) / 10}초`);
+  assert.equal(s.bumps, 0, '찌리리공은 코앞에서 폴짝 · 튀는 공은 머리 위로 지나가 한 대도 안 맞는다');
+  assert.ok(s.boss.angry && all(evs, 'angry').length === 1, '💢 반 아래에서 한 번 화낸다');
+  assert.ok(all(evs, 'thrown').some((r) => r.kind === 'hop'), '화난 뒤 🎾 튀는 공');
+  const sec = s.doneAt - s.boss.t0;
+  assert.ok(sec > 15000 && sec < 25000, `별만으로 15~25초 (v449엔 12초쯤) · ${Math.round(sec / 100) / 10}초`);
   const won = BOSS.win + Math.floor((s.boss.until - s.doneAt) / BOSS.bonusMs);
   assert.equal(all(evs, 'won')[0], won);
   assert.equal(s.bossDmg, BOSS.hp);
@@ -311,20 +315,22 @@ test('🤖 보스 — 별만으로 이긴다 (v373): 굴러오는 볼트를 빨�
   assert.ok(!ssokHurry(s));
 });
 
-test('🤖 보스 — 🔥 불꽃이면 더 빨리 (v373) · 시간이 다 되면 「도망갔다!」 깎은 칸만큼만 ⭐', () => {
+test('🤖 보스 — 🔥 불꽃이면 더 빨리 (v373) · 안 누르면 ❤️ 셋을 다 잃고 「도망갔다!」 깎은 칸만큼만 ⭐ (v450) · 둘째마다 못 빨아들이는 것', () => {
   const s = toArena(9);
   s.ability = 'fire';
   const s0 = s.score;
   play(s, BOSS.ms + 2000, (x, t) => { dodge(x, t); if (t >= x.cdUntil && x.ability) { ssokRight(x, t); ssokRightUp(x, t); } });
-  assert.ok(s.win && s.doneAt - s.boss.t0 < 9000, `${Math.round((s.doneAt - s.boss.t0) / 100) / 10}초`);
+  assert.ok(s.win && s.doneAt - s.boss.t0 < 15000, `${Math.round((s.doneAt - s.boss.t0) / 100) / 10}초`);
   assert.equal(s.score - s0, s.bossPts);
   assert.equal(s.bossPts, BOSS.win + Math.floor((s.boss.until - s.doneAt) / BOSS.bonusMs));
   const t = toArena(10);
   const before = t.score;
   const evs = play(t, BOSS.ms + 2000);
-  assert.ok(t.fled && !t.win && all(evs, 'fled').length === 1);
+  assert.ok(t.fled && t.knocked && !t.win && all(evs, 'fled').length === 1 && all(evs, 'knocked').length === 1);
+  assert.equal(all(evs, 'heart').length, BOSS.hearts, '❤️ 셋');
+  assert.ok(t.doneAt < t.boss.until, '시간이 다 되기 전에');
   assert.equal(t.score - before, t.bossDmg);
-  assert.deepEqual(all(evs, 'thrown').slice(0, 6).map((r) => r.kind), ['bolt', 'bolt', 'ball', 'bolt', 'bolt', 'ball'], '셋째마다 ⚡ 찌리리공');
+  assert.deepEqual(all(evs, 'thrown').slice(0, 6).map((r) => r.kind), ['bolt', 'ball', 'bolt', 'ball', 'bolt', 'ball'], '둘째마다 ⚡ 찌리리공 (v450 — 전엔 셋째마다)');
 });
 
 test('🤖 보스가 굴린 것 (v373): ⭐ 별은 지나친다(볼트를 아껴 빨아들이게) · 🔥 불꽃탄은 부수며 지나가 보스에 · ⚡ 몸 둘레 번개는 코앞 볼트를 친다', () => {

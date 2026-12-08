@@ -8,7 +8,8 @@
 //   🔥 불꽃: 불꽃탄 — 🌿 덤불을 태운다 · ⚡ 전기: 몸 둘레 번개 + 앞의 첫 적에 번개 — 높이 나는 🛸 드론도 ·
 //   🪨 바위: 돌이 되어 쿵(그동안 안 다침) → 내려앉으면 바위가 굴러가 금 간 바위를 깬다 · 🔥🪨⚡ 모두 보스가 굴린 것을 부순다(⭐ 별은 지나침)
 //   능력이 없어도 빨아들이기·뱉기만으로 끝까지 — 능력은 숨은 ✨와 빠른 보스의 덤 · 능력 칸을 톡 하면 내려놓는다
-// 저절로 천천히 걷는다(대모험의 절반) · 길 약 40초 → 🤖 로켓단 큰 메카(체력 10칸 · 20초 — 못 이기면 「도망갔다!」) · 목숨·게임 오버 없음
+// 저절로 천천히 걷는다(대모험의 절반) · 길 약 40초 → 🤖 로켓단 큰 메카(체력 20칸 · 30초 — 못 이기면 「도망갔다!」 · v450 전엔 10칸 · 20초) ·
+//   길에는 목숨·게임 오버 없음 · 보스 싸움에서만 ❤️3(v450 — 다 잃으면 도망 · 🏅 없음 · 끝까지 한 판이라 다음 땅은 열린다)
 //   (꽈당 1초 — 능력은 별이 되어 튀어나가고 3초 안에 빨아들이거나 닿으면 돌아온다 · 구덩이는 🐦 피죤) · 💰·스톤·경험치 없음(다른 게임과 같게)
 // 1단계 = 빨아들이기·뱉기·능력 셋·둥실·보스 · 2단계(10-31 아버님 「다음 2단계 가자」 — 같은 v373에) =
 //   🔒 로켓단 우리(한 판에 셋 · 별·기술·번개로 맞히면 열림 · 우리 앞에 늘 보통 메카 하나 = 뱉을 별) → 갇혔던 포켓몬이 친구가 되어 뒤따라옴(셋까지 ·
@@ -26,8 +27,8 @@ import { FALLBACK as DIG_FALLBACK } from './gamedig.js';
 import { ADV_W, ADV_H, GROUND, ME, ADV_ART, ART as ADV_DRAW } from './gameadv.js';
 import { ssokWorld, ssokEndLine } from './ssokworld.js'; // 🌀 여섯 땅 (v440) — 땅 표(순수) · 땅을 안 넘기면 🌿 풀밭 = v373 판 그대로
 
-/** 한 판 길이(초) — 길 약 40초 + 🤖 보스 20초 (게임 목록에 적는 값 · 끝은 보스) */
-export const SSOK_SEC = 60;
+/** 한 판 길이(초) — 길 약 40초 + 🤖 보스 30초 (게임 목록에 적는 값 · 끝은 보스 · v450 보스 20 → 30초) */
+export const SSOK_SEC = 70;
 /** 앞으로 걷기(칸/초) — 🗺️ 대모험(26)의 절반: 빨아들이고 뱉을 틈 */
 export const WALK_V = 13;
 /** 뛰기 — 중력 · 처음 힘(톡 약 17칸) */
@@ -44,6 +45,8 @@ export const PUFF_AFTER_MS = 220;
 export const COYOTE_MS = 100;
 /** 꽈당 · 피죤이 구덩이에서 건너편으로 · 앞이 이만큼 막히면 피죤이 넘겨 줌 · 넘겨 주는 모습 (ms) */
 export const STUMBLE_MS = 1000;
+/** ❤️ 보스 싸움에서 맞은 뒤 꽈당이 끝나고도 깜빡이며 안 다치는 때(ms · v450) — 일어나자마자 굴러온 것에 또 맞지 않게 */
+export const GRACE_MS = 1000;
 export const RESCUE_MS = 1200;
 export const HELP_MS = 2000;
 export const HELP_ANIM_MS = 600;
@@ -108,6 +111,7 @@ export const SSOK_KINDS = {
   crack: { w: 7, h: 7, pts: 2 },
   bolt: { w: 5, h: 5, pts: 0 },
   ball: { w: 6, h: 6, pts: 0 },
+  hop: { w: 6, h: 6, pts: 0 }, // 💢 화난 보스가 굴리는 통통 튀는 공 (v450) — 큰 것과 같은 그림 · 못 빨아들인다
   ab: { w: 6, h: 6, pts: 0 },
   star: { w: 5, h: 5 },
   fire: { w: 5, h: 4 },
@@ -134,11 +138,29 @@ export const BALL_V = 34;
 /**
  * 🤖 보스 — 체력 칸 · 싸우는 시간(ms) · ⭐ 별 한 방(칸) · 기술 한 방(칸) · 이기면 ⭐ · 남은 이만큼(ms)마다 ⭐1 더 · 굴리는 사이(ms) · 첫 굴리기(ms) ·
  * 굴러오는 빠르기 · 크기 · 셋째마다 ⚡ 찌리리공(못 빨아들인다 — 폴짝·둥실로 넘는다) · 깎은 칸마다 ⭐1
- * 능력 없이 별만으로: 볼트 다섯을 되뱉으면 이긴다(12초쯤) · 🔥 불꽃이면 7초쯤 — 시험이 둘 다 풀어 본다
  * 🌀 여섯 땅(v440): 🌿 풀밭 보스 = 이 수치 그대로 · 다른 땅은 ssokworld 땅 표의 boss로 덧씌워 길(stage.boss)에 싣는다 —
  *   s.boss는 싸움터에 들어선 뒤의 보스 상태라(그 전엔 null) 수치는 늘 s.stage.boss에서 읽는다(bossOf)
+ * v450 어렵게(진우 「너무 쉽다」 — 별 다섯 번이면 끝 · 한 대도 안 맞음 → 아버님 「추천대로」):
+ *   체력 10 → 20 · 시간 20 → 30초 · 이기면 ⭐10 → ⭐20 · 굴리기 1.5 → 1초 · 빠르기 20 → 28 · 못 빨아들이는 것 셋째마다 → 둘째마다 ·
+ *   hearts = 보스 싸움에서만 ❤️ 수(다 잃으면 로켓단이 도망 — 🏅 없음 · 끝까지 한 판) · 💢 화남은 ANGRY
+ * 친구 셋 + 별만(큰 것만 코앞 1칸에서 폴짝 · 🎾는 가만히): 🌿·🌊 17~19초 · 🌋 21초쯤 · 한 대도 안 맞음 — 🎾에도 폴짝하는 손은 ❤️를 다 잃는다 ·
+ *   🔥 불꽃이면 10초쯤 · 굉장(🌊 ⚡ · 🌋 💧)이면 6초쯤 — 시험(ssok450)이 풀어 본다
  */
-export const BOSS = { hp: 10, ms: 20000, star: 2, move: 1, win: 10, bonusMs: 5000, every: 1500, first: 1200, roll: 20, w: 20, h: 22, ballEvery: 3 };
+export const BOSS = { hp: 20, ms: 30000, star: 2, move: 1, win: 20, bonusMs: 5000, every: 1000, first: 1200, roll: 28, w: 20, h: 22, ballEvery: 2, hearts: 3 };
+/**
+ * 💢 화난 보스 (v450) — 체력이 처음의 at 이하로 깎이면 「화났다!」(한 번) · 그 뒤로 굴리는 사이(ms) · 못 빨아들이는 차례는 🎾 통통 튀는 공과 큰 것을 번갈아 ·
+ * 튀는 공 처음 힘(칸/초 — 꼭대기 약 16칸: 내 키 11칸보다 높아 그 밑으로 지나가거나 폴짝 타이밍을 맞춰야)
+ */
+export const ANGRY = { at: 0.5, every: 800, hopV: 98 };
+/**
+ * 🎾 튀는 공 높이(땅 위 칸 · 순수) — 던진 뒤 지난 나이(초)로 바로 센다: 한 번 튀는 동안 = 2·hopV/GRAVITY ·
+ * 걸음마다 더해 가면 땅에 닿을 때 남은 시간을 버려 박자가 화면 주사율마다 달라졌다(144Hz면 가만히 서도 닿음 · 🔍 Codex 270차 P2)
+ */
+export function ssokHopY(age) {
+  const T = (2 * ANGRY.hopV) / GRAVITY;
+  const p = ((Number(age) % T) + T) % T;
+  return ANGRY.hopV * p - (GRAVITY * p * p) / 2;
+}
 /** 싸움터 — 넓이(한 화면) · 보스 자리(싸움터 왼쪽 끝에서 칸) · 나는 싸움터 왼쪽 끝에서 ME.screen칸에 선다 */
 export const ARENA = { len: ADV_W, bossX: 74 };
 /** 길 — 처음 평지 · 조각 수 · 처음 서 있는 자리 · 싸움터 앞 평지 */
@@ -288,7 +310,7 @@ export function ssokStart(now, rng = Math.random, ids = null, world = null) {
     x: START_X, y: GROUND, vy: 0, onGround: true,
     held: false, jumpAt: 0, offAt: 0, puffed: false,
     sucking: false, mouth: null, ability: null, act: null, cdUntil: 0, stoneUntil: 0, stoneRolled: true,
-    stumbleUntil: 0, rescueUntil: 0, blockedMs: 0, helpAt: 0,
+    stumbleUntil: 0, graceUntil: 0, rescueUntil: 0, blockedMs: 0, helpAt: 0,
     fruits: stage.fruits.map((o) => ({ ...o, pull: false })),
     blocks: stage.blocks.map((o) => ({ ...o })),
     mechas: stage.mechas.map((m) => ({ ...m, vx: -SSOK_KINDS.mecha.v, pull: false })),
@@ -300,7 +322,7 @@ export function ssokStart(now, rng = Math.random, ids = null, world = null) {
     shots: [], rollers: [], lost: null, zap: null, rollUntil: 0, freed: [],
     boss: null,
     score: 0, berries: 0, golds: 0, sucked: 0, spits: 0, hits: 0, abilities: 0, moves: 0, opened: 0, stomps: 0, bumps: 0, rescues: 0, helps: 0, bossDmg: 0, rolls: 0, doused: 0,
-    done: false, win: false, fled: false, doneAt: 0, bossPts: 0,
+    done: false, win: false, fled: false, knocked: false, doneAt: 0, bossPts: 0,
   };
 }
 
@@ -448,6 +470,7 @@ function bossHit(s, t, dmg, ev, by = null) {
   s.score += d;
   ev.bossHit.push(d);
   if (great) (ev.great || (ev.great = [])).push({ d, by });
+  if (!b.angry && b.hp > 0 && b.hp <= b.max * ANGRY.at) { b.angry = true; ev.angry = true; } // 💢 (v450) — 한 번만 · 마지막 한 방이면 안 화낸다
   if (b.hp <= 0) {
     s.win = true;
     s.done = true;
@@ -461,7 +484,10 @@ function bossHit(s, t, dmg, ev, by = null) {
   }
 }
 
-/** 꽈당 — 1초 멈칫 · 능력은 별이 되어 앞으로 튀어나간다(3초 안에 빨아들이거나 닿으면 돌아온다) · 입에 문 것은 놓친다 */
+/**
+ * 꽈당 — 1초 멈칫 · 능력은 별이 되어 앞으로 튀어나간다(3초 안에 빨아들이거나 닿으면 돌아온다) · 입에 문 것은 놓친다 ·
+ * ❤️ (v450) 🤖 보스 싸움에서는 ❤️ 하나를 잃는다 — 다 잃으면 로켓단이 도망(knocked · 🏅 없음 · 끝까지 한 판) · 길에서는 꽈당만
+ */
 function hurt(s, t, what, ev) {
   s.stumbleUntil = t + STUMBLE_MS;
   s.bumps += 1;
@@ -469,6 +495,18 @@ function hurt(s, t, what, ev) {
   if (s.ability) popAbility(s, t, ev);
   if (s.mouth) { s.mouth = null; ev.spilled = true; }
   ev.hurt.push(what);
+  const b = s.boss;
+  if (!b || s.done) return;
+  b.hearts = Math.max(0, b.hearts - 1);
+  ev.heart = true;
+  s.graceUntil = s.stumbleUntil + GRACE_MS;
+  if (b.hearts > 0) return;
+  s.done = true;
+  s.fled = true;
+  s.knocked = true;
+  s.doneAt = t;
+  ev.fled = true;
+  ev.knocked = true;
 }
 function popAbility(s, t, ev) {
   const k = SSOK_KINDS.ab;
@@ -598,18 +636,27 @@ function bossStep(s, t, dt, ev) {
   if (!b) return;
   if (t >= b.nextAt) {
     const B = bossOf(s);
-    const kind = b.seq % B.ballEvery === B.ballEvery - 1 ? 'ball' : 'bolt';
+    // 못 빨아들이는 차례(ballEvery째마다) — 💢 화나면 🎾 통통 튀는 공과 큰 것을 번갈아 (v450)
+    const odd = b.seq % B.ballEvery === B.ballEvery - 1;
+    const kind = !odd ? 'bolt' : b.angry && b.odd++ % 2 === 0 ? 'hop' : 'ball';
     const k = SSOK_KINDS[kind];
     const r = { n: ++s.seq, kind, x: b.x - k.w, y: GROUND, w: k.w, h: k.h, vx: -B.roll, pull: false };
+    if (kind === 'hop') { // 🎾 내 자리 바로 위에서 꼭대기가 되게 박자를 맞춰 던진다 — 가만히 있으면 늘 머리 위로(여유 2칸쯤 · 싸움터에선 나는 옆으로 안 움직인다)
+      const T = (2 * ANGRY.hopV) / GRAVITY;
+      const tc = (r.x + r.w / 2 - (s.x + ME.w / 2)) / B.roll; // 공 가운데가 내 가운데에 오는 때(초)
+      r.age = (((T / 2 - tc) % T) + T) % T;
+      r.y = GROUND + ssokHopY(r.age);
+    }
     s.rollers.push(r);
     b.seq += 1;
-    b.nextAt += B.every;
+    b.nextAt += b.angry ? ANGRY.every : B.every;
     ev.thrown.push(r);
   }
   for (let i = s.rollers.length - 1; i >= 0; i--) {
     const r = s.rollers[i];
     if (r.pull) continue;
     r.x += r.vx * dt;
+    if (r.kind === 'hop') { r.age += dt; r.y = GROUND + ssokHopY(r.age); } // 🎾 땅에 닿으면 같은 힘으로 다시 튄다(나이로 셈)
     if (r.x + r.w < s.stage.arenaX - 4) { s.rollers.splice(i, 1); ev.rolledOff.push(r); }
   }
   // 🤝 친구 몸통박치기 — 구한 친구마다 한 번(정해 둔 때에)
@@ -746,7 +793,7 @@ function step(s, t, dt, ev) {
       // 🤝 구한 친구마다 한 번 몸통박치기 — 정해 둔 때(처음 2.5초 · 3.5초 사이)
       const helps = s.freed.slice(0, FRIEND_MAX).map((fi, k) => ({ fi, k, at: t + FRIEND_HELP.first + k * FRIEND_HELP.gap, done: false }));
       const B = bossOf(s); // 🌀 땅 보스 수치 (v440 — 풀밭 = BOSS) · max = 처음 체력(체력 막대)
-      const b = { hp: B.hp, max: B.hp, x: s.stage.arenaX + ARENA.bossX, y: GROUND, w: B.w, h: B.h, t0: t, until: t + B.ms, nextAt: t + B.first, seq: 0, hitAt: 0, helps };
+      const b = { hp: B.hp, max: B.hp, x: s.stage.arenaX + ARENA.bossX, y: GROUND, w: B.w, h: B.h, t0: t, until: t + B.ms, nextAt: t + B.first, seq: 0, hitAt: 0, helps, hearts: B.hearts || BOSS.hearts, heartsMax: B.hearts || BOSS.hearts, angry: false, odd: 0 }; // ❤️·💢 (v450 · 최대 수는 표시·끝 글에)
       s.boss = b;
       if (s.rollUntil) { s.rollUntil = 0; ev.mouthfulEnd = true; } // 싸움터에서는 몬스터볼을 내려놓는다
       ev.boss = true;
@@ -871,7 +918,7 @@ function step(s, t, dt, ev) {
     const r = s.rollers[i];
     if (r.pull || !touch(r)) continue;
     if (stoneNow) { defeat(s, s.rollers, r, 'stone', ev); continue; }
-    if (t >= s.stumbleUntil) { s.rollers.splice(i, 1); hurt(s, t, { o: r, kind: r.kind }, ev); }
+    if (t >= s.stumbleUntil && t >= s.graceUntil) { s.rollers.splice(i, 1); hurt(s, t, { o: r, kind: r.kind }, ev); } // ❤️ 깜빡이는 동안은 지나간다 (v450)
   }
   // 🍓 열매 — 닿아도 먹는다(조금 넉넉히)
   for (let i = s.fruits.length - 1; i >= 0; i--) {
@@ -896,13 +943,15 @@ function step(s, t, dt, ev) {
  *     thrown, rolledOff, shotGone, fizz, bossHit, boss, won(⭐|0), fled, rescued, helped, puffed, jumped, thud,
  *     freed(🔒 우리를 엶 { c, fi, pts, by }), friendHit(🤝 { fi, k }), mouthful(🔴 머금음), mouthfulEnd,
  *     great(💥 { d, by } 땅 보스 타입에 맞는 능력 — 「효과가 굉장했다!」 · v440),
- *     doused(💧 { f, gold } 불기둥을 끔 · 🌋 판) } · hurt의 kind 'flame' = 켜진 불기둥에 닿음(그 기둥은 out)
+ *     doused(💧 { f, gold } 불기둥을 끔 · 🌋 판),
+ *     angry(💢 보스가 화남 · v450), heart(❤️ 하나 잃음 · 남은 수는 s.boss.hearts), knocked(❤️를 다 잃어 도망 — fled와 함께) } ·
+ *     hurt의 kind 'flame' = 켜진 불기둥에 닿음(그 기둥은 out) · 'hop' = 🎾 통통 튀는 공
  */
 export function ssokTick(s, now) {
   const ev = {
     freed: [], friendHit: [], mouthful: false, mouthfulEnd: false, great: [], doused: [],
     got: [], pulling: [], mouthed: [], ability: [], regained: null, lost: null, lostGone: false, dropped: false, spat: false, move: null, zap: null, rocked: false,
-    killed: [], opened: [], hurt: [], spilled: false, rolled: [], thrown: [], rolledOff: [], shotGone: [], fizz: [], bossHit: [], boss: false, won: 0, wonAdd: 0, fled: false, ring: false,
+    killed: [], opened: [], hurt: [], spilled: false, rolled: [], thrown: [], rolledOff: [], shotGone: [], fizz: [], bossHit: [], boss: false, won: 0, wonAdd: 0, fled: false, ring: false, angry: false, heart: false, knocked: false,
     rescued: false, helped: false, puffed: false, jumped: false, thud: false,
   };
   const to = Math.min(Number(now) || 0, s.end);
@@ -968,9 +1017,13 @@ export function ssokDrop(s) {
   return 'drop';
 }
 
+/** ❤️ 수 → 「세 번」의 앞말 (v450) */
+const KO_TIMES = ['', '한', '두', '세', '네', '다섯'];
 /** 끝 글 (순수) — 이김 · 도망 · (혹시 몰라 둔 끝) + 🤝 오늘 구한 친구 이름(도감엔 안 든다) · friends = 이번 판 친구 [{ ko }] */
 export function ssokEndText(s, friends = []) {
-  const head = s.win ? '🎉 이겼다!' : s.fled ? '🚀 로켓단이 도망갔다! 다음엔 꼭!' : '끝!';
+  const n = (s.boss && s.boss.heartsMax) || BOSS.hearts; // ❤️ 수만큼 맞았다 (땅이 ❤️ 수를 바꿔도 맞게 · Codex 270차 P3)
+  const times = `${KO_TIMES[n] || n} 번`;
+  const head = s.win ? '🎉 이겼다!' : s.knocked ? `💫 ${times} 맞았다… 로켓단이 도망갔다! 다음엔 꼭!` : s.fled ? '🚀 로켓단이 도망갔다! 다음엔 꼭!' : '끝!';
   const met = s.freed.map((fi) => (friends[fi] && friends[fi].ko) || '친구');
   return met.length ? `${head} · 오늘 구한 친구: ${met.join(' · ')}` : head;
 }
@@ -980,7 +1033,7 @@ export function ssokShift(s, ms) {
   const d = nz(ms);
   if (!d) return;
   s.t0 += d; s.end += d; s.last += d;
-  for (const k of ['stumbleUntil', 'rescueUntil', 'stoneUntil', 'cdUntil', 'jumpAt', 'offAt', 'helpAt', 'doneAt', 'rollUntil']) if (s[k]) s[k] += d;
+  for (const k of ['stumbleUntil', 'graceUntil', 'rescueUntil', 'stoneUntil', 'cdUntil', 'jumpAt', 'offAt', 'helpAt', 'doneAt', 'rollUntil']) if (s[k]) s[k] += d;
   if (s.lost) s.lost.until += d;
   if (s.zap) s.zap.t += d;
   if (s.boss) {
@@ -1099,10 +1152,14 @@ export function runSsok(stage, o = {}) {
   const hpIn = el('i');
   hp.append(hpIn, el('span', 'gs-hp-ico', W.bossEmoji));
   hp.hidden = true;
+  // ❤️ 내 목숨 — 보스 싸움에서만 (v450 · 길에서는 꽈당만이라 숨김)
+  const heartsEl = el('span', 'gs-hearts');
+  heartsEl.hidden = true;
+  const showHearts = (n, max) => { heartsEl.textContent = '❤️'.repeat(n) + '🤍'.repeat(Math.max(0, max - n)); }; // max = 이 보스의 처음 ❤️ 수 (Codex 270차 P3)
   // 🤝 구한 친구 수 — 처음엔 숨김
   const palsEl = el('span', 'gs-pals');
   palsEl.hidden = true;
-  top.append(scoreEl, palsEl, abBtn, prog, hp);
+  top.append(scoreEl, palsEl, abBtn, prog, hp, heartsEl);
   const field = el('div', `ga-field gs-field is-w-${W.id}`); // 🌀 땅 배경은 css .gs-field.is-w-* 안에서만(🗺️ 대모험과 같이 쓰는 .ga-* 꼴은 그대로)
   field.setAttribute('aria-label', '왼쪽 엄지: 톡 하면 폴짝, 꾹 누르면 둥실 · 오른쪽 엄지: 꾹 누르면 빨아들이기, 톡 하면 뱉기나 기술');
   const far = el('div', 'ga-far');
@@ -1383,6 +1440,7 @@ export function runSsok(stage, o = {}) {
     me.classList.toggle('is-suck', s.sucking && !s.mouth && !s.ability && t >= s.stumbleUntil && t >= s.stoneUntil && t >= s.rollUntil); // 엔진 canSuck과 같게(굴러가는 동안엔 바람 없음)
     me.classList.toggle('is-full', !!s.mouth);
     me.classList.toggle('is-stone', t < s.stoneUntil);
+    me.classList.toggle('is-grace', t >= s.stumbleUntil && t < s.graceUntil); // ❤️ 맞은 뒤 깜빡이는 동안은 안 다친다 (v450)
     const carried = t < s.rescueUntil || (s.helpAt > 0 && t - s.helpAt < HELP_ANIM_MS);
     birdEl.hidden = !carried;
     if (carried) at(birdEl, s.x, s.y + ME.h + 1);
@@ -1454,15 +1512,16 @@ export function runSsok(stage, o = {}) {
     for (const h of ev.hurt) {
       if (h.kind === 'flame') flameOut(h.o, 'is-out'); // 🔥 켜진 불기둥에 닿음 — 그 기둥은 김을 내며 꺼진다
       else drop(h.o.n, 'is-knock');
-      head(h.kind === 'flame' ? '앗 뜨거! 꽈당!' : h.kind === 'volt' || (h.kind === 'ball' && W.ballZap) ? '찌릿! 꽈당!' : '꽈당!', 'is-zap'); // 🌊 큰 R 부표는 전기가 아니다
+      head(h.kind === 'flame' ? '앗 뜨거! 꽈당!' : h.kind === 'volt' || ((h.kind === 'ball' || h.kind === 'hop') && W.ballZap) ? '찌릿! 꽈당!' : '꽈당!', 'is-zap'); // 🌊 큰 R 부표는 전기가 아니다
       replay(me, 'is-bonk');
       sfx.hit();
       vibrate(80);
     }
+    if (ev.heart && s.boss) { showHearts(s.boss.hearts, s.boss.heartsMax); replay(heartsEl, 'is-lost'); vibrate(160); } // ❤️ 하나 잃음 (v450)
     if (ev.spilled) head('앗, 놓쳤다!', 'is-zap');
     for (const v of ev.rolled) drop(v.n, 'is-roll');
     for (const r of ev.thrown) mover(r.n, `ga-obj gs-roller is-${r.kind}`, r.kind === 'bolt' ? WA.bolt || ART.bolt : WA.ball || '', r.w, r.h);
-    for (const r of ev.thrown) if (r.kind === 'ball' && !WA.ball) voltEl(els.get(r.n));
+    for (const r of ev.thrown) if (r.kind !== 'bolt' && !WA.ball) voltEl(els.get(r.n)); // 큰 것·🎾 튀는 공 (v450)
     for (const r of ev.rolledOff) drop(r.n, '');
     // 🐦 구덩이 — 🌋는 땅 표 pitSay(「앗 뜨거!」)를 피죤 그림 위에(긴 글은 왼쪽이 잘린다 · 빨강·흔들림 없이 흰 글) · 다른 땅은 그대로
     if (ev.rescued) { if (W.pitSay) fly(W.pitSay, s.x + ME.w / 2, s.y + ME.h + 22, ''); else head('피죤이 건너편으로!', ''); sfx.whoosh(); }
@@ -1470,6 +1529,8 @@ export function runSsok(stage, o = {}) {
     if (ev.boss) {
       prog.hidden = true;
       hp.hidden = false;
+      heartsEl.hidden = false;
+      showHearts(s.boss.hearts, s.boss.heartsMax);
       fly(W.appear, s.stage.arenaX + ADV_W / 2, ADV_H - 14, 'is-big');
       sfx.siren();
     }
@@ -1477,6 +1538,9 @@ export function runSsok(stage, o = {}) {
     // 💥 땅 보스 타입에 맞는 능력 (v440) — 싸움터 가운데 마당 위쪽(위에서 6칸 · 등장·도망 글 14칸 · 친구 글 20칸보다 위 ·
     //   보스 머리 위 「쾅!」(32칸)·「🎉 이겼다!」(36칸)와 겹치지 않게 — 마지막 한 방이 ⚡면 셋이 한 걸음에 뜬다) · 한 걸음에 한 번만
     if (ev.great && ev.great.length) fly('효과가 굉장했다!', s.stage.arenaX + ADV_W / 2, ADV_H - 6, 'is-big is-great');
+    // 💢 화났다! (v450) — 등장 글 자리(싸움터 가운데 · 위에서 14칸 — 보스 머리 위는 오른쪽 끝이라 줄이 꺾여 「쾅!」과 겹쳤다) ·
+    //   보스는 빨갛게 빛나고 💢 · 이 뒤로 🎾 튀는 공이 섞인다
+    if (ev.angry && !ev.won) { fly('💢 화났다!', s.stage.arenaX + ADV_W / 2, ADV_H - 14, 'is-big is-zap'); if (bossEl) bossEl.classList.add('is-angry'); sfx.siren(); vibrate(60); }
     if (s.boss && !warned && !s.done && s.boss.until - s.last <= 5000) {
       warned = true;
       fly('로켓단이 도망가려 해요!', s.stage.arenaX + ADV_W / 2, ADV_H - 14, 'is-zap');

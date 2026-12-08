@@ -28,9 +28,9 @@ export const SSOK_WORLDS = [
     type: 'water', typeEmoji: '💧', sup: ['elec'], forced: { 1: 'elec' }, friendIds: [7, 54, 60, 79, 158, 183], badge: [30, 69], ballZap: false,
   },
   {
-    // 🌋 판 — 🔥 불꽃 보스 ← 💧·🪨 굉장 · 체력 12(🌊보다 조금 더 버팀) · 둘째 조각은 늘 💧 물 메카 + 불기둥 하나(hose) · 아홉째는 불기둥 셋 줄(vent3) ·
+    // 🌋 판 — 🔥 불꽃 보스 ← 💧·🪨 굉장 · 체력 12 → 24(v450 두 배 · 🌊보다 조금 더 버팀) · 둘째 조각은 늘 💧 물 메카 + 불기둥 하나(hose) · 아홉째는 불기둥 셋 줄(vent3) ·
     //   첫 조각엔 능력 조각을 안 냄(noAbFirst — 💧 메카를 빈손으로 만나게) · 용암 구덩이는 엔진 그대로 · 구덩이 글만 pitSay
-    id: 'fire', emoji: '🌋', ko: '화산', boss: { hp: 12 }, bossEmoji: '⛏️', appear: '⛏️ 로켓단 드릴 탱크가 나타났다!',
+    id: 'fire', emoji: '🌋', ko: '화산', boss: { hp: 24 }, bossEmoji: '⛏️', appear: '⛏️ 로켓단 드릴 탱크가 나타났다!',
     type: 'fire', typeEmoji: '🔥', sup: ['water', 'rock'], forced: { 1: 'hose', 8: 'vent3' }, friendIds: [4, 155], badge: [38, 57], ballZap: false,
     pitSay: '앗 뜨거!', noAbFirst: true,
   },

@@ -1,6 +1,6 @@
 // 🌀 쏙쏙 셋째 땅 🌋 화산 (🌋 판 · 2026-11-29 아버님 「쏙쏙 다음 땅 기본안 만들어」 → 기본안·대조 점검 → 「추천대로」) — node --test tests/ssokfire.test.js
 //  💧 물(넷째 능력 · 둘째 조각 메카에서만 · 줄 선 것을 뚫는 물줄기) · 🔥 불기둥(1.5초 켜짐 · 2.5초 꺼짐 · 켜진 때 닿으면 꽈당 + 그 기둥 꺼짐 · 💧로 끄면 ✨) ·
-//  용암 구덩이(엔진 그대로 · 글만 「앗 뜨거!」) · ⛏️ 로켓단 드릴 탱크(🔥 불꽃 · 체력 12 · 💧·🪨 굉장) — 🌿 풀밭·🌊 바다는 한 칸도 안 바뀐다(고치기 전 코드로 뽑은 해시)
+//  용암 구덩이(엔진 그대로 · 글만 「앗 뜨거!」) · ⛏️ 로켓단 드릴 탱크(🔥 불꽃 · 체력 12 → v450 24 · 💧·🪨 굉장) — 🌿 풀밭·🌊 바다는 한 칸도 안 바뀐다(고치기 전 코드로 뽑은 해시 · v450부터 보스 전까지만)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -55,35 +55,48 @@ const phaseFor = (s, p) => (((p - (s.last - s.t0)) % 4000) + 4000) % 4000;
 const OLD = ['len', 'arenaX', 'pits', 'ground', 'solids', 'blocks', 'fruits', 'mechas', 'drones', 'volts', 'cages', 'mballs', 'chunks', 'seq'];
 const pick = (st) => Object.fromEntries(OLD.map((k) => [k, st[k]]));
 /** 누르는 손 — 오른쪽 0.9초마다 0.4초 꾹(빨아들이기·뱉기·기술) · 왼쪽 1.3초마다 0.3초(폴짝·둥실) */
-function pressPlay(st) {
+function pressPlay(st, untilBoss = false) {
   let r = false;
   let l = false;
-  while (!st.done && st.last < MAX_MS) {
+  while (!st.done && st.last < MAX_MS && !(untilBoss && st.boss)) {
     const t = st.last + 16;
     ssokTick(st, t);
+    if (untilBoss && st.boss) break; // v450 — 보스가 나온 때까지(길)만
     const k = t - st.t0;
     const rw = k % 900 < 400;
     if (rw && !r) { ssokRight(st, t); r = true; } else if (!rw && r) { ssokRightUp(st); r = false; }
     const lw = k % 1300 < 300;
     if (lw && !l) { ssokLeft(st, t); l = true; } else if (!lw && l) { ssokLeftUp(st); l = false; }
   }
-  return [st.doneAt, st.score, st.rescues, st.helps, st.bumps, st.hits, st.moves, st.spits, st.abilities, st.win, st.bossDmg];
+  return untilBoss
+    ? [st.last, st.score, st.rescues, st.helps, st.bumps, st.hits, st.moves, st.spits, st.abilities, st.freed.length]
+    : [st.doneAt, st.score, st.rescues, st.helps, st.bumps, st.hits, st.moves, st.spits, st.abilities, st.win, st.bossDmg];
 }
-test('🌊🌿 그대로 (🌋 판): 🌊 길 400·안 누르는 120판 · 🌿·🌊 누르는 손 120판(쏘기·맞히기·기술을 거침)이 고치기 전 코드로 뽑은 해시와 같다', () => {
+test('🌊🌿 그대로 (🌋 판): 🌊 길 400·안 누르는 120판 · 🌿·🌊 누르는 손 120판(쏘기·맞히기·기술을 거침)의 보스 전까지가 고치기 전 코드로 뽑은 해시와 같다(보스는 v450 새 값)', () => {
   const path = [];
   for (let s = 1; s <= 400; s++) path.push(pick(ssokStage(seeded(s), null, 'sea')));
   assert.equal(sha(path), 'a359b266f44c9bab1c5e6828d8b735dcf88206a5', '🌊 길 해시');
+  // v450 보스 어렵게 — 보스가 나오기 전까지는 v449 코드로 뽑은 값(pre) 그대로 · 판 끝까지(full)는 v450 코드로 뽑은 값
+  //   (v449 판 끝 해시 b29b03de… · 8f9074a9… · 126d2990…를 같은 꼴로 옛 코드에서 다시 뽑아 맞는지 확인한 뒤 나눔)
+  const idlePre = [];
   const idle = [];
   for (let s = 1; s <= 120; s++) {
     const st = ssokStart(0, seeded(s), null, 'sea');
+    while (!st.done && !st.boss && st.last < MAX_MS) ssokTick(st, st.last + 16);
+    idlePre.push([s, st.last, st.score, st.rescues, st.helps]);
     while (!st.done && st.last < MAX_MS) ssokTick(st, st.last + 16);
     idle.push([s, st.doneAt, st.score, st.rescues, st.helps]);
   }
-  assert.equal(sha(idle), 'b29b03de129b28317aba50072e3f393f3d834b74', '🌊 안 누르는 판 해시');
-  for (const [w, want] of [['grass', '8f9074a910f20e90b9707b4a232bee8813c831f6'], ['sea', '126d299072902a56fc6c0e307afc9a085d649173']]) {
+  assert.equal(sha(idlePre), 'ec34e1180752a8e5870ace193ce5e5aff1b95820', '🌊 안 누르는 판 — 보스 전까지 해시(v449)');
+  assert.equal(sha(idle), 'bb3d959c6964faf63c6ccb5f85ef99491cce9f9d', '🌊 안 누르는 판 해시(v450)');
+  for (const [w, wantPre, want] of [['grass', 'd704585c3667c3ad0042946c4d53c182ed8df98d', 'f1c330e01a5a43efa2aa02e9f869cf9fea7accf9'], ['sea', '78da31525aebc591ee69562430a69a3a48ff9022', '5f3116efc57584aee08b4c51d2659adbd394fff5']]) {
+    const pre = [];
+    for (let s = 1; s <= 120; s++) pre.push([s, ...pressPlay(ssokStart(0, seeded(s), null, w), true)]);
+    assert.equal(sha(pre), wantPre, `${w} 누르는 손 — 보스 전까지 해시(v449)`);
+    assert.ok(pre.reduce((a, r) => a + r[7], 0) > 2000, `${w}: 보스 전에 기술을 충분히 썼다(쏘기·맞히기를 거침)`);
     const out = [];
     for (let s = 1; s <= 120; s++) out.push([s, ...pressPlay(ssokStart(0, seeded(s), null, w))]);
-    assert.equal(sha(out), want, `${w} 누르는 손 해시`);
+    assert.equal(sha(out), want, `${w} 누르는 손 해시(v450)`);
     assert.ok(out.reduce((a, r) => a + r[7], 0) > 3000, `${w}: 기술을 충분히 썼다(쏘기·맞히기를 거침)`);
   }
 });
@@ -112,19 +125,19 @@ test('🎲 💧는 무작위 능력이 아님 (🌋 판): 세 땅 × 400길의 �
 });
 
 // ───────────────────── 땅 표 ─────────────────────
-test('🗺️ 🌋 땅 표 (🌋 판): 셋째 땅 · ⛏️ 드릴 탱크 · 🔥 불꽃 배지 → 💧·🪨 ×2(journey 상성) · 체력 12 · 둘째 hose · 아홉째 vent3 · 친구 파이리·브케인 · 💧 = 물 타입 「물」', () => {
+test('🗺️ 🌋 땅 표 (🌋 판): 셋째 땅 · ⛏️ 드릴 탱크 · 🔥 불꽃 배지 → 💧·🪨 ×2(journey 상성) · 체력 24(v450 — 전엔 12) · 둘째 hose · 아홉째 vent3 · 친구 파이리·브케인 · 💧 = 물 타입 「물」', () => {
   assert.deepEqual(SSOK_WORLDS.map((w) => w.id), ['grass', 'sea', 'fire']);
   const w = ssokWorld('fire');
   assert.deepEqual(
     [w.emoji, w.ko, w.bossEmoji, w.appear, w.type, w.typeEmoji, [...w.sup].sort(), w.forced, w.friendIds, w.badge, w.ballZap, w.pitSay, w.noAbFirst, w.boss],
-    ['🌋', '화산', '⛏️', '⛏️ 로켓단 드릴 탱크가 나타났다!', 'fire', '🔥', ['rock', 'water'], { 1: 'hose', 8: 'vent3' }, [4, 155], [38, 57], false, '앗 뜨거!', true, { hp: 12 }],
+    ['🌋', '화산', '⛏️', '⛏️ 로켓단 드릴 탱크가 나타났다!', 'fire', '🔥', ['rock', 'water'], { 1: 'hose', 8: 'vent3' }, [4, 155], [38, 57], false, '앗 뜨거!', true, { hp: 24 }],
   );
   assert.equal(mult('water', ['fire']), 2);
   assert.equal(mult('rock', ['fire']), 2);
   assert.ok(mult('fire', ['fire']) < 1 && mult('electric', ['fire']) === 1, '🔥·⚡는 ×2가 아니다(깎지도 않는다)');
   assert.equal(SSOK_AB_TYPE.water, 'water');
   assert.deepEqual(ABILITIES.water, { emoji: '💧', ko: '물' });
-  assert.deepEqual(ssokStage(seeded(1), null, 'fire').boss, { ...BOSS, hp: 12, sup: ['water', 'rock'] });
+  assert.deepEqual(ssokStage(seeded(1), null, 'fire').boss, { ...BOSS, hp: 24, sup: ['water', 'rock'] });
   assert.deepEqual([SSOK_KINDS.water, SSOK_KINDS.flame], [{ w: 8, h: 6 }, { w: 4, h: 16, pts: 0 }]);
   assert.deepEqual([WATER_V, WATER_RANGE, FLAME, FLAME_WARN_MS], [70, 44, { on: 1500, off: 2500 }, 400]);
 });
@@ -486,8 +499,8 @@ const toArena = (seed, freed = []) => {
 const dodge = (x, t) => {
   if (x.onGround && x.rollers.some((r) => r.kind === 'ball' && r.x > x.x && r.x - (x.x + ME.w) < 3)) { ssokLeft(x, t); ssokLeftUp(x, t); }
 };
-test('⛏️ 드릴 탱크 (🌋 판): 체력 12 · 💧·🪨는 2칸 「효과가 굉장했다!」 · 🔥·⚡는 1칸(깎지 않음) · 별만으로 15초 안 · 💧로는 더 빨리 · 셋째마다 못 빨아들이는 큰 돌', () => {
-  assert.deepEqual([toArena(3).boss.max, toArena(3).boss.hp], [12, 12]);
+test('⛏️ 드릴 탱크 (🌋 판 · v450 체력 24): 💧·🪨는 2칸 「효과가 굉장했다!」 · 🔥·⚡는 1칸(깎지 않음) · 별만으로 30초 안 · 💧로는 더 빨리 · 둘째마다 못 빨아들이는 큰 돌', () => {
+  assert.deepEqual([toArena(3).boss.max, toArena(3).boss.hp], [24, 24]);
   for (const [ab, d, great, ms] of [['water', 2, true, 1000], ['rock', 2, true, 1500], ['fire', 1, false, 1500], ['elec', 1, false, 200]]) {
     const z = toArena(14);
     z.boss.nextAt = 1e12;
@@ -504,28 +517,29 @@ test('⛏️ 드릴 탱크 (🌋 판): 체력 12 · 💧·🪨는 2칸 「효과
     if (x.mouth) { if (x.sucking) ssokRightUp(x, t); else ssokRight(x, t); return; }
     if (!x.sucking) ssokRight(x, t);
   });
-  assert.ok(s.win && s.doneAt - s.boss.t0 < 15000, `별만 · ${s.doneAt - s.boss.t0}ms`);
+  assert.ok(s.win && s.doneAt - s.boss.t0 < 28000 && s.bumps === 0, `별만 · ${s.doneAt - s.boss.t0}ms · 꽈당 ${s.bumps}`);
   const w = toArena(9);
   w.ability = 'water';
   const ev = play(w, BOSS.ms + 2000, (x, t) => { dodge(x, t); if (t >= x.cdUntil && x.ability) { ssokRight(x, t); ssokRightUp(x, t); } });
   assert.ok(w.win && w.doneAt - w.boss.t0 < 9000, `💧 · ${w.doneAt - w.boss.t0}ms`);
   assert.ok(all(ev, 'great').length >= 5 && all(ev, 'great').every((x) => x.by === 'water'));
-  assert.equal(w.bossDmg, 12);
-  // 보스 몫 — 점수 증가 = bossPts(ev.won) · 체력 12 > win 10이라 몫은 깎은 칸보다 작지 않게(내부 리뷰)
+  assert.equal(w.bossDmg, 24);
+  // 보스 몫 — 점수 증가 = bossPts(ev.won) · 체력 24 > win 20이라 몫은 깎은 칸보다 작지 않게(내부 리뷰 · v450 두 배)
   for (const [seed, slow] of [[21, 0], [22, 9000]]) {
     const b = toArena(seed);
+    b.boss.nextAt = 1e12; // 시험만 — 굴리기 없이 보스 몫 셈만 본다(v450 ❤️ — 9초 기다리는 손은 굴러온 것에 맞아 도망간다)
     b.ability = 'water';
     const s0 = b.score;
     const be = play(b, BOSS.ms + 2000, (x, t) => { dodge(x, t); if (!x.ability) x.ability = 'water'; if (t - x.boss.t0 >= slow && t >= x.cdUntil) { ssokRight(x, t); ssokRightUp(x, t); } });
     assert.ok(b.win, `씨앗 ${seed}`);
     assert.equal(b.score - s0, b.bossPts, `점수 증가 = 보스 몫 (${b.doneAt - b.boss.t0}ms)`);
-    assert.deepEqual([all(be, 'won')[0], b.bossPts >= 12], [b.bossPts, true]);
-    assert.equal(b.bossPts, Math.max(BOSS.win + Math.floor((b.boss.until - b.doneAt) / BOSS.bonusMs), 12));
+    assert.deepEqual([all(be, 'won')[0], b.bossPts >= 24], [b.bossPts, true]);
+    assert.equal(b.bossPts, Math.max(BOSS.win + Math.floor((b.boss.until - b.doneAt) / BOSS.bonusMs), 24));
   }
   const n = toArena(10);
   const ne = play(n, BOSS.ms + 2000);
-  assert.ok(n.fled && !n.win);
-  assert.deepEqual(all(ne, 'thrown').slice(0, 6).map((r) => r.kind), ['bolt', 'bolt', 'ball', 'bolt', 'bolt', 'ball']);
+  assert.ok(n.fled && n.knocked && !n.win);
+  assert.deepEqual(all(ne, 'thrown').slice(0, 6).map((r) => r.kind), ['bolt', 'ball', 'bolt', 'ball', 'bolt', 'ball'], '둘째마다 큰 돌 (v450 — 전엔 셋째마다)');
 });
 
 // ───────────────────── ⭐ · 시간 ─────────────────────

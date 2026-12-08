@@ -4697,6 +4697,14 @@ button.kor-pline:focus-visible, .kor-pline-chip:focus-visible { outline: 3px sol
 .gs-hp { position: relative; flex: 1; height: 12px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.18); }
 .gs-hp i { display: block; height: 100%; background: #fa5252; transform-origin: 0 50%; transition: transform 0.2s ease-out; }
 .gs-hp-ico { position: absolute; right: 3px; top: 50%; font-size: 0.7rem; line-height: 1; transform: translateY(-50%); }
+.gs-hearts { flex: none; font-size: 0.85rem; line-height: 1; letter-spacing: -0.05em; white-space: nowrap; } /* ❤️ 보스 싸움 목숨 (v450) */
+.gs-hearts.is-lost { animation: gs-hit 0.3s linear 2; }
+.gs-me.is-grace { animation: gs-blink 0.16s steps(2, jump-none) infinite; } /* 맞은 뒤 깜빡이는 동안 안 다침 */
+@keyframes gs-blink { from { opacity: 1; } to { opacity: 0.35; } }
+.gs-boss.is-angry { filter: drop-shadow(0 0 2px #ff2d2d) drop-shadow(0 0 6px rgba(255, 45, 45, 0.75)); } /* 💢 화난 보스 (v450) — 빨갛게 빛남 */
+.gs-boss.is-angry::after { content: '💢'; position: absolute; left: 4%; top: -8%; font-size: 1.1rem; line-height: 1; animation: gs-angry 0.5s ease-in-out infinite alternate; }
+@keyframes gs-angry { from { transform: scale(0.85); } to { transform: scale(1.15); } }
+.gs-boss.is-down::after, .gs-boss.is-flee::after { visibility: hidden; }
 .gs-me { overflow: visible; }
 .gs-me .ga-me-in { transition: transform 0.15s ease-out; }
 .gs-me.is-puff .ga-me-in { transform: scale(1.2); animation: gs-puff 0.5s ease-in-out infinite alternate; } /* 🫧 둥실 — 몸이 부푼다 */
@@ -4796,7 +4804,8 @@ button.kor-pline:focus-visible, .kor-pline-chip:focus-visible { outline: 3px sol
 .gs-flame.is-out .gs-fl-steam { opacity: 0; animation: gs-steam 0.7s ease-out; }
 @keyframes gs-steam { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-10%); } }
 @media (prefers-reduced-motion: reduce) {
-  .gs-me-ball svg, .gs-pal > *, .gs-me.is-puff .ga-me-in, .gs-wind path, .gs-drone svg, .gs-roller > *, .gs-shot svg, .gs-lost svg, .gs-mecha.is-pull svg, .gs-drone.is-pull svg, .gs-flame.is-out .gs-fl-steam { animation: none; }
+  .gs-me-ball svg, .gs-pal > *, .gs-me.is-puff .ga-me-in, .gs-wind path, .gs-drone svg, .gs-roller > *, .gs-shot svg, .gs-lost svg, .gs-mecha.is-pull svg, .gs-drone.is-pull svg, .gs-flame.is-out .gs-fl-steam, .gs-boss.is-angry::after, .gs-hearts.is-lost { animation: none; }
+  .gs-me.is-grace { animation: none; opacity: 0.55; } /* 깜빡이지 않고 흐리게만 */
 }
 
 /* 🗼 몬스터볼 탑 쌓기 (v311 · gametower.js) — 마당 너비 100칸 × 높이 75칸 · 자리는 JS가 마당에 대한 %로(돌려도 다시 잴 것 없음) · 볼 무늬는 🃏 카드 뒷면과 같게 */
