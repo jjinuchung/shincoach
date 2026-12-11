@@ -363,7 +363,7 @@ test('📸 저장 중 [좋아!] — 저장 대답(앨범 가득 참) 뒤에 닫�
 
 test('🎨 사진 속 💗 테두리·✨(가상 요소)도 멈춤 · 🔍 크게 보기 — Esc 닫기 · 초점은 안에 · 돌아갈 단추가 사라졌으면 📷 앨범 탭 (Codex 187차 #4·#5)', () => {
   const css = read('css/style.css');
-  const rule = css.split('\n').find((l) => l.includes('animation-play-state: paused !important') && l.includes('.pshow-stage.is-photo')) || '';
+  const rule = css.split('\n').find((l) => l.startsWith('.pshow-stage.is-photo, ') && l.includes('animation-duration: 0s !important')) || ''; // v451 멈춤 → 0초로 끝냄
   for (const sel of ['.pshow-stage.is-photo *', '.pshow-stage.is-photo *::before', '.pshow-stage.is-photo *::after', '.pshow-stage.is-photo::before', '.pshow-stage.is-photo::after']) {
     assert.ok(rule.split(/\s*,\s*|\s*\{/).includes(sel), `멈춤 규칙에 ${sel}`);
   }

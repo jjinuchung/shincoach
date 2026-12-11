@@ -3671,9 +3671,11 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .pshow-key { height: 96px; padding: 0 0 10px; display: flex; align-items: flex-end; justify-content: center; border: 2px solid #3b302b; border-top: 9px solid var(--kc); border-radius: 0 0 12px 12px; background: #fffdf7; color: #3b302b; font: inherit; font-weight: 800; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 .pshow-key.is-hit { background: #ffe08a; transform: translateY(3px); }
 .pshow-ok { justify-self: center; min-width: 9em; }
-/* 📸 액자 사진 (v384) — 사진은 장면 무대를 끝 모습으로 작게 그린 것 · 움직임은 끝 쪽에 멈춰 둔다(한 번 도는 것은 끝 모습 · 계속 도는 것은 한 장면) */
+/* 📸 액자 사진 (v384) — 사진은 장면 무대를 끝 모습으로 작게 그린 것 · 움직임은 0초 만에 끝낸다(한 번 도는 것은 끝 모습 · 계속 도는 것은 움직이기 전 자세) */
 /*   ::before·::after도 — 💗 2·3단계 테두리·✨는 가상 요소라 * 로는 안 멈췄다(Codex 187차 #4) */
-.pshow-stage.is-photo, .pshow-stage.is-photo *, .pshow-stage.is-photo::before, .pshow-stage.is-photo::after, .pshow-stage.is-photo *::before, .pshow-stage.is-photo *::after { animation-delay: -30s !important; animation-play-state: paused !important; transition: none !important; }
+/*   v451: 전엔 「-30s에 멈춤」 — Chrome은 멈춘 움직임도 따로 그리는 판(합성 층)을 둬서 가득 찬 앨범이 무거웠다(층 129) · 끝난 움직임은 판이 없다(층 31) */
+/*   animation: none 은 안 됨 — 🎮 CLEAR! 같은 끝 모습(forwards)까지 잃는다 */
+.pshow-stage.is-photo, .pshow-stage.is-photo *, .pshow-stage.is-photo::before, .pshow-stage.is-photo::after, .pshow-stage.is-photo *::before, .pshow-stage.is-photo *::after { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; animation-play-state: running !important; transition: none !important; }
 .pshow-stage.is-photo .pshow-fx { display: none; }
 .pshow-photo { justify-self: center; min-width: 9em; border: 2px solid #3b302b; background: #fff; color: #3b302b; font-weight: 800; }
 .pshow-photo[hidden] { display: none; }

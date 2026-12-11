@@ -2148,6 +2148,9 @@ function closeMedia() {
     URL.revokeObjectURL(state.objectUrl);
     state.objectUrl = null;
   }
+  // 🧹 전체 대사 목록도 비운다 (v451 — 12-11 집 꺼짐 조사: 대사마다 요소 넷이라 영화 한 편이면 수천 개가 영상을 닫은 뒤에도 숨은 채 남았다) · 열 때 renderScriptList가 다시 만든다
+  const list = $('script-list');
+  if (list) list.innerHTML = '';
 }
 
 function buildCues(item) {
@@ -3686,7 +3689,7 @@ function initSettingsDialog() {
     $('dlg-settings').close();
     // ☁️ 방금 켰으면 바로 한 번 (저장한 설정을 읽어 간다 · 실패해도 조용히 — 까닭은 📊·⚙에)
     if (!cloudWasOn && settings.cloudBackup) import('./cloudbackup.js').then((m) => m.autoBackup()).catch(() => {});
-    if (mergeChanged && state.item) {
+    if (mergeChanged && state.open && state.item) { // 영상이 닫혀 있으면 다음에 열 때 새 설정으로 만든다 — 비운 대사 목록을 닫힌 채 다시 채우지 않게 (v451)
       // 문장 합치기 설정이 바뀌면 큐 다시 구성
       const t = video.currentTime;
       state.cues = buildCues(state.item);

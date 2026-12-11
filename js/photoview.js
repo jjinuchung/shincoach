@@ -141,6 +141,10 @@ export function showPhotoBig(rec, o) {
   big.hidden = false;
   focusBigClose();
 }
+/** 🔍 크게 보기가 떠 있나 (v451 — 블랙박스 「집 안 어디였나」) */
+export function isPhotoBigOpen() {
+  return !!big && !big.hidden;
+}
 export function closePhotoBig() {
   if (!big || big.hidden) return;
   big.hidden = true;

@@ -25,7 +25,7 @@ test('✨ 다른 노말 포켓몬은 그대로 몸통박치기 · 전에 있던 
   assert.equal(movesOf(658)[0].name, '물수리검');
 });
 
-test('✨ 앱 판 v450 — sw.js와 같은 판', () => {
-  assert.equal(APP_VERSION, 'v450');
-  assert.match(src('sw.js'), /const CACHE_VERSION = 'v450';/);
+test('✨ 앱 판 v450부터 — sw.js와 같은 판 (판 글자는 그 판 시험이 못 박는다 — v451 house451)', () => {
+  assert.ok(Number(APP_VERSION.slice(1)) >= 450, APP_VERSION);
+  assert.match(src('sw.js'), new RegExp(`const CACHE_VERSION = '${APP_VERSION}';`));
 });

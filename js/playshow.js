@@ -619,6 +619,11 @@ export function closePlay() {
   if (box && !box.hidden) close();
 }
 
+/** 🛑 지금 떠 있는 장면 (v451 — 블랙박스 「집 안 어디였나」) → { scene, guest: 손님과 하는 장면인가 } · 닫혀 있으면 null */
+export function playNow() {
+  return box && !box.hidden && cur ? { scene: cur.scene, guest: !!(cur.o && cur.o.guest) } : null;
+}
+
 export function isPlayOpen() {
   return !!box && !box.hidden;
 }

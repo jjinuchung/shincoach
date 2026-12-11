@@ -20,11 +20,11 @@
 //   누르면 새 1층 8 × 6으로 셈해 다른 칸·다른 층에 놓였다. 그린 모양(ui.drawn)과 지금 모양이 다르면 놓기·끌기·칠하기·도구는 하지 않고 다시 그린다(stale)
 import { FURN, PAINT, GROW, PAINT_BASE, FIRST_ROOM, SECOND_ROOM, FURN_MAX_2F, START_GIFT, HEAL, furnById, paintById, growById, canPlace, houseCost, houseBuyCheck, houseBuyRule, houseStartRule, placeRule, moveRule, flipRule, turnRule, canTurn, turnOf, storeRule, paintRule, restsOf, STAIR_W, canStair, stairMoveRule, stairStartRule, stairSaved, takenCells, FRIDGE_ID, foodBuyCheck, foodBuyRule, fridgePlaced, LENS_ID } from './house.js';
 import { FOODS, ZONE_KO, CAP as FOOD_CAP, foodById } from './food.js'; // 🥕 마트 음식 (v436 · 순수)
-import { openFridge, closeFridge } from './fridgeview.js'; // 🧊 냉장고 화면 (v436)
+import { openFridge, closeFridge, isFridgeOpen } from './fridgeview.js'; // 🧊 냉장고 화면 (v436)
 import { houseDo, houseNow, houseLeft, houseShapeNow, coins, itemCount, stones, getProfileSnapshot, onProfileReload, profileLoading, restStart, restCancel, restClaim, ownedMonIds, monExp, houseFurnMax, hpOf, monLv, getPartner, homePlay } from './xp.js';
 import { REST_EXP, REST_MS, CAP_KO, restLeft } from './rest.js';
 import { lvMarkCrossed } from './evolve.js'; // 🎖️ 축하 레벨 (v332 · 순수)
-import { showRestDone } from './restshow.js'; // ✨ 다 쉰 포켓몬 받기 연출 (3단계)
+import { showRestDone, isRestShowOpen } from './restshow.js'; // ✨ 다 쉰 포켓몬 받기 연출 (3단계)
 import { ROSTER, characterUrl, artUrl, ensureArt } from './pokemon.js';
 import { ENGLISH_STONE_HOW } from './items.js';
 import { sfx, unlock as sfxUnlock } from './sfx.js';
@@ -36,16 +36,18 @@ import { closetBox, closetReset, tagOf } from './avatarview.js'; // 👕 옷장 
 import { syncHatMarks } from './hatmarks.js'; // 🧢 지우 모자 무늬 받기 (v293)
 import { PLAYS, playSpot, bondOf, chainOf, bondTier, palHome, hasPlayable, partnerOf, lensRoom } from './homeplay.js'; // 🎮 일상 행동 규칙 (순수, 2026-10-18)
 import { SCENE_OF, playLines, skyOf } from './playart.js';
-import { showPlay, closePlay } from './playshow.js'; // 🎮 장면
+import { showPlay, closePlay, playNow } from './playshow.js'; // 🎮 장면
 import { openGames, closeGames, GAME_DEVICE, dailyNow } from './gameview.js'; // 🎮 게임기 미니 게임 (v307) · 🐾 오늘 공부 시간(v385)
 import { dayNum } from './korean.js'; // 📰 TV 소식은 날마다 바뀐다 (순수)
 import { FURN_ART, FURN_ART_TURN } from './furnart.js'; // 🖍️ 코드로 그린 가구 그림 (순수 자료) · 🔄 세로 그림(v334)
 import { FRAME_ID, framePhotoOf, hungIds, photoIdOf, takePhotoRule, hangRule } from './photo.js'; // 📸 액자 사진 (v384 · 순수)
-import { albumBox, photoEl, showPhotoBig, closePhotoBig } from './photoview.js'; // 📸 📷 앨범 · 🔍 크게 보기
+import { albumBox, photoEl, showPhotoBig, closePhotoBig, isPhotoBigOpen } from './photoview.js'; // 📸 📷 앨범 · 🔍 크게 보기
 import { takePhoto, hangPhoto, photosNow, guestArrive, guestPlay, guestHere } from './xp.js';
 import { HELLO, GUEST_ASK, guestWaiting, guestSpot, likedName, candidatesOf } from './guest.js'; // 🐾 손님 포켓몬 (v385 · 순수)
 import { moveHello } from './moveday.js'; // 🚚 끝난 뒤 며칠 집들이 말 (v397)
 import { studySec } from './minigame.js'; // 🐾 그날 공부한 초 — 🎮 미니 게임 판과 같은 셈 (순수)
+import { setScene } from './blackbox.js'; // 🛑 앱이 꺼진 때 「집 안 어디였나」 (v451)
+import { houseSceneLine } from './housescene.js'; // 🛑 그 한 줄 (순수 · v451)
 
 // 🎮 일상 행동(2026-10-18, 아버님 "이대로 해"): 놓인 📺·🎮·💻·🎹를 누르면 도구 줄 맨 앞에 놀기 단추 → 💗를 먼저 저장(homePlay 트랜잭션) →
 //   🧑·🤝가 기기 옆 칸으로 걸어가고(이 방에 서 있을 때만 · transform만 · 저장 안 함) → 장면(playshow) → 제자리로 돌아와 다시 그린다
@@ -269,6 +271,8 @@ export function closeHouse() {
   ui.hang = null; ui.pendingPhoto = null; ui.albumSel = '';
   if (ui.tick) { clearInterval(ui.tick); ui.tick = 0; }
   $('house').hidden = true;
+  // 🧹 닫으면 방·가게·옷장·앨범을 비운다 (v451 — 12-11 집 꺼짐 조사: 꽉 찬 📷 앨범은 요소 2천여 개·그림 50장이 다음에 열 때까지 숨은 채 남았다) · 열 때 render가 다시 그린다
+  $('house-body').innerHTML = '';
   markReady();
   const cb = ui.onClose;
   ui.onClose = null;
@@ -278,6 +282,26 @@ export function closeHouse() {
 export function isHouseOpen() {
   return ui.open;
 }
+
+/**
+ * 🛑 블랙박스 한 줄 (v451 — 12-11 아버님 「추천대로」) — 집이 떠 있으면 탭·층과 그 위에 뜬 것 · 박동(5초)마다 부르니 가볍게 ·
+ * 프로필을 읽는 중이면 탭만(층·손님·사진 수는 프로필에서 읽는다) · 닫혀 있으면 ''
+ */
+function houseScene() {
+  if (!ui.open) return '';
+  const ready = !profileLoading();
+  const rid = ready ? roomId() : '';
+  const gh = ready && ui.tab === 'room' ? guestHere() : null;
+  const gs = gh ? guestSpot(getProfileSnapshot(), gh.mon) : null;
+  const pl = playNow();
+  return houseSceneLine({
+    tab: ui.tab, floor: ready && houseShapeNow().rooms.length > 1 ? FLOOR_KO[rid] || '' : '', shop: ui.shopSub,
+    photos: ready && ui.tab === 'album' ? photosNow().list.length : 0, drop: !!ui.pendingPhoto,
+    panel: ui.evoAsk ? 'evo' : ui.pick ? 'pick' : '', guest: !!(gs && gs.room === rid), climb: !!ui.climb,
+    play: pl ? pl.scene : '', playGuest: !!(pl && pl.guest), fridge: isFridgeOpen(), big: isPhotoBigOpen(), rest: isRestShowOpen(),
+  });
+}
+setScene('house', houseScene);
 
 /** 프로필을 다시 읽었으면(다른 창에서 돌아옴) 열린 집을 새 집으로 다시 그린다 — 고른 것·사려던 것은 풀고, 없어진 층이면 1층 (Codex 46차 #1) */
 function onReloaded() {
