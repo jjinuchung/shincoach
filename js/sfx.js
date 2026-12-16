@@ -7,6 +7,8 @@ let soundOn = true;
 let vibrateOn = true;
 
 export function setSfxEnabled(on) { soundOn = !!on; }
+/** 효과음을 켜 두었나 (🎂 생일 노래 v453 — 효과음을 끄면 노래도 소리 없이) */
+export function sfxEnabled() { return soundOn; }
 export function setVibrateEnabled(on) { vibrateOn = !!on; }
 
 /** 사용자 제스처 안에서 호출: 오디오 컨텍스트 생성/재개 */

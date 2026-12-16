@@ -7,7 +7,7 @@ import { getCharacters, putCharacter } from './db.js';
  * 명단: 처음 40마리(Lv1) + 레벨 마일스톤에서 열리는 20마리씩(Lv5·10·15) + 2026-09-20에 더한 60마리(Lv1)
  *       + 2026-09-22 🔢 수학 전용 150마리(`subject: 'math'`, Lv1) + 2026-10-11 📚 국어 전용 150마리(`subject: 'korean'`, Lv1)
  *       + 2026-10-20 🖊️ 논술 전용 100마리(`subject: 'nonsul'`, Lv1) + 2026-10-27 📮 편지 전용 30마리(`subject: 'letter'`, Lv1)
- *       + 2026-11-09 🎹 음악 전용 50마리(`subject: 'music'`, Lv1). unlock 없으면 1.
+ *       + 2026-11-09 🎹 음악 전용 50마리(`subject: 'music'`, Lv1) + 2026-12-16 🎂 생일 선물 전설 3마리(`subject: 'gift'`, Lv1 — 생일 파티에서 하나만). unlock 없으면 1.
  * 여기에 추가하면 ⚙ "받기"가 없는 것만 받아옴. ★ 늘릴 때 battle.TYPE_OF(타입)·xp.RARITY_IDS(등급)도 같이 — 빠지면 조용히 노말·보통이 된다
  * 이름·타입·등급은 tools/roster_candidates.mjs·tools/math_roster.mjs(PokeAPI)로 받은 것만 쓴다 (기억으로 쓰면 틀린다)
  *
@@ -725,6 +725,11 @@ export const ROSTER = [
   { id: 898, ko: '버드렉스', en: 'Calyrex', subject: 'music' }, // 전설 g8
   { id: 1017, ko: '오거폰', en: 'Ogerpon', subject: 'music' }, // 전설 g9
   { id: 1024, ko: '테라파고스', en: 'Terapagos', subject: 'music' }, // 전설 g9
+  // 🎂 생일 선물 전설 셋 (v453 · 2026-12-16 아버님 「추천대로」) — 명단에 한 번도 없던 전설 가운데 셋 · 생일 파티에서 하나를 골라 친구가 된다(bday.js)
+  //   잡기·알·5일장·배틀 상대·대여행·그림자 놀이·문법 🎁에서 안 나온다(isGiftMon) · 진화 없음 · 이름·타입·전설은 PokeAPI 실측(2026-12-16)
+  { id: 485, ko: '히드런', en: 'Heatran', subject: 'gift' }, // 전설 g4 · 불꽃·강철
+  { id: 1002, ko: '파오젠', en: 'Chien-Pao', subject: 'gift' }, // 전설 g9 · 악·얼음
+  { id: 894, ko: '레지에레키', en: 'Regieleki', subject: 'gift' }, // 전설 g8 · 전기
 ];
 
 /** 이 레벨에서 열려 있는 명단 */
@@ -754,6 +759,8 @@ export const LEGENDARY = [
   377, 378, 486, 641, 642, 647, 718, 719, 720, 721,
   // 🎹 음악 전용 전설 5 (2026-11-09 PokeAPI 실측 — 치고마·우라오스·버드렉스·오거폰·테라파고스)
   891, 892, 898, 1017, 1024,
+  // 🎂 생일 선물 전설 셋 (v453 — 2026-12-16 PokeAPI 실측 is_legendary)
+  485, 1002, 894,
 ];
 const legendSet = new Set(LEGENDARY);
 
@@ -1086,9 +1093,10 @@ export function unlockedRoster(level) {
   return ROSTER.filter((r) => (r.unlock || 1) <= level);
 }
 
-const subjectById = new Map(ROSTER.map((r) => [r.id, ['math', 'korean', 'nonsul', 'letter', 'music'].includes(r.subject) ? r.subject : 'english']));
+// ★ 'gift'(🎂 v453)가 빠지면 영어로 읽혀 영어 퍼즐에서 잡힌다 — 새 과목은 꼭 여기에
+const subjectById = new Map(ROSTER.map((r) => [r.id, ['math', 'korean', 'nonsul', 'letter', 'music', 'gift'].includes(r.subject) ? r.subject : 'english']));
 
-/** 이 포켓몬은 어느 과목에서 잡히나 — 'math' | 'english' | 'korean' | 'nonsul' | 'letter' | 'music' (명단에 없으면 영어) · 📚 국어 150마리는 2026-10-11 · 🖊️ 논술 100마리는 2026-10-20 · 📮 편지 30마리는 2026-10-27 · 🎹 음악 50마리는 2026-11-09 */
+/** 이 포켓몬은 어느 과목에서 잡히나 — 'math' | 'english' | 'korean' | 'nonsul' | 'letter' | 'music' | 'gift' (명단에 없으면 영어) · 📚 국어 150마리는 2026-10-11 · 🖊️ 논술 100마리는 2026-10-20 · 📮 편지 30마리는 2026-10-27 · 🎹 음악 50마리는 2026-11-09 · 🎂 생일 선물 셋은 2026-12-16 */
 export function subjectOf(id) {
   return subjectById.get(id) || 'english';
 }
@@ -1105,6 +1113,13 @@ export function isLetterMon(id) {
 export function isMusicMon(id) {
   return subjectById.get(Number(id)) === 'music';
 }
+
+/** 🎂 생일 선물로만 오는 전설인가 (v453) — 과목을 안 보는 길(⚔️ 배틀 상대 · 🎮 그림자·타입 놀이 · 🎒 도감의 「아직」 칸)은 이것으로 뺀다 */
+export function isGiftMon(id) {
+  return subjectById.get(Number(id)) === 'gift';
+}
+/** 🎂 생일 선물 전설 셋 — 명단 차례 그대로 (bday.js의 기본 후보) */
+export const GIFT_IDS = ROSTER.filter((r) => r.subject === 'gift').map((r) => r.id);
 
 /**
  * 🎯 잡기 후보 풀 — 그 과목에서 잡히는 것만 (subject 없으면 전체: ⚙ 연습·⚔️ 배틀 상대).

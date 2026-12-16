@@ -127,9 +127,10 @@ test('📐 🐾 판 쓸기 (씨앗 3000 × 세 단계 · 잡은 포켓몬 4~60�
     for (const stage of [1, 2, 3]) {
       const board = makeBoard(pool, s, { evo: EVO, partner, unit: stage });
       const where = `씨앗 ${s} 단계 ${stage}`;
-      assert.equal(board.length, POKE_N, `${where} 문제 수`);
-      assert.equal(new Set(board.map((q) => q.kind)).size, board.length, `${where} 꼴 겹침`);
       const units = board.filter((q) => q.kind === 'unit');
+      // 📐을 못 만든 판은 다른 꼴만으로 — 그 꼴도 모자라면 3~4문제(makeBoard 「셋이 안 되면 []」 · v453에서 명단이 675로 늘며 씨앗 2527 ③이 처음 그랬다 — 다섯 마리 모두 ③ 꼴 밖)
+      assert.equal(board.length, units.length ? POKE_N : Math.max(3, Math.min(POKE_N, board.length)), `${where} 문제 수`);
+      assert.equal(new Set(board.map((q) => q.kind)).size, board.length, `${where} 꼴 겹침`);
       // 그 단계부터 ③까지 맞는 포켓몬이 하나도 없으면 📐 없이 (makeUnit은 위로만 간다 — 단계보다 쉬운 문제는 안 낸다 · 「아무 꼴도 못 만들면 null」)
       //   v404에서 명단이 672로 늘며 뽑기가 바뀌어 처음 나왔다(씨앗 1356 ③ — 라이츄·플라베베·차곡차곡·우르) · 맞는 포켓몬이 있는데 없으면 버그
       if (!units.length) {

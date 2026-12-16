@@ -277,6 +277,8 @@ export async function renderHome(showView) {
   if (pal) pal.refresh(); // 🤝 그 사이 💗·파트너가 바뀌었을 수 있다
   // 💌 맨 위 편지 — 가진 것으로 바로 그리고, 받아 와서 바뀌면 다시 (못 받아도 홈은 그대로)
   refreshLetter(letterBox()).catch(() => {});
+  // 🎂 생일 파티 (v453) — 칩을 그리고, 생일에 처음 오면 파티를 연다 · 화면 모듈은 처음 그릴 때 불러온다(못 불러와도 홈은 그대로)
+  import('./bdayview.js').then((m) => m.mountBday()).catch(() => {});
 }
 
 /** 영어 화면의 ← 버튼만 여기서 맡는다 (🎒·📊·🚪는 각자의 모듈이 이미 맡고 있다) */

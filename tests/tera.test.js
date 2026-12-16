@@ -38,7 +38,7 @@ test('💎 이름·고정 — 18타입 + 스텔라 · 오거폰 풀 · 테라파
   assert.equal(T.TERA_SHARDS, 10);
 });
 
-test('💎 처음 테라스탈타입 — 배틀 기술 타입이 원래 타입 안이면 그것(615 + 고정 2) · 아니면 원래 첫 타입(55 · 버터플 벌레) · 저장 없이 셈', () => {
+test('💎 처음 테라스탈타입 — 배틀 기술 타입이 원래 타입 안이면 그것(618 + 고정 2 — 🎂 생일 선물 셋 v453) · 아니면 원래 첫 타입(55 · 버터플 벌레) · 저장 없이 셈', () => {
   let same = 0;
   let other = 0;
   for (const r of ROSTER) {
@@ -47,7 +47,7 @@ test('💎 처음 테라스탈타입 — 배틀 기술 타입이 원래 타입 �
     assert.ok(typesOf(r.id).includes(d), `${r.id} 처음 타입은 원래 타입 가운데 하나`);
     if (d === B.typeOf(r.id)) same++; else other++;
   }
-  assert.deepEqual([same, other], [615, 55]);
+  assert.deepEqual([same, other], [618, 55]);
   assert.equal(T.teraDefault(6, 'fire'), 'fire');
   assert.equal(T.teraDefault(12, 'normal'), 'bug', '버터플 — 몸통박치기(노말)는 원래 타입 밖');
   assert.equal(T.teraDefault(1017, 'grass'), 'grass');

@@ -65,11 +65,13 @@ test('🏠 그림은 태블릿이 그리는 이모지(Emoji 12 이하)만 — 13
 });
 
 test('🏠 값: 쉽게 못 얻게 — 소품 < 가구 < 기기 · 기기는 🔷·🔶 둘 다 · 소품·가구·벽지는 코인만 · 값 = 등록부 그대로', () => {
-  const max = (g) => Math.max(...FURN.filter((f) => f.group === g).map((f) => f.price));
-  const min = (g) => Math.min(...FURN.filter((f) => f.group === g).map((f) => f.price));
+  // 🎈 선물로만 오는 가구(v453 생일 풍선 — gift)는 가게에 없어 값이 0 · 값 줄 세우기에서 뺀다
+  const sold = FURN.filter((f) => !f.gift);
+  const max = (g) => Math.max(...sold.filter((f) => f.group === g).map((f) => f.price));
+  const min = (g) => Math.min(...sold.filter((f) => f.group === g).map((f) => f.price));
   assert.ok(max('small') < min('furn') && max('furn') < min('device'), '소품 < 가구 < 기기');
   for (const f of FURN) {
-    assert.ok(f.price > 0, f.id);
+    assert.ok(f.gift ? f.price === 0 && f.max === 1 : f.price > 0, f.id);
     if (f.group === 'device') assert.ok(f.stones.stone_math >= 1 && f.stones.stone_english >= 1, `${f.id}: 기기는 스톤 둘 다`);
     else assert.equal(f.stones, undefined, `${f.id}: 기기가 아니면 코인만`);
     assert.deepEqual(houseCost(f.id), { coins: f.price, items: { ...(f.stones || {}) } });
@@ -476,7 +478,7 @@ test('🏠 houseBuyCheck: 살 수 있나 — 모자란 코인·스톤을 정확�
     const maxNow = items.x_wide > 0 && items.x_floor2 > 0 ? FURN_MAX_2F : FURN_MAX; // 🏗️ 2층이 있으면 한 가지 6개까지 — 2층은 📐 방 넓히기가 있을 때만 (Codex 46차 #2)
     const limit = def && def.max ? Math.min(maxNow, def.max) : maxNow; // 💊 회복 캡슐처럼 가구가 따로 정한 한도(2)가 있으면 그것과 작은 쪽
     let want;
-    if (!def) want = 'unknown';
+    if (!def || def.gift) want = 'unknown'; // 🎈 선물 가구(v453)는 가게에서 안 판다
     else if (!started) want = 'gift';
     else if ((def.part || isGrow) && have > 0) want = 'owned';
     else if (!def.part && !isGrow && have >= limit) want = 'max';

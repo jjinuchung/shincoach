@@ -96,6 +96,8 @@ export const FURN = [
   // 👀 포켓몬 렌즈 (v447 · 12-01 진우 바람 → 아버님 기본안 「이대로」) — 협탁 위 몬스터볼 무늬 렌즈 통(furnart) ·
   // 렌즈 이모지가 없어 알림 글엔 👀 · 렌즈 통이 여럿이면 어색해 하나만(max)
   { id: LENS_ID, emoji: '👀', art: 'lens', ko: '포켓몬 렌즈', w: 1, at: 'floor', price: 300, group: 'small', max: 1 },
+  // 🎈 생일 풍선 (v453 🎂 생일 파티) — 파티를 처음 볼 때 서랍에 하나(bday.bdaySeenRule) · gift = 가게에서 안 판다(houseBuyCheck 'unknown') · 값 0(팔 것 없음)
+  { id: 'f_balloon', emoji: '🎈', ko: '생일 풍선', w: 1, at: 'floor', price: 0, group: 'small', gift: true, max: 1 },
   // 가구 — 2~3일
   { id: 'f_chair', emoji: '🪑', ko: '의자', w: 1, at: 'floor', price: 500, group: 'furn' },
   { id: 'f_drawer', emoji: '🗄️', ko: '서랍장', w: 1, at: 'floor', price: 700, group: 'furn' },
@@ -468,6 +470,7 @@ export function houseBuyCheck(profile, id) {
   const paint = paintById(id);
   const grow = growById(id);
   if (!furn && !paint && !grow) return { ok: false, why: 'unknown' };
+  if (furn && furn.gift) return { ok: false, why: 'unknown' }; // 🎈 선물로만 오는 가구(v453)는 가게에서 안 판다
   const have = ownedOf(profile, id);
   // 🎁 이사 선물(🛏️)을 받기 전에는 못 산다 — 침대 넷을 사고 선물을 받으면 한도를 넘었다 (Codex 45차 #5)
   if (!houseOf(profile).started) return { ok: false, why: 'gift', have };

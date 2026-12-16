@@ -772,6 +772,8 @@ export function readStatus(kind, n = 0, at = Date.now()) {
 export const PRIVATE_FAMILY = 'family/messages.json';
 /** 🧢 지우 모자 무늬 (v293 — hatmarks.MARKS_PATH와 같은 경로) */
 export const PRIVATE_HATMARKS = 'avatar/hatmarks.json';
+/** 🎂 생일 파티 설정 (v453 — bday.BDAY_PATH와 같은 경로 · 날짜·이름·축하 글은 공개 저장소에 두지 않는다) */
+export const PRIVATE_BDAY = 'events/birthday.json';
 /** 🐸 기술 그림 목록 (v306 — battlefx.FX_PATH와 같은 경로) */
 export const PRIVATE_FX = 'fx/fx.json';
 /** 🎬 영상 문장 문제 원고 (v350 — grammarvideo.VIDEO_PATH와 같은 경로) */
@@ -780,7 +782,7 @@ export const PRIVATE_GRAMMAR_VIDEO = 'grammar/video.json';
 export const PRIVATE_NEWS = ['news/n1.json', 'news/n2.json', 'news/n3.json', 'news/n4.json'];
 /** 📝 영어 영상 시험 원고 셋 (v430 — entestsync.EN_TEST_PATHS와 같은 경로 · 시험이 본다) */
 export const PRIVATE_EN_TESTS = ['english/tests/t1.json', 'english/tests/t2.json', 'english/tests/t3.json'];
-const READ_NAMES = { [PRIVATE_FIXES]: '✍️ 교정', [PRIVATE_REPLIES]: '❓ 답장', [PRIVATE_KOR_REPLIES]: '📚 국어 답장', [PRIVATE_FAMILY]: '💌 메시지', [PRIVATE_HATMARKS]: '🧢 모자 무늬', [PRIVATE_FX]: '🐸 기술 그림', [PRIVATE_GRAMMAR_VIDEO]: '🎬 영상 문장 문제', [PRIVATE_LETTER_REPLIES]: '📮 편지 답장',
+const READ_NAMES = { [PRIVATE_FIXES]: '✍️ 교정', [PRIVATE_REPLIES]: '❓ 답장', [PRIVATE_KOR_REPLIES]: '📚 국어 답장', [PRIVATE_FAMILY]: '💌 메시지', [PRIVATE_HATMARKS]: '🧢 모자 무늬', [PRIVATE_FX]: '🐸 기술 그림', [PRIVATE_GRAMMAR_VIDEO]: '🎬 영상 문장 문제', [PRIVATE_LETTER_REPLIES]: '📮 편지 답장', [PRIVATE_BDAY]: '🎂 생일 파티',
   ...Object.fromEntries(PRIVATE_NEWS.map((p, k) => [p, `📰 신문 ${k + 1}`])),
   ...Object.fromEntries(PRIVATE_EN_TESTS.map((p, k) => [p, `📝 영상 시험 ${k + 1}`])) };
 /**

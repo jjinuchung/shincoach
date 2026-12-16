@@ -282,7 +282,7 @@ test('🛑 블랙박스 — 주방이 떠 있으면 「🍳 주방」', () => {
   assert.equal(houseSceneLine({ tab: 'room' }), '🏠 방');
 });
 
-test('🔗 화면 잇기 — 조리대 도구 [🍳 요리하기] · 집을 닫으면 주방도 · 블랙박스 · 가게 카드(쓸 곳 · 냉장고 먼저) · sw 앱 셸 · 판 v452', () => {
+test('🔗 화면 잇기 — 조리대 도구 [🍳 요리하기] · 집을 닫으면 주방도 · 블랙박스 · 가게 카드(쓸 곳 · 냉장고 먼저) · sw 앱 셸 · 판 v452부터', () => {
   const hv = src('js/houseview.js');
   const fn = (s, head) => s.slice(s.indexOf(head), s.indexOf('\n}\n', s.indexOf(head)));
   assert.match(hv, /import \{ openCook, closeCook, isCookOpen \} from '\.\/cookview\.js';/);
@@ -296,8 +296,10 @@ test('🔗 화면 잇기 — 조리대 도구 [🍳 요리하기] · 집을 닫�
   assert.match(fn(hv, 'async function shopTap('), /needD \? needLine\(it, needD\)/);
   const sw = src('sw.js');
   for (const f of ['./js/cook.js', './js/cookview.js']) assert.ok(sw.includes(`'${f}'`), f);
-  assert.match(sw, /const CACHE_VERSION = 'v452';/);
-  assert.match(src('js/version.js'), /export const APP_VERSION = 'v452';/);
+  // v452부터 — 다음 판이 올라가도 이 시험은 그대로 (판 번호는 새 판 시험이 박는다)
+  const ver = (t, re) => Number((re.exec(t) || [])[1]);
+  assert.ok(ver(sw, /const CACHE_VERSION = 'v(\d+)';/) >= 452);
+  assert.ok(ver(src('js/version.js'), /export const APP_VERSION = 'v(\d+)';/) >= 452);
 });
 
 test('🔗 가게 말 — 「🍳 조리대는 🧊 냉장고가 있어야 살 수 있어요 — 🧊 냉장고부터 사요」 · 카드 한 줄', async () => {

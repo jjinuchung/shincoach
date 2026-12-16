@@ -18,7 +18,7 @@ import * as bgm from './bgm.js';
 import { POTION, CALL_PAL, itemById, makeFigure, setFigure } from './items.js';
 import { sfx, vibrate, unlock } from './sfx.js';
 import { burstConfetti, josa } from './catch.js';
-import { ensureForm, isUltraBeast, isLetterMon, isMusicMon } from './pokemon.js'; // ⭐ 변신 그림 · 🌌 울트라비스트·📮 편지·🎹 음악 포켓몬은 상대로 안 나온다
+import { ensureForm, isUltraBeast, isLetterMon, isMusicMon, isGiftMon } from './pokemon.js'; // ⭐ 변신 그림 · 🌌 울트라비스트·📮 편지·🎹 음악 포켓몬은 상대로 안 나온다
 import { animUrl, ensureAnim } from './sprite.js'; // 🕺 움직이는 도트 그림 (5세대 스프라이트)
 import { playFx, syncFx, stopFx } from './battlefx.js'; // 🐸 기술 그림 (v306 — 비공개 저장소에서 받아 둔 장면)
 
@@ -238,6 +238,8 @@ export const TYPE_OF = {
   1005: 'dragon',
   1021: 'electric',
   1020: 'fire',
+  // 🎂 생일 선물 전설 셋 (v453 — 첫 타입: 히드런 불꽃 · 파오젠 악 · 레지에레키 전기)
+  485: 'fire', 1002: 'dark', 894: 'electric',
 };
 
 export function typeOf(id) {
@@ -371,6 +373,7 @@ export function pickOpponent(unlocked, caught, rng = Math.random) {
     if (isUltraBeast(m.id)) continue;
     // 📮 편지 포켓몬도 — 이기면 얻게 되어 「편지에서만 친구가 된다」가 무너진다 (2026-10-27)
     if (isLetterMon(m.id) || isMusicMon(m.id)) continue; // 🎹 음악 포켓몬도 — 「음악에서만 온다」 (v404)
+    if (isGiftMon(m.id)) continue; // 🎂 생일 선물 전설도 — 이기면 얻게 되어 「생일에 하나만 고른다」가 무너진다 (v453)
     const w = [0, 6, 4, 2, 1][rarityOf(m.id)] || 2; // 흔함 6 : 보통 4 : 희귀 2 : 전설 1
     for (let i = 0; i < w; i++) pool.push(m);
   }

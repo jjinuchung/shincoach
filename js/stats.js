@@ -403,6 +403,7 @@ export async function renderStats() {
   renderUploadCard(main); // 📤 Claude에게 기록 보내기
   renderCloudCard(main); // ☁️ 자동 백업 · 백업에서 되살리기 (v361)
   renderLetterCard(main); // 💌 진우에게 한 줄 (v288)
+  renderBdayCard(main); // 🎂 생일 파티 미리 보기 (v453)
 
   // 0) 🎟️ 아이가 산 영상 — 아빠가 파일을 넣어 줘야 볼 수 있다 (제일 위에, 놓치지 않게)
   const tickets = pendingTickets(inventory(), items).filter((t) => !t.delivered);
@@ -1116,6 +1117,21 @@ function renderLetterCard(main) {
   box.appendChild(wrap);
   draw();
   main.appendChild(box);
+}
+
+/** 🎂 생일 파티 (v453) — 받은 설정·본 때·고른 친구 · [🎂 미리 보기](저장 안 함) · 날짜·글은 비공개 저장소에서 온다 */
+function renderBdayCard(main) {
+  const box = card('🎂 생일 파티');
+  const say = el('p', 'stats-note', '불러오는 중…');
+  const go = el('button', 'btn', '🎂 파티 미리 보기 (저장 안 함)');
+  go.type = 'button';
+  box.appendChild(say);
+  box.appendChild(go);
+  main.appendChild(box);
+  import('./bdayview.js').then((m) => {
+    say.textContent = m.bdayStatusLine();
+    go.addEventListener('click', () => m.openBday({ preview: true }));
+  }).catch(() => { say.textContent = '파티 화면을 못 불러왔어요'; go.disabled = true; });
 }
 
 function renderUploadCard(main) {

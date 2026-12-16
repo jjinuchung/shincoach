@@ -1402,7 +1402,7 @@ function shopBox() {
     sec.appendChild(el('h3', 'house-h', g.title));
     if (g.note) sec.appendChild(el('p', 'house-note', g.note));
     const grid = el('div', 'house-shop-grid');
-    const list = g.key === 'paint' ? PAINT : g.key === 'grow' ? GROW : FURN.filter((f) => f.group === g.key);
+    const list = g.key === 'paint' ? PAINT : g.key === 'grow' ? GROW : FURN.filter((f) => f.group === g.key && !f.gift);
     for (const it of list) grid.appendChild(shopCard(it, houseBuyCheck(pf, it.id), pf));
     sec.appendChild(grid);
     wrap.appendChild(sec);

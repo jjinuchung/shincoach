@@ -29,7 +29,7 @@ import { animUrl, ensureAnim } from './sprite.js';
 import { SUBJECTS, FIELD, KO, status, currentSubject, clockDay, ensureToday, flushTime, adoptDaily, todayDaily, isReady, limitConf, usedSec } from './timelimit.js';
 import { claimDailyCount, releaseDailyCount, applyDailyDelta } from './db.js';
 import { gameEnd, gameBest, gameFast, gameEasyBest, gameEasyFast, itemCount, ownedMonIds, getPartner, houseNow, houseShapeNow, ssokLandsNow } from './xp.js';
-import { ROSTER, ensureArt, ensureCast, artUrl, characterUrl, fullArt } from './pokemon.js';
+import { ROSTER, ensureArt, ensureCast, artUrl, characterUrl, fullArt, isGiftMon } from './pokemon.js';
 import { typeOf, movesOf } from './battle.js';
 import { sfx, unlock } from './sfx.js';
 import { gameMusicStart, gameMusicStop, gameMusicWake, toggleGameMusic, gameMusicOn, gameMusicAllowed } from './gamebgm.js'; // 🎵 게임 음악 (v335)
@@ -310,10 +310,17 @@ async function artFor(ids) {
   return out;
 }
 
+/** 놀이에 나오는 명단 — 🎂 생일 선물 전설(v453)은 진우가 가진 것만 (생일 전에 그림자로 먼저 보이지 않게 · 고르지 않은 둘도) */
+function gameRoster() {
+  const gifts = ROSTER.filter((r) => isGiftMon(r.id));
+  if (!gifts.length) return ROSTER;
+  const mine = new Set(ownedMonIds());
+  return ROSTER.filter((r) => !isGiftMon(r.id) || mine.has(r.id));
+}
 /** 👤 그림자 문제 — 명단(ROSTER) 가운데 기기에 그림이 있는 포켓몬 (아버님 2026-10-21 "앱 포켓몬 전체") */
 function shadowPool() {
   const out = [];
-  for (const r of ROSTER) {
+  for (const r of gameRoster()) {
     const url = characterUrl(r.id) || artUrl(r.id);
     if (url) out.push({ id: r.id, ko: r.ko, type: typeOf(r.id), url });
   }
@@ -324,7 +331,7 @@ async function shadowPrep() {
   let pool = shadowPool();
   if (pool.length < SHADOW_FEW) {
     const have = new Set(pool.map((p) => p.id));
-    const want = shadowShuffle(ROSTER.filter((r) => !have.has(r.id))).slice(0, SHADOW_FEW).map((r) => r.id);
+    const want = shadowShuffle(gameRoster().filter((r) => !have.has(r.id))).slice(0, SHADOW_FEW).map((r) => r.id);
     await Promise.race([ensureCast(want).catch(() => []), wait(ART_WAIT_MS)]);
     pool = shadowPool();
   }
@@ -417,7 +424,7 @@ async function sortPrep() {
   let pool = make();
   if (!sortReady(pool)) {
     const have = new Set(pool.map((p) => p.id));
-    const want = shadowShuffle(ROSTER.filter((r) => !have.has(r.id) && Array.isArray(MON_TYPES[r.id]))).slice(0, SORT_FEW).map((r) => r.id);
+    const want = shadowShuffle(gameRoster().filter((r) => !have.has(r.id) && Array.isArray(MON_TYPES[r.id]))).slice(0, SORT_FEW).map((r) => r.id);
     await Promise.race([ensureCast(want).catch(() => []), wait(ART_WAIT_MS)]);
     pool = make();
   }

@@ -1,5 +1,6 @@
 // 🎒 내 포켓몬(도감) 화면: 레벨·경험치·💰 코인, 잡은 포켓몬(그림·마릿수, 누르면 장식·염색), 못 잡은 포켓몬(검은 실루엣 + ???), 🛒 상점
-import { ROSTER, loadCharacters, nextUnlockLevel, unlockCountAt, subjectOf, isUltraBeast } from './pokemon.js';
+import { ROSTER, loadCharacters, nextUnlockLevel, unlockCountAt, subjectOf, isUltraBeast, isGiftMon } from './pokemon.js';
+import { giftShown } from './bday.js'; // 🎂 생일 선물 전설 칸은 파티에서 본 뒤에만 (v453)
 import { getLevelInfo, getProfileSnapshot, shownRarity, RARITY, RARITY_UB, RARITY_PARA, caughtKinds, streakBefore, STREAK_MIN_DONE, xpToReach, coins, getLook, inventory, getPartner, candyTotal } from './xp.js';
 import { listDaily, getMath } from './db.js';
 import { todayKey, todayDone } from './track.js';
@@ -146,7 +147,8 @@ export async function openPokedex(opts) {
   const todayOk = (todayRec ? todayRec.doneKeys.length : todayDone()) >= STREAK_MIN_DONE;
   const streak = streakBefore(daily, today) + (todayOk ? 1 : 0);
   const nextLv = nextUnlockLevel(info.level);
-  const unlocked = ROSTER.filter((m) => (m.unlock || 1) <= info.level || p.caught[m.id] > 0); // 🥚 알로 얻은 잠긴 레벨의 포켓몬도 내 것 (Codex 8차 #7)
+  const unlocked = ROSTER.filter((m) => (m.unlock || 1) <= info.level || p.caught[m.id] > 0) // 🥚 알로 얻은 잠긴 레벨의 포켓몬도 내 것 (Codex 8차 #7)
+    .filter((m) => !isGiftMon(m.id) || giftShown(p, m.id)); // 🎂 생일 선물 전설(v453)은 생일 파티에서 본 뒤에만 칸이 생긴다 (그 전엔 깜짝 선물이 미리 보이지 않게)
 
   $('pokedex-level').textContent = `Lv.${info.level}`;
 
@@ -277,6 +279,7 @@ export async function openPokedex(opts) {
       else if (subjectOf(m.id) === 'korean') cell.appendChild(el('div', 'subj', '📚')); // 📚 국어에서만 (2026-10-11)
       else if (subjectOf(m.id) === 'nonsul') cell.appendChild(el('div', 'subj', '🖊️')); // 🖊️ 논술에서만 (2026-10-20)
       else if (subjectOf(m.id) === 'music') cell.appendChild(el('div', 'subj', '🎹')); // 🎹 음악 ♪ 칸에서만 온다 (v404)
+      else if (subjectOf(m.id) === 'gift') cell.appendChild(el('div', 'subj', '🎂')); // 🎂 생일 선물 (v453)
       else if (subjectOf(m.id) === 'letter') cell.appendChild(el('div', 'subj', '📮')); // 📮 편지에서만 친구가 된다 (2026-10-27 — 잡는 곳 줄의 셈에는 안 넣는다: 「친구 몇 마리」 셈 없이)
       if (n > 0 && getPartner() === m.id) cell.appendChild(el('div', 'partner', '🤝'));
       // 못 잡은 포켓몬도 누를 수 있다 — 등급은 **잡기 전에** 맞아야 의미가 있다 (전설이 흔함에 있으면 쉽게 잡힌다)

@@ -51,7 +51,9 @@ test('🎮 게임기 흐름 — 준비(prep)는 판을 쓰기 전 · 준비가 �
   assert.match(body, /const run = R\.run\(stage, \{ \.\.\.prep, hero: ctx\.hero \}\);\n\s*started = true;/);
   assert.equal((gv.match(/await claimDailyCount\(/g) || []).length, 1, '판을 쓰는 곳은 여전히 하나');
   // 👤 문제 포켓몬 — 명단 전체 가운데 기기에 그림이 있는 것 · 타입은 배틀 표 · 적으면 몇 장 더 받아 보고 넷이 안 되면 null
-  assert.match(gv, /for \(const r of ROSTER\) \{\n\s*const url = characterUrl\(r\.id\) \|\| artUrl\(r\.id\);\n\s*if \(url\) out\.push\(\{ id: r\.id, ko: r\.ko, type: typeOf\(r\.id\), url \}\);/);
+  // v453 — 명단은 gameRoster()(🎂 생일 선물 전설은 가진 것만) · 그 밖은 그대로 ROSTER 전체
+  assert.match(gv, /for \(const r of gameRoster\(\)\) \{\n\s*const url = characterUrl\(r\.id\) \|\| artUrl\(r\.id\);\n\s*if \(url\) out\.push\(\{ id: r\.id, ko: r\.ko, type: typeOf\(r\.id\), url \}\);/);
+  assert.match(gv, /function gameRoster\(\) \{[\s\S]{0,260}return ROSTER\.filter\(\(r\) => !isGiftMon\(r\.id\) \|\| mine\.has\(r\.id\)\);/);
   assert.match(gv, /return shadowPoolOf\(pool\)\.length >= SHADOW_MIN \? \{ pool \} : null;/);
   assert.match(gv, /await Promise\.race\(\[ensureCast\(want\)\.catch\(\(\) => \[\]\), wait\(ART_WAIT_MS\)\]\);/, '기다리는 끝이 있다');
   assert.match(gv, /dig: \{ run: runDig, prep: async \(\) => \(\{ art: await artFor\(Object\.values\(DIG_KINDS\)\.map\(\(k\) => k\.id\)\) \}\) \}/, '디그다는 그대로 그림 먼저');
