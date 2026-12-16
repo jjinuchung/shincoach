@@ -49,6 +49,27 @@ export const FURN_ART = {
       ['rect', { x: 33, y: 75, width: 6, height: 4, rx: 1, fill: '#6b7a8a' }],
     ],
   },
+  // 🍳 조리대 (v452) — 아래 찬장 문 둘 · 흰 위판 · 왼쪽 가스레인지에 달걀프라이 팬 · 오른쪽 도마에 당근과 칼
+  kitchen: {
+    vb: '0 0 100 64', shape: 'wide', parts: [
+      ['rect', { x: 4, y: 24, width: 92, height: 38, rx: 2, fill: '#f2e3cf', stroke: '#8a5a2b', 'stroke-width': 1.5 }],
+      ['rect', { x: 8, y: 30, width: 40, height: 28, rx: 1.5, fill: '#e8d3b5', stroke: '#a86f38', 'stroke-width': 1.2 }],
+      ['rect', { x: 52, y: 30, width: 40, height: 28, rx: 1.5, fill: '#e8d3b5', stroke: '#a86f38', 'stroke-width': 1.2 }],
+      ['circle', { cx: 44, cy: 44, r: 1.8, fill: '#8a5a2b' }],
+      ['circle', { cx: 56, cy: 44, r: 1.8, fill: '#8a5a2b' }],
+      ['rect', { x: 2, y: 18, width: 96, height: 7, rx: 2, fill: '#fafafa', stroke: '#9aa8b6', 'stroke-width': 1.2 }],
+      ['rect', { x: 8, y: 15, width: 32, height: 4, rx: 1, fill: '#3b4652' }], // 가스레인지
+      ['ellipse', { cx: 21, cy: 13, rx: 10, ry: 3.4, fill: '#2f3640' }], // 팬
+      ['rect', { x: 30, y: 11.6, width: 11, height: 2.4, rx: 1.2, fill: '#2f3640' }],
+      ['ellipse', { cx: 21, cy: 12.2, rx: 4.4, ry: 1.6, fill: '#ffffff' }],
+      ['circle', { cx: 21, cy: 12, r: 1.3, fill: '#fcc419' }],
+      ['rect', { x: 52, y: 12, width: 34, height: 6.5, rx: 2, fill: '#e0b47a', stroke: '#a86f38', 'stroke-width': 1 }], // 도마
+      ['path', { d: 'M58 15 L70 13.2 L70 16.8 Z', fill: '#ff922b' }], // 당근
+      ['path', { d: 'M70 13.4 l3 -2.2 M70 15 l3.6 0', fill: 'none', stroke: '#2f9e44', 'stroke-width': 1.2 }],
+      ['rect', { x: 76, y: 13.4, width: 7, height: 2.2, rx: 0.6, fill: '#adb5bd' }], // 칼
+      ['rect', { x: 83, y: 13.2, width: 6, height: 2.6, rx: 1, fill: '#495057' }],
+    ],
+  },
   // 📖 책장 — 칸 셋에 색색의 책 · 맨 위에 몬스터볼
   shelf: {
     vb: '0 0 56 80', shape: 'tall', parts: [
@@ -203,6 +224,21 @@ export const FURN_ART_TURN = {
     ],
   },
   f_piano: { vb: '0 0 64 100', shape: 'turn', parts: pianoTurn() },
+  // 🍳 조리대 (v452) — 위에서 본 흰 위판 · 위쪽 가스레인지 화구 둘(한쪽에 달걀프라이 팬) · 아래쪽 도마에 당근과 칼
+  f_kitchen: {
+    vb: '0 0 64 100', shape: 'turn', parts: [
+      ['rect', { x: 8, y: 4, width: 48, height: 92, rx: 3, fill: '#fafafa', stroke: '#9aa8b6', 'stroke-width': 1.8 }],
+      ['rect', { x: 14, y: 9, width: 36, height: 38, rx: 3, fill: '#3b4652' }], // 가스레인지
+      ['circle', { cx: 32, cy: 19, r: 7.5, fill: '#2f3640', stroke: '#6b7a8a', 'stroke-width': 1.2 }], // 팬
+      ['ellipse', { cx: 32, cy: 19, rx: 4.6, ry: 4, fill: '#ffffff' }],
+      ['circle', { cx: 32, cy: 19, r: 1.9, fill: '#fcc419' }],
+      ['circle', { cx: 32, cy: 37, r: 6, fill: 'none', stroke: '#6b7a8a', 'stroke-width': 1.6 }], // 빈 화구
+      ['rect', { x: 15, y: 56, width: 34, height: 32, rx: 3, fill: '#e0b47a', stroke: '#a86f38', 'stroke-width': 1.2 }], // 도마
+      ['path', { d: 'M24 66 L36 63 L36 69 Z', fill: '#ff922b' }], // 당근
+      ['rect', { x: 22, y: 77, width: 14, height: 3, rx: 1, fill: '#adb5bd' }], // 칼
+      ['rect', { x: 36, y: 76.6, width: 8, height: 3.8, rx: 1.2, fill: '#495057' }],
+    ],
+  },
   f_heal: {
     vb: '0 0 64 100', shape: 'turn', parts: [
       ['rect', { x: 12, y: 4, width: 40, height: 92, rx: 20, fill: '#ffffff', stroke: '#495057', 'stroke-width': 2 }],

@@ -469,7 +469,7 @@ test('🏠 houseBuyCheck: 살 수 있나 — 모자란 코인·스톤을 정확�
     const started = rnd(5) > 0;
     const coins = rnd(isGrow ? 9000 : 4200);
     const need = (def && def.stones) || { stone_math: 2, stone_english: 2 };
-    const items = { stone_math: rnd(need.stone_math * 2 + 1), stone_english: rnd(need.stone_english * 2 + 1), x_wide: rnd(2), x_floor2: rnd(3) === 0 ? 1 : 0 };
+    const items = { stone_math: rnd(need.stone_math * 2 + 1), stone_english: rnd(need.stone_english * 2 + 1), x_wide: rnd(2), x_floor2: rnd(3) === 0 ? 1 : 0, f_fridge: rnd(2) }; // 🧊 냉장고 — 🍳 조리대(v452)는 이것을 가져야 산다
     items[id] = isGrow ? rnd(2) : rnd(FURN_MAX_2F + 2);
     const p = started ? buyer(coins, items) : pf(coins, items);
     const have = items[id];
@@ -480,6 +480,7 @@ test('🏠 houseBuyCheck: 살 수 있나 — 모자란 코인·스톤을 정확�
     else if (!started) want = 'gift';
     else if ((def.part || isGrow) && have > 0) want = 'owned';
     else if (!def.part && !isGrow && have >= limit) want = 'max';
+    else if (!def.part && !isGrow && def.need && !(items[def.need] > 0)) want = 'need'; // 🍳 조리대 ← 🧊 냉장고 (v452)
     else if (isGrow && def.after && !(items[def.after] > 0)) want = 'order';
     else if (coins < def.price || Object.entries(def.stones || {}).some(([sid, n]) => items[sid] < n)) want = 'short';
     else want = 'ok';
@@ -495,6 +496,7 @@ test('🏠 houseBuyCheck: 살 수 있나 — 모자란 코인·스톤을 정확�
     for (const [sid, n] of Object.entries(def.stones || {})) assert.equal(q.items[sid] || 0, items[sid] - n, sid);
   }
   for (const k of ['ok', 'gift', 'owned', 'max', 'order', 'short', 'unknown']) assert.ok(seen[k] > 30, `${k} ${seen[k]}`);
+  assert.ok(seen.need > 5, `need ${seen.need}`); // 🍳 조리대 하나뿐이라 드물다
 });
 
 test('🏠 연결 (3단계): 앱 홈 머리줄에 🏠 버튼(data-open="house") · 창에 탭 자리 · app.js가 initHouse를 부른다 · houseview가 🏠 버튼을 붙인다 · 상점은 두 번 눌러야 산다 · sw v224 이상', async () => {

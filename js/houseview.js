@@ -18,9 +18,10 @@
 //   남은 시간 · ⏏️ 꺼내기(두 번 — 보상 없음) · 다 쉬면 캡슐을 눌러 ✨ 받기 · 깜짝 진화면 진우가 갈래를 고르거나 그대로 둔다. 규칙은 rest.js
 // 🔍 Codex 46차 #1: 다른 창에서 돌아와 프로필을 다시 읽으면(app.js visibilitychange) 열린 집을 새로 그린다 — 화면은 옛 2층 10 × 7인데
 //   누르면 새 1층 8 × 6으로 셈해 다른 칸·다른 층에 놓였다. 그린 모양(ui.drawn)과 지금 모양이 다르면 놓기·끌기·칠하기·도구는 하지 않고 다시 그린다(stale)
-import { FURN, PAINT, GROW, PAINT_BASE, FIRST_ROOM, SECOND_ROOM, FURN_MAX_2F, START_GIFT, HEAL, furnById, paintById, growById, canPlace, houseCost, houseBuyCheck, houseBuyRule, houseStartRule, placeRule, moveRule, flipRule, turnRule, canTurn, turnOf, storeRule, paintRule, restsOf, STAIR_W, canStair, stairMoveRule, stairStartRule, stairSaved, takenCells, FRIDGE_ID, foodBuyCheck, foodBuyRule, fridgePlaced, LENS_ID } from './house.js';
+import { FURN, PAINT, GROW, PAINT_BASE, FIRST_ROOM, SECOND_ROOM, FURN_MAX_2F, START_GIFT, HEAL, furnById, paintById, growById, canPlace, houseCost, houseBuyCheck, houseBuyRule, houseStartRule, placeRule, moveRule, flipRule, turnRule, canTurn, turnOf, storeRule, paintRule, restsOf, STAIR_W, canStair, stairMoveRule, stairStartRule, stairSaved, takenCells, FRIDGE_ID, foodBuyCheck, foodBuyRule, fridgePlaced, LENS_ID, KITCHEN_ID } from './house.js';
 import { FOODS, ZONE_KO, CAP as FOOD_CAP, foodById } from './food.js'; // 🥕 마트 음식 (v436 · 순수)
 import { openFridge, closeFridge, isFridgeOpen } from './fridgeview.js'; // 🧊 냉장고 화면 (v436)
+import { openCook, closeCook, isCookOpen } from './cookview.js'; // 🍳 주방 화면 (v452)
 import { houseDo, houseNow, houseLeft, houseShapeNow, coins, itemCount, stones, getProfileSnapshot, onProfileReload, profileLoading, restStart, restCancel, restClaim, ownedMonIds, monExp, houseFurnMax, hpOf, monLv, getPartner, homePlay } from './xp.js';
 import { REST_EXP, REST_MS, CAP_KO, restLeft } from './rest.js';
 import { lvMarkCrossed } from './evolve.js'; // 🎖️ 축하 레벨 (v332 · 순수)
@@ -268,6 +269,7 @@ export function closeHouse() {
   closePlay();
   closePhotoBig(); // 📸 (v384) — 가득 찬 앨범에 못 넣은 새 사진은 닫으면 그만두기
   closeFridge(); // 🧊 냉장고 화면도 (넣은 것은 저장된 대로 — v436)
+  closeCook(); // 🍳 주방 화면도 (요리책은 저장된 대로 — v452)
   ui.hang = null; ui.pendingPhoto = null; ui.albumSel = '';
   if (ui.tick) { clearInterval(ui.tick); ui.tick = 0; }
   $('house').hidden = true;
@@ -298,7 +300,7 @@ function houseScene() {
     tab: ui.tab, floor: ready && houseShapeNow().rooms.length > 1 ? FLOOR_KO[rid] || '' : '', shop: ui.shopSub,
     photos: ready && ui.tab === 'album' ? photosNow().list.length : 0, drop: !!ui.pendingPhoto,
     panel: ui.evoAsk ? 'evo' : ui.pick ? 'pick' : '', guest: !!(gs && gs.room === rid), climb: !!ui.climb,
-    play: pl ? pl.scene : '', playGuest: !!(pl && pl.guest), fridge: isFridgeOpen(), big: isPhotoBigOpen(), rest: isRestShowOpen(),
+    play: pl ? pl.scene : '', playGuest: !!(pl && pl.guest), fridge: isFridgeOpen(), cook: isCookOpen(), big: isPhotoBigOpen(), rest: isRestShowOpen(),
   });
 }
 setScene('house', houseScene);
@@ -793,6 +795,12 @@ function toolsEl(it) {
     open.addEventListener('click', () => { if (ui.busy || stale()) return; ui.sel = 0; ui.msg = ''; render(); openFridge({ onClose: () => { const n = document.querySelector('#house-tabs .house-tab.is-on'); if (n) { try { n.focus({ preventScroll: true }); } catch { /* 옛 브라우저 */ } } } }); });
     t.appendChild(open);
   }
+  if (it.id === KITCHEN_ID) { // 🍳 조리대 — 화면 가득 주방을 열어 요리 (v452 · 냉장고 [🧊 열기]와 같은 꼴)
+    const cook = el('button', 'btn btn-primary house-tool', '🍳 요리하기');
+    cook.type = 'button';
+    cook.addEventListener('click', () => { if (ui.busy || stale()) return; ui.sel = 0; ui.msg = ''; render(); openCook({ onClose: () => { const n = document.querySelector('#house-tabs .house-tab.is-on'); if (n) { try { n.focus({ preventScroll: true }); } catch { /* 옛 브라우저 */ } } } }); });
+    t.appendChild(cook);
+  }
   if (it.id === FRAME_ID) for (const b of frameTools(it, rid)) t.appendChild(b); // 📸 🔍 크게 보기 · 🖼️ 사진 걸기/바꾸기 (v384)
   if (PLAYS[it.id]) { // 🎮 일상 행동 — 맨 앞에 놀기 단추
     const go = el('button', 'btn btn-primary house-tool', PLAYS[it.id].btn);
@@ -819,6 +827,13 @@ export const LENS_HINT = {
   bed: '👀 포켓몬 렌즈 — 침대에서 😴 낮잠 잘 때 끼어요',
   none: '👀 포켓몬 렌즈 — 침대가 있는 방에 놓아 주세요',
 };
+
+/** 🍳 조리대 가게 카드 한 줄 (v452) — 사기 전에 쓸 곳이 보이게 */
+export const KITCHEN_HINT = '놓으면 🍳 요리하기 — 냉장고 음식으로 요리해요';
+/** 먼저 가져야 할 가구가 없어 못 살 때 한 줄 (순수 · v452) — 「🍳 조리대는 🧊 냉장고가 있어야 살 수 있어요 — 🧊 냉장고부터 사요」 */
+export function needLine(d, need) {
+  return `${d.emoji} ${d.ko}${eun(d.ko)} ${need.emoji} ${need.ko}${iga(need.ko)} 있어야 살 수 있어요 — ${need.emoji} ${need.ko}부터 사요`;
+}
 
 /** 🚶 걸어가는 시간(ms) */
 const WALK_MS = 600;
@@ -1400,7 +1415,7 @@ function shopCard(it, c, pf) {
   const grow = !!growById(it.id);
   const done = c.why === 'owned' || c.why === 'max';
   const armed = ui.buyArm === it.id;
-  const b = el('button', `house-shop-item${grow ? ' is-grow' : ''}${c.why === 'short' || c.why === 'gift' || c.why === 'order' ? ' is-short' : ''}${done ? ' is-done' : ''}${armed ? ' is-arm' : ''}`);
+  const b = el('button', `house-shop-item${grow ? ' is-grow' : ''}${c.why === 'short' || c.why === 'gift' || c.why === 'order' || c.why === 'need' ? ' is-short' : ''}${done ? ' is-done' : ''}${armed ? ' is-arm' : ''}`);
   b.type = 'button';
   b.dataset.buy = it.id;
   if (paint) { const sw = el('span', 'house-shop-swatch'); sw.style.background = it.color; b.appendChild(sw); } else b.appendChild(artEl(it, 'span', 'house-shop-emoji'));
@@ -1408,6 +1423,7 @@ function shopCard(it, c, pf) {
   if (grow) b.appendChild(el('span', 'house-shop-what', it.what));
   if (PLAYS[it.id]) b.appendChild(el('span', 'house-shop-what', `놓으면 ${PLAYS[it.id].btn}`)); // 🛏️ 사기 전에 쓸 곳이 보이게 (v365)
   if (it.id === LENS_ID) b.appendChild(el('span', 'house-shop-what', LENS_HINT.shop)); // 👀 (v447)
+  if (it.id === KITCHEN_ID) b.appendChild(el('span', 'house-shop-what', KITCHEN_HINT)); // 🍳 (v452)
   b.appendChild(el('span', 'house-shop-price', priceText(it.id)));
   const have = c.have || 0;
   // 🏗️ 아직 안 산 넓히기는 💰·🔷·🔶를 각각 얼마나 모았는지 — 모자란 과목이 눈에 띄게 (차례가 안 됐으면 먼저 살 것)
@@ -1417,8 +1433,8 @@ function shopCard(it, c, pf) {
     for (const x of growProgress(pf, it.id)) prog.appendChild(el('span', x.ok ? 'is-ok' : 'is-lack', `${x.emoji} ${x.have.toLocaleString('ko-KR')}/${x.need.toLocaleString('ko-KR')}${x.ok ? ' ✔' : ''}`));
     b.appendChild(prog);
   } else {
-    const need = c.why === 'order' ? growById(c.need) : null;
-    b.appendChild(el('span', 'house-shop-have', armed ? '한 번 더 누르면 사요' : paint || grow ? (have ? '✔ 있어요' : need ? `${need.emoji} ${need.ko} 먼저` : '') : `가진 것 ${have}/${houseFurnMax(it.id)}`));
+    const need = c.why === 'order' ? growById(c.need) : c.why === 'need' ? furnById(c.need) : null; // 🍳 조리대는 🧊 냉장고 먼저 (v452)
+    b.appendChild(el('span', 'house-shop-have', armed ? '한 번 더 누르면 사요' : paint || grow ? (have ? '✔ 있어요' : need ? `${need.emoji} ${need.ko} 먼저` : '') : need ? `${need.emoji} ${need.ko} 먼저` : `가진 것 ${have}/${houseFurnMax(it.id)}`));
   }
   b.addEventListener('click', () => shopTap(it.id));
   return b;
@@ -1501,8 +1517,10 @@ async function shopTap(id) {
     ui.buyArm = '';
     const why = (growById(id) && GROW_WHY[c.why]) || c.why;
     const own = why === 'max' && furnById(id) && furnById(id).max; // 💊 캡슐처럼 가구가 따로 정한 한도
+    const needD = why === 'need' ? furnById(c.need) : null; // 🍳 조리대는 🧊 냉장고를 먼저 (v452)
     ui.msg = why === 'short' ? `${name} — ${shortText(c)}가 모자라요. 배우고 다시 와요!` // shortText는 늘 "…개"로 끝난다
-      : own ? `${name}${eun(it.ko)} ${own}대까지 가질 수 있어요` : (WHY[why] || '다시 해 볼까요?');
+      : own ? `${name}${eun(it.ko)} ${own}대까지 가질 수 있어요`
+        : needD ? needLine(it, needD) : (WHY[why] || '다시 해 볼까요?');
     render();
     return;
   }

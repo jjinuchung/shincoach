@@ -14,10 +14,10 @@ const cnt = (v) => (Number.isSafeInteger(v) && v > 0 ? v : 0);
 /**
  * 집 안 자리 한 줄 (순수) — 블랙박스가 80자로 자른다 · 꼴이 틀린 값은 없는 것으로
  * @param {{tab?:string, floor?:string, shop?:string, photos?:number, drop?:boolean, panel?:string, guest?:boolean, climb?:boolean,
- *          play?:string, playGuest?:boolean, fridge?:boolean, big?:boolean, rest?:boolean}} s
+ *          play?:string, playGuest?:boolean, fridge?:boolean, cook?:boolean, big?:boolean, rest?:boolean}} s
  *   tab = 'room'|'shop'|'closet'|'album' · floor = 층 이름('1층'·'2층' — 방이 하나면 '') · shop = 'furn'|'mart' · photos = 앨범 사진 수 ·
  *   drop = 📷 앨범이 가득 차 뺄 사진을 고르는 중 · panel = 'pick'(💊 캡슐에 넣을 포켓몬) | 'evo'(✨ 깜짝 진화) · guest = 🐾 손님이 이 방에 ·
- *   climb = 계단 오르내리는 중 · play = 떠 있는 놀이 장면 id · playGuest = 손님과 하는 장면 · fridge·big·rest = 🧊 냉장고·🔍 사진 크게·💊 다 쉰 연출
+ *   climb = 계단 오르내리는 중 · play = 떠 있는 놀이 장면 id · playGuest = 손님과 하는 장면 · fridge·cook·big·rest = 🧊 냉장고·🍳 주방(v452)·🔍 사진 크게·💊 다 쉰 연출
  * @returns {string} 예) '🏠 2층 · 🐾 손님 · 🎬 🍚 밥(손님과)' · '📷 앨범 30장 · 뺄 사진 고르기'
  */
 export function houseSceneLine(s) {
@@ -38,6 +38,7 @@ export function houseSceneLine(s) {
   }
   if (typeof o.play === 'string' && o.play) parts.push(`🎬 ${PLAY_TAG[o.play] || '놀이'}${o.playGuest ? '(손님과)' : ''}`);
   if (o.fridge) parts.push('🧊 냉장고');
+  if (o.cook) parts.push('🍳 주방'); // v452
   if (o.big) parts.push('🔍 사진 크게');
   if (o.rest) parts.push('💊 다 쉰 연출');
   return parts.join(' · ');

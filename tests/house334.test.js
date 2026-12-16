@@ -17,9 +17,9 @@ const R = FIRST_ROOM;
 const prof = (items, owned) => cloneProfile({ ...emptyProfile(), items: { ...owned }, house: { started: true, seq: 9, rooms: [{ id: R, wall: '', floor: '', items }] } });
 const roomOf = (p) => houseOf(p).rooms.find((r) => r.id === R);
 const itemOf = (p, u) => roomOf(p).items.find((i) => i.u === u);
-const TURN_IDS = ['f_bed', 'f_sofa', 'f_desk', 'f_table', 'f_piano', 'f_heal'];
+const TURN_IDS = ['f_bed', 'f_sofa', 'f_desk', 'f_table', 'f_piano', 'f_heal', 'f_kitchen']; // 🍳 조리대(v452)도 바닥 두 칸 — 세로 그림을 함께 그렸다
 
-test('🔄 돌릴 수 있는 가구 = 바닥 두 칸 여섯 · 세로 그림도 그 여섯 (64×100 · turn) · 깨진 r은 가로', () => {
+test('🔄 돌릴 수 있는 가구 = 바닥 두 칸 일곱(🍳 조리대 v452) · 세로 그림도 그 일곱 (64×100 · turn) · 깨진 r은 가로', () => {
   assert.deepEqual(FURN.filter(canTurn).map((d) => d.id).sort(), [...TURN_IDS].sort());
   assert.deepEqual(Object.keys(FURN_ART_TURN).sort(), [...TURN_IDS].sort());
   for (const [id, a] of Object.entries(FURN_ART_TURN)) {

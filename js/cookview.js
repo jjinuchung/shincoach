@@ -1,0 +1,736 @@
+// 🍳 주방 화면 (v452 · 2026-12-15 진우 바람 → 아버님 「추천대로」 · 시안 → 「추천대로 진행해」)
+// 방의 조리대를 누르고 [🍳 요리하기] → 화면 가득 주방: 왼쪽 재료 줄(가진 음식 + 늘 있는 기본 재료) · 가운데 위 도구 넷 · 아래 🔪 도마 · 오른쪽 🤝 파트너
+//  ① 재료를 누르거나 도마로 끌어다 놓는다(4개까지) ② 자를 재료는 손가락으로 쓱 두 번(통째 → 반 → 조각) · 🥚는 톡
+//  ③ 도구를 누르면 손놀이 — 🍳 팬 기다렸다 위로 쓱(뒤집기) · 🍲 냄비 끓으면 빙글빙글 · 🥣 그릇 빙글빙글 · 🧊 얼음틀 꾹 눌러 붓고 아래로 쓱
+//  ④ 완성 — 표에 있는 요리는 📖 요리책에(처음이면) · 없는 조합은 나만의 요리 ⑤ 🤝 파트너에게 주기(좋아하는 맛이면 ✨ · 💗 하루 한 번)
+// 규칙·자료는 cook.js(순수), 저장은 xp.cookDone·cookGive(저장된 프로필로 한 트랜잭션) — 이 파일은 그리고 잇기만.
+// 그림판은 처음 열 때 만들어 body에 붙인다(냉장고 fridgeview와 같은 꼴 · 🏠 집 창 위) · 닫으면 안을 비운다(v451에서 배운 것 — 숨은 채 남지 않게)
+// 움직임은 끝나면 멈춘다 — 불·거품만 요리하는 동안 돌고 무대를 비우면 사라진다
+import { BOARD_MAX, FLAVORS, TOOLS, TOOL_IDS, CHOP_EN, RECIPES, ICE_COLOR, ingById, recipeById, prepOf, usableIngs, canUse, dishOf, favFlavor, hintIng, cookOf, kitchenPlaced } from './cook.js';
+import { cookDone, cookGive, getProfileSnapshot, getPartner, onProfileReload, profileLoading } from './xp.js';
+import { characterUrl, artUrl, ROSTER } from './pokemon.js';
+import { sfx, unlock as sfxUnlock } from './sfx.js';
+
+/** 기다리는 손놀이 시간(ms) — 🍳 지글지글 · 뒤집은 뒤 · 🍲 보글보글 · 🧊 꾹 누르기 · 꽁꽁 */
+export const COOK_MS = { sizzle: 1800, after: 1100, boil: 1800, pour: 900, frost: 1400 };
+/** 빙글빙글 바퀴 수 — 🍲 냄비 · 🥣 그릇 */
+export const STIR_TURNS = { pot: 1.5, bowl: 2 };
+/** 파트너 말풍선이 떠 있는 시간(ms) */
+const SAY_MS = 2200;
+/** 쓱 긋기로 치는 길이 — 칸 너비의 몫(가로) · 높이의 몫(세로) · 손가락이 이만큼 안 움직이면 누르기 */
+const CUT_W = 0.45;
+const CUT_H = 0.4;
+const TAP_PX = 12;
+/** 위·아래로 쓱 길이(px) */
+const SWIPE_PX = 45;
+/** 빙글빙글 — 가운데 둘레(도구 너비의 몫 · 여기 닿으면 셈을 새로) · 한 걸음에 이보다 크게 돈 것은 안 센다(곧은 줄로 가로지르기) */
+export const STIR_CORE = 0.07;
+export const STIR_JUMP = Math.PI / 2;
+/** 가운데 둘레를 건너는 한 걸음의 끝 — 가운데를 스치는 원은 이만큼 건너뛴다(162°) */
+export const STIR_CORE_JUMP = Math.PI * 0.9;
+/** 저은 길이로 차기 — 고리 지름(도구 너비의 몫 · css .ck-ring 왼쪽·오른쪽 14%) · 고리 둘레의 몇 배를 저으면 한 바퀴로 치나 */
+export const STIR_RING = 0.72;
+export const STIR_PATH_X = 3;
+/** 한 바퀴 판정 여유(라디안) — 점을 따라 더한 각은 소수 끝자리가 2π보다 조금 모자랄 수 있다 */
+const STIR_EPS = 1e-6;
+
+// phase: 'board' 도마 | 'cook' 손놀이 | 'done' 다 만듦 · board = [{ id, st }] (st: whole · half · piece · cracked · ready)
+// seq: 열 때·요리마다 올림(닫은 뒤 늦게 끝난 일은 버린다) · gest = 무대 손놀이 하나 · drag = 재료 끌기 · stroke = 도마 긋기 · raf = 🧊 꾹 누르기 그림 틀(닫을 때 끊는다)
+const ui = { box: null, open: false, wired: false, seq: 0, phase: 'board', board: [], tool: '', ids: [], dish: null, busy: false, lastFocus: null, onClose: null, sayT: 0, gest: null, drag: null, stroke: null, raf: 0 };
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+/** 끝 글자 받침 (없으면 0, 한글이 아니면 -1) */
+function jong(w) {
+  const c = String(w || '').slice(-1).charCodeAt(0) - 0xAC00;
+  return c < 0 || c > 11171 ? -1 : c % 28;
+}
+const eul = (w) => (jong(w) > 0 ? '을' : '를');
+const eun = (w) => (jong(w) > 0 ? '은' : '는');
+const iga = (w) => (jong(w) > 0 ? '이' : '가');
+const ro = (w) => (jong(w) > 0 && jong(w) !== 8 ? '으로' : '로');
+const ing = (id) => ingById(id) || { emoji: '', ko: '' };
+const named = (id) => `${ing(id).emoji} ${ing(id).ko}`;
+const $q = (s) => ui.box.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function say(t) { const m = $q('.ck-msg'); if (m) m.textContent = t || ''; }
+const sound = (k) => { try { sfx[k](); } catch { /* 소리는 없어도 */ } };
+
+/** 요리 그림 (순수 — 글자) — 그릇 모양 + 위에 올린 그림 · ids = 넣은 재료('items' 그림일 때) */
+export function dishArtHtml(art, ids = []) {
+  const a = art && typeof art === 'object' ? art : { v: 'plate', t: [] };
+  const tops = a.t === 'items' ? ids.slice(0, 3).map((id) => ing(id).emoji) : Array.isArray(a.t) ? a.t : [];
+  const color = (c) => (/^#[0-9a-f]{6}$/i.test(String(c)) ? c : '#ffffff');
+  return `<span class="ck-v is-${esc(a.v)}" style="--c:${color(a.c)};--tip:${color(a.tip || a.c)}">${a.om ? '<i class="ck-om"></i>' : ''}<span class="ck-tp">${tops.map((e) => `<b>${esc(e)}</b>`).join('')}</span></span>`;
+}
+
+/** 두 각의 차이를 -π ~ π로 (순수) — 빙글빙글 한 걸음 · 한 바퀴를 넘어가도 끊기지 않게 */
+export function angleStep(prev, next) {
+  let d = next - prev;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+/**
+ * 빙글빙글 한 걸음 (순수) — st = { last: 지난 각 | null, acc: 다 돈 바퀴의 각(확정), run: 지금 돌고 있는 각(아직) } · near = 가운데 둘레 안
+ *  · 한쪽으로 돈 만큼 — 앞뒤로 흔들면 도로 빠진다 (Codex 274차)
+ *  · 가운데 둘레 안의 점은 쓰지 않는다 — 들어가기 전 점과 나온 뒤 점 사이를 한 걸음으로 본다(Codex 275·277·278차) · 이 걸음만 STIR_CORE_JUMP(162°)까지:
+ *    가운데를 스치는 원은 같은 쪽으로 돈 걸음이라 그대로 세고, 가운데를 거쳐 되돌아오는 곧은 줄은 거꾸로 걸음이라 그어 둔 몫을 도로 깎는다 ·
+ *    한가운데를 곧게 가로지르는 걸음(거의 180° — 쪽을 가를 수 없다)은 크게 건너뛴 걸음
+ *  · 한 걸음에 크게 건너뛰거나 손을 떼면(stirRelease) 아직 확정 안 된 몫은 버린다 —
+ *    곧은 줄을 촘촘히 긋고 한 번에(또는 가운데를 거쳐) 휙 되돌아오기 · 긋고 떼고 다시 대기를 되풀이하면 바퀴가 되던 것 (Codex 276·278차) · 곧은 줄은 한 번에 반 바퀴도 못 돈다
+ *  · 한 바퀴를 다 돌면 확정(소수 끝자리 오차만큼 여유 — 딱 한 바퀴가 사라지지 않게 · Codex 277차) — 다 돈 바퀴는 끊겨도 남는다
+ */
+export function stirStep(st, a, near) {
+  const acc = st && Number.isFinite(st.acc) ? st.acc : 0;
+  const run = st && Number.isFinite(st.run) ? st.run : 0;
+  const last = st && Number.isFinite(st.last) ? st.last : null;
+  if (near) return { last, acc, run, skip: last !== null }; // 가운데 둘레 안의 점은 안 쓴다 — 기준 각은 들어가기 전 그대로
+  if (last === null) return { last: a, acc, run, skip: false };
+  const d = angleStep(last, a);
+  if (Math.abs(d) > (st.skip ? STIR_CORE_JUMP : STIR_JUMP)) return { last: a, acc, run: 0, skip: false };
+  const r = run + d;
+  return Math.abs(r) >= Math.PI * 2 - STIR_EPS ? { last: a, acc: acc + r, run: 0, skip: false } : { last: a, acc, run: r, skip: false };
+}
+/** 손을 뗌 (순수) — 다 돈 바퀴만 남긴다 */
+export function stirRelease(st) {
+  return { last: null, acc: st && Number.isFinite(st.acc) ? st.acc : 0, run: 0, skip: false };
+}
+/** 지금까지 돈 각 (순수 · 진행 막대와 끝 판정) — 확정 + 지금 돌고 있는 것 */
+export const stirTurned = (st) => Math.abs((st && Number.isFinite(st.acc) ? st.acc : 0) + (st && Number.isFinite(st.run) ? st.run : 0));
+/** 다 저었나 (순수) — 한 바퀴 판정과 같은 여유(딱 두 바퀴가 소수 끝자리로 모자라지 않게 · Codex 278차) */
+export const stirDone = (st, need) => stirTurned(st) >= need - STIR_EPS;
+/**
+ * 빙글빙글 진행 (순수 · 0~1) — 원으로 돈 몫과, 어떤 모양으로든 저은 길이(path/pathNeed) 가운데 큰 쪽 ·
+ * 가운데 한 점 둘레의 각으로는 「진짜 원」을 다 가를 수 없어(가운데를 스치는 원 · 가운데를 지나는 줄 — Codex 274~279차)
+ * 원으로 저으면 빨리 차고, 다른 모양이어도 세 배쯤 저으면 찬다(실패 없음 · 받는 것은 💗 하루 한 번뿐이라 빨리 끝내도 이득이 없다)
+ */
+export function stirProgress(st, need, path, pathNeed) {
+  const turned = need > 0 ? (stirDone(st, need) ? 1 : stirTurned(st) / need) : 1;
+  const walked = pathNeed > 0 && Number.isFinite(path) ? path / pathNeed : 0;
+  return Math.min(1, Math.max(turned, walked));
+}
+/** 다 만든 요리 한 줄 (순수) — 표에 있는 요리면 「○○ 완성!」 · 나만의 요리면 다른 도구도 해 보자고 */
+export const doneLine = (dish) => (dish && dish.recipe ? `${dish.ko} 완성!` : '요리책엔 없는 조합이에요 — 다른 도구로도 해 볼까요?');
+/** 못 만든 요리 힌트 (순수) — 「🍓 딸기가 들어가요」 · 아직 없는 재료면 「· 🛒 마트」 · 과일만/채소만 요리 */
+export function hintLine(r, items) {
+  if (!r) return '';
+  if (r.any) return r.any === 'fruit' ? '🍎 과일만 여러 가지' : '🥕 채소만 여러 가지';
+  const h = hintIng(r, items);
+  const g = ing(h.id);
+  return `${g.emoji} ${g.ko}${iga(g.ko)} 들어가요${h.shop ? ' · 🛒 마트' : ''}`;
+}
+/** 저장이 안 됐을 때 말 */
+export const COOK_WHY = {
+  nokitchen: '🍳 조리대가 방에 없어요 — 조리대를 방에 놓고 다시 열어요',
+  none: '도마의 재료가 🧺 내 음식에 없어요 — 다른 화면에서 버렸나 봐요',
+  nopal: '🤝 파트너가 있어야 줄 수 있어요',
+  bad: '다시 해 볼까요?',
+  save: '저장이 안 됐어요 — 다시 해 볼까요?',
+};
+
+// ───────────────────── 판 만들기 · 열기 · 닫기 ─────────────────────
+
+function ensureBox() {
+  if (ui.box) return ui.box;
+  let box = document.getElementById('kitchen');
+  if (!box) {
+    box = el('div', 'ck');
+    box.id = 'kitchen';
+    box.hidden = true;
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', '주방');
+    box.innerHTML = '<div class="ck-card"><div class="ck-head"><span class="ck-title">🍳 주방</span>'
+      + '<button type="button" class="btn ck-bookbtn">📖 요리책</button>'
+      + '<button type="button" class="btn btn-icon ck-x" aria-label="닫기">✕</button></div>'
+      + '<div class="ck-body"><div class="ck-strip" aria-label="재료"></div>'
+      + `<div class="ck-main"><div class="ck-tools"></div><div class="ck-board"><span class="ck-en">${CHOP_EN}</span><span class="ck-bl">🔪 도마</span>`
+      + '<div class="ck-slots"></div><svg class="ck-trail is-off" aria-hidden="true"><polyline points=""></polyline></svg><span class="ck-knife" hidden>🔪</span></div>'
+      + '<div class="ck-stage" hidden></div></div>'
+      + '<div class="ck-pal"><p class="ck-bubble" hidden></p><img class="ck-palimg" alt="" draggable="false"><span class="ck-pn"></span><span class="ck-pf"></span></div></div>'
+      + '<div class="ck-foot"><p class="ck-msg" aria-live="polite"></p></div>'
+      + '<div class="ck-book" hidden></div><div class="ck-done" hidden></div></div>';
+    document.body.appendChild(box);
+  }
+  ui.box = box;
+  $q('.ck-x').addEventListener('click', () => closeCook());
+  $q('.ck-bookbtn').addEventListener('click', () => openBook());
+  wireStrip();
+  wireBoard();
+  wireStage();
+  $q('.ck-tools').addEventListener('click', (e) => { const b = e.target.closest('.ck-tool'); if (b) onTool(b.dataset.t); });
+  $q('.ck-slots').addEventListener('click', (e) => { const b = e.target.closest('.ck-rm'); if (b) onRemove(Number(b.dataset.i)); });
+  $q('.ck-book').addEventListener('click', onBookTap);
+  $q('.ck-done').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.do === 'give') onGive(); else if (b && b.dataset.do === 'again' && !ui.busy) backToBoard('왼쪽에서 재료를 골라 도마에 올려요.'); }); // 주는 중(저장 중)엔 다시 만들기를 받지 않는다 (Codex 274차)
+  if (!ui.wired) {
+    ui.wired = true;
+    // ⌨️ Esc는 창 전체에서 · 초점은 덮개 안에 가둔다(뒤 🏠 집 창 단추로 빠지지 않게 — 냉장고와 같음)
+    window.addEventListener('keydown', (e) => { if (ui.open && e.key === 'Escape') { e.preventDefault(); closeCook(); } });
+    document.addEventListener('focusin', (e) => { if (ui.open && ui.box && !ui.box.contains(e.target)) focusOn('.ck-x'); });
+    // 다른 창에서 돌아와 다시 읽으면 재료 줄·요리책·파트너를 새로 그린다 · 조리대가 방에서 서랍으로 갔으면 닫는다
+    onProfileReload(() => {
+      if (!ui.open) return;
+      if (!kitchenPlaced(getProfileSnapshot())) { closeCook(); return; }
+      drawStrip();
+      drawPal();
+      if (ui.phase === 'board') { ui.board = ui.board.filter((it) => canUse(getProfileSnapshot().items, it.id)); drawBoard(); }
+      if (ui.phase === 'done') { const db = $q('.ck-db'); if (db) db.innerHTML = doneButtons(); } // 다른 창에서 파트너를 바꿨으면 받는 이름도 (Codex 274차)
+      if (!$q('.ck-book').hidden) drawBook();
+    });
+  }
+  return box;
+}
+function focusOn(sel) {
+  const n = ui.box && ui.box.querySelector(sel);
+  if (n) { try { n.focus({ preventScroll: true }); } catch { /* 옛 브라우저 */ } }
+}
+
+/** 🍳 주방 열기 — opts.onClose = 닫을 때 (집 화면이 초점을 돌려받는다) */
+export function openCook(opts = {}) {
+  ensureBox();
+  if (ui.open) return;
+  ui.open = true;
+  ui.seq += 1;
+  ui.busy = false;
+  ui.phase = 'board';
+  ui.board = [];
+  ui.gest = null;
+  ui.onClose = opts.onClose || null;
+  ui.lastFocus = document.activeElement;
+  ui.box.hidden = false;
+  drawStrip();
+  drawTools();
+  drawBoard();
+  drawPal();
+  say('왼쪽 재료를 누르거나 도마로 끌어다 놓아요.');
+  focusOn('.ck-x');
+}
+
+/** 닫기 — 집을 닫을 때도(houseview.closeHouse) · 요리책은 저장된 대로 · 안을 비운다 */
+export function closeCook() {
+  if (!ui.open) return;
+  ui.open = false;
+  ui.seq += 1;
+  ui.busy = false;
+  ui.gest = null;
+  ui.stroke = null;
+  cancelAnimationFrame(ui.raf);
+  ui.raf = 0;
+  if (ui.drag && ui.drag.ghost) ui.drag.ghost.remove();
+  ui.drag = null;
+  clearTimeout(ui.sayT);
+  ui.box.hidden = true;
+  for (const s of ['.ck-strip', '.ck-tools', '.ck-slots', '.ck-stage', '.ck-book', '.ck-done']) $q(s).innerHTML = '';
+  $q('.ck-stage').hidden = true;
+  $q('.ck-book').hidden = true;
+  $q('.ck-done').hidden = true;
+  $q('.ck-bubble').hidden = true;
+  $q('.ck-palimg').removeAttribute('src');
+  ui.phase = 'board';
+  ui.board = [];
+  const back = ui.lastFocus;
+  ui.lastFocus = null;
+  if (back && back.isConnected) { try { back.focus({ preventScroll: true }); } catch { /* 옛 브라우저 */ } }
+  const cb = ui.onClose;
+  ui.onClose = null;
+  if (cb) cb();
+}
+
+export function isCookOpen() {
+  return ui.open;
+}
+
+// ───────────────────── 재료 줄 ─────────────────────
+
+function drawStrip() {
+  if (profileLoading()) return;
+  const { foods, base } = usableIngs(getProfileSnapshot().items);
+  const btn = (id, isBase) => `<button type="button" class="ck-fi${isBase ? ' is-base' : ''}" data-id="${esc(id)}" aria-label="${esc(ing(id).ko)} 도마에 올리기"><span class="ck-fe">${esc(ing(id).emoji)}</span><span class="ck-fn">${esc(ing(id).ko)}</span></button>`;
+  $q('.ck-strip').innerHTML = `<p class="ck-sl">🧊 냉장고에서</p>${foods.length ? `<div class="ck-sg">${foods.map((id) => btn(id)).join('')}</div>` : '<p class="ck-none">🥕 마트에서 음식을 사 오면 더 많이 만들 수 있어요</p>'}`
+    + `<p class="ck-sl">늘 있어요</p><div class="ck-sg">${base.map((id) => btn(id, true)).join('')}</div>`;
+}
+function wireStrip() {
+  const strip = $q('.ck-strip');
+  strip.addEventListener('pointerdown', (e) => {
+    const fi = e.target.closest('.ck-fi');
+    if (!fi || ui.phase !== 'board') return;
+    ui.drag = { id: fi.dataset.id, x0: e.clientX, y0: e.clientY, pid: e.pointerId, ghost: null };
+    try { fi.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ }
+  });
+  strip.addEventListener('pointermove', (e) => {
+    const d = ui.drag;
+    if (!d || e.pointerId !== d.pid) return;
+    if (!d.ghost && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 10) {
+      d.ghost = el('div', 'ck-ghost', ing(d.id).emoji);
+      ui.box.appendChild(d.ghost);
+    }
+    if (d.ghost) { d.ghost.style.left = `${e.clientX}px`; d.ghost.style.top = `${e.clientY}px`; }
+  });
+  const end = (e, cancel) => {
+    const d = ui.drag;
+    if (!d || e.pointerId !== d.pid) return;
+    ui.drag = null;
+    if (!d.ghost) { if (!cancel) addItem(d.id); return; } // 누르기 = 올리기
+    d.ghost.remove();
+    if (cancel) return;
+    const r = $q('.ck-board').getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) addItem(d.id);
+    else say('도마 위에 놓아요.');
+  };
+  strip.addEventListener('pointerup', (e) => end(e, false));
+  strip.addEventListener('pointercancel', (e) => end(e, true));
+  // ⌨️ 키보드(Enter·Space)는 click만 온다(detail 0) — 손가락 누르기는 위에서 올렸다
+  strip.addEventListener('click', (e) => { const fi = e.target.closest('.ck-fi'); if (fi && e.detail === 0) addItem(fi.dataset.id); });
+}
+
+const mk = (id) => ({ id, st: prepOf(id) ? 'whole' : 'ready' });
+const ready = (it) => (prepOf(it.id) === 'cut' ? it.st === 'piece' : prepOf(it.id) === 'crack' ? it.st === 'cracked' : true);
+const allReady = () => ui.board.length > 0 && ui.board.every(ready);
+const READY_LINE = '준비 끝! 위에서 도구를 골라요 — 🥣 섞기 · 🍳 굽기 · 🍲 끓이기 · 🧊 얼리기';
+
+function addItem(id) {
+  if (ui.phase !== 'board' || !ui.open) return;
+  const g = ing(id);
+  if (!canUse(getProfileSnapshot().items, id)) { say(`🛒 마트에서 ${g.ko}${eul(g.ko)} 사 와요.`); return; }
+  if (ui.board.some((x) => x.id === id)) { say(`${named(id)}${eun(g.ko)} 벌써 도마에 있어요.`); return; }
+  if (ui.board.length >= BOARD_MAX) { say('도마가 꽉 찼어요 — ✕로 하나 내리고 올려요.'); return; }
+  ui.board.push(mk(id));
+  sound('plop');
+  drawBoard();
+  if (allReady()) { say(`${named(id)}${eul(g.ko)} 올렸어요. ${READY_LINE}`); return; }
+  const p = prepOf(id);
+  say(p === 'cut' ? `${named(id)}${eul(g.ko)} 손가락으로 쓱 그어 잘라요.` : p === 'crack' ? '🥚 달걀은 톡 눌러 깨요.' : `${named(id)}${eul(g.ko)} 올렸어요.`);
+}
+function onRemove(i) {
+  if (ui.phase !== 'board' || !ui.board[i]) return;
+  const it = ui.board.splice(i, 1)[0];
+  drawBoard();
+  say(`${named(it.id)}${eul(ing(it.id).ko)} 내렸어요.`);
+}
+
+// ───────────────────── 도마 ─────────────────────
+
+function pieces(it) {
+  const e = esc(ing(it.id).emoji);
+  if (it.st === 'half') return `<span class="ck-pc is-h1">${e}</span><span class="ck-pc is-h2">${e}</span>`;
+  if (it.st === 'piece') return [1, 2, 3, 4].map((q) => `<span class="ck-pc is-q${q}">${e}</span>`).join('');
+  if (it.st === 'cracked') return `<span class="ck-yolk"></span><span class="ck-pc is-eb">${e}</span><span class="ck-pc is-et">${e}</span>`;
+  return `<span class="ck-pc">${e}</span>`;
+}
+function tagOf(it) {
+  if (ready(it)) return '<span class="ck-tag is-ok">✓ 준비</span>';
+  if (prepOf(it.id) === 'crack') return '<span class="ck-tag">톡 눌러 깨요</span>';
+  return `<span class="ck-tag">${it.st === 'half' ? '한 번 더 쓱!' : '쓱 그어 잘라요'}</span>`;
+}
+function drawBoard() {
+  const slots = [];
+  for (let i = 0; i < BOARD_MAX; i++) {
+    const it = ui.board[i];
+    slots.push(it
+      ? `<div class="ck-slot" data-i="${i}"><div class="ck-it is-${it.st}">${pieces(it)}</div>${tagOf(it)}<button type="button" class="ck-rm" data-i="${i}" aria-label="${esc(ing(it.id).ko)} 내리기">✕</button></div>`
+      : '<div class="ck-slot is-empty" aria-hidden="true">+</div>');
+  }
+  $q('.ck-slots').innerHTML = slots.join('');
+  $q('.ck-tools').classList.toggle('is-ready', allReady() && ui.phase === 'board');
+}
+
+function wireBoard() {
+  const board = $q('.ck-board');
+  const trail = $q('.ck-trail');
+  const knife = $q('.ck-knife');
+  const local = (e) => { const r = board.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const addPt = (e) => {
+    const s = ui.stroke;
+    const [x, y] = local(e);
+    s.pts.push(`${Math.round(x)},${Math.round(y)}`);
+    if (s.pts.length > 18) s.pts.shift();
+    trail.firstElementChild.setAttribute('points', s.pts.join(' '));
+    knife.hidden = false;
+    knife.style.left = `${x}px`;
+    knife.style.top = `${y}px`;
+  };
+  board.addEventListener('pointerdown', (e) => {
+    if (ui.phase !== 'board' || e.target.closest('.ck-rm')) return;
+    const slot = e.target.closest('.ck-slot[data-i]');
+    ui.stroke = { pid: e.pointerId, pts: [], moved: 0, box: {}, done: new Set(), tapI: slot ? Number(slot.dataset.i) : -1, last: [e.clientX, e.clientY] };
+    try { board.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ }
+    trail.setAttribute('viewBox', `0 0 ${board.clientWidth} ${board.clientHeight}`);
+    trail.classList.remove('is-off');
+    addPt(e);
+  });
+  board.addEventListener('pointermove', (e) => {
+    const s = ui.stroke;
+    if (!s || e.pointerId !== s.pid || ui.phase !== 'board') return;
+    s.moved += Math.hypot(e.clientX - s.last[0], e.clientY - s.last[1]);
+    s.last = [e.clientX, e.clientY];
+    addPt(e);
+    for (const sl of $q('.ck-slots').querySelectorAll('.ck-slot[data-i]')) {
+      const i = Number(sl.dataset.i);
+      const it = ui.board[i];
+      if (!it || s.done.has(i) || prepOf(it.id) !== 'cut' || it.st === 'piece') continue;
+      const r = sl.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) continue;
+      const b = s.box[i] || (s.box[i] = { x0: e.clientX, x1: e.clientX, y0: e.clientY, y1: e.clientY });
+      b.x0 = Math.min(b.x0, e.clientX); b.x1 = Math.max(b.x1, e.clientX);
+      b.y0 = Math.min(b.y0, e.clientY); b.y1 = Math.max(b.y1, e.clientY);
+      if (b.x1 - b.x0 >= r.width * CUT_W || b.y1 - b.y0 >= r.height * CUT_H) { s.done.add(i); cutAt(i); }
+    }
+  });
+  const end = (e) => {
+    const s = ui.stroke;
+    if (!s || e.pointerId !== s.pid) return;
+    ui.stroke = null;
+    trail.classList.add('is-off');
+    knife.hidden = true;
+    if (s.moved > TAP_PX || s.tapI < 0 || ui.phase !== 'board') return;
+    const it = ui.board[s.tapI];
+    if (!it) return;
+    if (prepOf(it.id) === 'crack' && it.st === 'whole') {
+      it.st = 'cracked';
+      sound('plop');
+      drawBoard();
+      say(allReady() ? `톡! 🥚 달걀을 깼어요. ${READY_LINE}` : '톡! 🥚 달걀을 깼어요.');
+      return;
+    }
+    if (prepOf(it.id) === 'cut' && it.st !== 'piece') say(`누르지 말고, ${ing(it.id).emoji} 위를 손가락으로 쓱 그어요 ↔️`);
+  };
+  board.addEventListener('pointerup', end);
+  board.addEventListener('pointercancel', end);
+}
+function cutAt(i) {
+  const it = ui.board[i];
+  it.st = it.st === 'whole' ? 'half' : 'piece';
+  sound('tick');
+  drawBoard();
+  if (it.st === 'half') { say(`싹둑! ${ing(it.id).emoji} 반으로 — 한 번 더 쓱!`); return; }
+  say(allReady() ? `싹둑! ${named(it.id)} 다 잘랐어요. ${READY_LINE}` : `싹둑! ${named(it.id)} 다 잘랐어요.`);
+}
+
+// ───────────────────── 도구 · 손놀이 ─────────────────────
+
+const TOOL_SVG = {
+  pan: '<ellipse cx="52" cy="46" rx="40" ry="22" fill="#2f3640"/><ellipse cx="52" cy="43" rx="34" ry="17" fill="#4b5563"/><rect x="88" y="38" width="30" height="9" rx="4.5" fill="#2f3640"/>',
+  pot: '<rect x="18" y="24" width="84" height="46" rx="10" fill="#c7d0d9" stroke="#7b8794" stroke-width="3"/><ellipse cx="60" cy="25" rx="42" ry="8" fill="#8fb8de" stroke="#7b8794" stroke-width="3"/><rect x="3" y="32" width="17" height="8" rx="4" fill="#7b8794"/><rect x="100" y="32" width="17" height="8" rx="4" fill="#7b8794"/>',
+  bowl: '<path d="M12 28 Q60 104 108 28 Z" fill="#ffffff" stroke="#9fb3c8" stroke-width="3"/><path d="M24 46 Q60 74 96 46" fill="none" stroke="#74c0fc" stroke-width="5"/><ellipse cx="60" cy="28" rx="48" ry="9" fill="#eef4fa" stroke="#9fb3c8" stroke-width="3"/>',
+  ice: '<rect x="10" y="16" width="100" height="52" rx="8" fill="#d0ebff" stroke="#4dabf7" stroke-width="3"/>'
+    + [18, 47, 76].map((x) => [22, 44].map((y) => `<rect class="ck-cell" x="${x}" y="${y}" width="26" height="18" rx="4" fill="#ffffff" stroke="#74c0fc" stroke-width="2"/>`).join('')).join(''),
+};
+const FIRE = '<g class="ck-fire"><rect x="14" y="92" width="92" height="8" rx="3" fill="#3b4652"/><path d="M34 92 q4 -12 8 0 z" fill="#ff922b"/><path d="M50 92 q5 -15 10 0 z" fill="#fa5252"/><path d="M68 92 q4 -12 8 0 z" fill="#ff922b"/></g>';
+const toolSvg = (t, big) => `<svg viewBox="0 0 120 ${big ? 100 : 80}" aria-hidden="true">${TOOL_SVG[t]}${big && (t === 'pan' || t === 'pot') ? FIRE : ''}</svg>`;
+
+function drawTools() {
+  $q('.ck-tools').innerHTML = TOOL_IDS.map((t) => `<button type="button" class="ck-tool" data-t="${t}" aria-label="${TOOLS[t].ko}에 넣어 ${TOOLS[t].act}">${toolSvg(t)}<span class="ck-tl">${TOOLS[t].emoji} ${TOOLS[t].ko}</span><span class="ck-en">${TOOLS[t].en}</span></button>`).join('');
+  $q('.ck-tools').classList.toggle('is-ready', allReady() && ui.phase === 'board');
+}
+function onTool(t) {
+  if (ui.phase !== 'board' || !TOOLS[t]) return;
+  sfxUnlock();
+  if (!ui.board.length) { say('먼저 왼쪽에서 재료를 도마에 올려요.'); return; }
+  const i = ui.board.findIndex((x) => !ready(x));
+  if (i >= 0) {
+    const it = ui.board[i];
+    say(prepOf(it.id) === 'crack' ? '🥚 달걀을 먼저 톡 눌러 깨요!' : `${named(it.id)}${eul(ing(it.id).ko)} 먼저 쓱 그어 잘라요!`);
+    const n = $q(`.ck-slot[data-i="${i}"] .ck-it`);
+    if (n) { n.classList.remove('is-wig'); void n.offsetWidth; n.classList.add('is-wig'); }
+    return;
+  }
+  cook(t);
+}
+
+function wireStage() {
+  const st = $q('.ck-stage');
+  st.addEventListener('pointerdown', (e) => { if (!ui.gest) return; try { st.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } ui.gest.down(e); });
+  st.addEventListener('pointermove', (e) => { if (ui.gest) ui.gest.move(e); });
+  st.addEventListener('pointerup', (e) => { if (ui.gest) ui.gest.up(e); });
+  st.addEventListener('pointercancel', (e) => { if (ui.gest) ui.gest.up(e); });
+}
+function setBar(p, ms) {
+  const b = $q('.ck-bar i');
+  if (!b) return;
+  b.style.transition = ms ? `width ${ms}ms linear` : 'none';
+  b.style.width = `${Math.max(0, Math.min(100, p * 100))}%`;
+}
+async function fill(ms) {
+  setBar(0);
+  const b = $q('.ck-bar i');
+  if (b) void b.offsetWidth;
+  setBar(1, ms);
+  await wait(ms);
+}
+const guide = (t) => { const g = $q('.ck-guide'); if (g) g.textContent = t; };
+/** 위(-1)·아래(1)로 쓱 */
+function waitSwipe(dir) {
+  return new Promise((res) => {
+    let y0 = null;
+    ui.gest = {
+      down: (e) => { y0 = e.clientY; },
+      move: (e) => { if (y0 === null) return; const dy = e.clientY - y0; if ((dir < 0 && dy < -SWIPE_PX) || (dir > 0 && dy > SWIPE_PX)) { y0 = null; ui.gest = null; res(); } },
+      up: () => { y0 = null; },
+    };
+  });
+}
+/** 빙글빙글 — 도구 가운데를 돌아간 각도를 모은다(어느 쪽으로 돌아도) · 가운데 바로 위 흔들기는 안 센다 */
+function waitStir(turns) {
+  const sv = $q('.ck-sv');
+  const sf = $q('.ck-sf');
+  const sp = $q('.ck-spoon');
+  const stage = $q('.ck-stage');
+  const need = turns * Math.PI * 2;
+  return new Promise((res) => {
+    let st = { last: null, acc: 0, run: 0, skip: false };
+    let held = false;
+    // 🛟 어떤 모양으로든 오래 저으면 찬다 — 손가락이 움직인 길이(px)가 고리 둘레 × 바퀴 수 × STIR_PATH_X (실패 없음 · Codex 279차)
+    let path = 0;
+    let xy = null;
+    const pathNeed = () => turns * Math.PI * sv.getBoundingClientRect().width * STIR_RING * STIR_PATH_X;
+    // 도구 가운데를 둘러싼 각 · 가운데 둘레 안인가
+    const at = (e) => {
+      const r = sv.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height * 0.35;
+      return [Math.atan2(e.clientY - cy, e.clientX - cx), Math.hypot(e.clientX - cx, e.clientY - cy) < r.width * STIR_CORE];
+    };
+    const spoon = (e) => { const r = stage.getBoundingClientRect(); sp.hidden = false; sp.style.left = `${e.clientX - r.left}px`; sp.style.top = `${e.clientY - r.top}px`; };
+    ui.gest = {
+      down: (e) => { const [a, near] = at(e); st = { ...stirRelease(st), last: near ? null : a }; held = true; xy = [e.clientX, e.clientY]; spoon(e); },
+      move: (e) => {
+        if (!held) return;
+        spoon(e);
+        const [a, near] = at(e);
+        st = stirStep(st, a, near);
+        if (xy) path += Math.hypot(e.clientX - xy[0], e.clientY - xy[1]);
+        xy = [e.clientX, e.clientY];
+        sf.style.transform = `rotate(${Math.round(((st.acc + st.run) * 180) / Math.PI + path * 0.2)}deg)`;
+        const p = stirProgress(st, need, path, pathNeed());
+        setBar(p);
+        if (p >= 1) { ui.gest = null; sp.hidden = true; res(); }
+      },
+      up: () => { st = stirRelease(st); held = false; xy = null; sp.hidden = true; setBar(stirProgress(st, need, path, pathNeed())); },
+    };
+  });
+}
+/** 꾹 누르고 있기 — 뗐다 다시 누르면 이어서 · 칸이 차례로 찬다 */
+function waitHold(ms, color) {
+  const cells = [...$q('.ck-sv').querySelectorAll('.ck-cell')];
+  return new Promise((res) => {
+    let t0 = null;
+    let got = 0;
+    const seq = ui.seq;
+    // 그림 틀은 제 차례·제 손놀이일 때만 — 닫았다 다시 연 뒤 늦게 온 틀이 새 손놀이를 지우지 않게 (Codex 274차)
+    const g = {
+      down: () => { if (t0 !== null) return; t0 = performance.now(); ui.raf = requestAnimationFrame(tick); },
+      move: () => {},
+      up: () => { if (t0 === null) return; got += performance.now() - t0; t0 = null; cancelAnimationFrame(ui.raf); },
+    };
+    const tick = () => {
+      if (!ui.open || ui.seq !== seq || ui.gest !== g || t0 === null) return;
+      const p = (got + performance.now() - t0) / ms;
+      setBar(p);
+      cells.forEach((c, i) => c.setAttribute('fill', p >= (i + 1) / cells.length - 0.02 ? color : '#ffffff'));
+      if (p >= 1) { ui.gest = null; res(); return; }
+      ui.raf = requestAnimationFrame(tick);
+    };
+    ui.gest = g;
+  });
+}
+
+async function cook(tool) {
+  ui.phase = 'cook';
+  ui.seq += 1;
+  const seq = ui.seq;
+  const ids = ui.board.map((x) => x.id);
+  ui.tool = tool;
+  ui.ids = ids;
+  $q('.ck-tools').classList.remove('is-ready');
+  const T = TOOLS[tool];
+  const extra = tool === 'pot' ? '<span class="ck-bub" style="left:30%"></span><span class="ck-bub" style="left:52%;animation-delay:.3s"></span><span class="ck-bub" style="left:68%;animation-delay:.6s"></span>'
+    : tool === 'pan' ? '<span class="ck-sz" style="left:16%;top:16%">지글</span><span class="ck-sz" style="right:22%;top:8%;animation-delay:.35s">지글</span>' : '';
+  const st = $q('.ck-stage');
+  st.className = 'ck-stage';
+  st.innerHTML = `<div class="ck-sw"><span class="ck-en">${T.en}</span><span>${T.emoji} ${T.ko}</span></div>`
+    + `<div class="ck-sv is-${tool}"><div class="ck-svin">${toolSvg(tool, true)}${tool === 'pot' || tool === 'bowl' ? '<span class="ck-ring"></span>' : ''}`
+    + `<div class="ck-sf">${ids.map((id) => `<span>${esc(ing(id).emoji)}</span>`).join('')}</div>${extra}<span class="ck-up">⬆️</span></div>`
+    + `${tool === 'ice' ? '<div class="ck-frz">❄️ 냉동실</div>' : ''}</div>`
+    + '<p class="ck-guide" aria-live="polite"></p><div class="ck-bar"><i></i></div><span class="ck-spoon" hidden>🥄</span>';
+  st.hidden = false;
+  say('');
+  const sv = $q('.ck-sv');
+  const sf = $q('.ck-sf');
+  const alive = () => ui.open && ui.seq === seq && ui.phase === 'cook';
+  if (tool === 'pan') {
+    sv.classList.add('is-hot'); guide('지글지글… 기다려요'); await fill(COOK_MS.sizzle); if (!alive()) return;
+    sv.classList.add('is-askup'); guide('위로 쓱! 뒤집어요'); setBar(0); await waitSwipe(-1); if (!alive()) return;
+    sv.classList.remove('is-askup'); sf.classList.add('is-flip'); sound('whoosh'); guide('휙!'); await wait(600); if (!alive()) return;
+    guide('조금만 더…'); await fill(COOK_MS.after); if (!alive()) return;
+    sv.classList.remove('is-hot');
+  } else if (tool === 'pot') {
+    sv.classList.add('is-hot'); guide('보글보글… 물이 끓어요'); await fill(COOK_MS.boil); if (!alive()) return;
+    guide('🥄 빙글빙글 저어요'); setBar(0); await waitStir(STIR_TURNS.pot); if (!alive()) return;
+    sv.classList.remove('is-hot');
+  } else if (tool === 'bowl') {
+    guide('🥄 빙글빙글 섞어요'); setBar(0); await waitStir(STIR_TURNS.bowl); if (!alive()) return;
+  } else {
+    guide('얼음틀을 꾹 누르고 있으면 부어져요'); setBar(0); await waitHold(COOK_MS.pour, ICE_COLOR[ids[0]] || '#cfe8ff'); if (!alive()) return;
+    st.classList.add('is-frz'); guide('아래로 쓱! 냉동실에 쏙'); setBar(0); await waitSwipe(1); if (!alive()) return;
+    sv.classList.add('is-down'); await wait(450); if (!alive()) return;
+    sv.classList.add('is-frost'); guide('꽁꽁 얼어라…'); await fill(COOK_MS.frost); if (!alive()) return;
+  }
+  await finish(seq, tool, ids);
+}
+
+/** 다 만듦 — 표에 있는 요리면 요리책에(저장된 프로필로 · 처음일 때만 새로 실렸다고) · 그 뒤 다 만든 카드 */
+async function finish(seq, tool, ids) {
+  const dish = dishOf(tool, ids);
+  if (!dish) { backToBoard(COOK_WHY.bad); return; }
+  let isNew = false;
+  let why = '';
+  if (dish.recipe && !cookOf(getProfileSnapshot().cook).book[dish.recipe.id]) {
+    ui.busy = true;
+    let r = null;
+    try { r = await cookDone(tool, ids); } catch { r = null; } finally { if (ui.seq === seq) ui.busy = false; }
+    if (!ui.open || ui.seq !== seq) return;
+    if (r && r.ok) isNew = !!r.isNew; else why = COOK_WHY[r && r.why] || COOK_WHY.save;
+  }
+  ui.phase = 'done';
+  ui.dish = dish;
+  const pid = getPartner();
+  const d = $q('.ck-done');
+  d.innerHTML = `<div class="ck-dc"><div class="ck-da">${dishArtHtml(dish.art, ids)}</div><p class="ck-dn">${esc(dish.ko)}</p>`
+    + `${isNew ? '<p class="ck-dnew">📖 요리책에 새로 실렸어요!</p>' : dish.recipe ? '' : '<p class="ck-dnew is-mix">새로운 맛! 나만의 요리예요</p>'}`
+    + `<p class="ck-dfl">${FLAVORS[dish.fl].emoji} ${FLAVORS[dish.fl].ko}</p><div class="ck-db">${doneButtons()}</div></div>`;
+  d.hidden = false;
+  sound(isNew ? 'ding' : 'success');
+  say(why || doneLine(dish));
+  focusOn(pid ? '[data-do="give"]' : '[data-do="again"]');
+}
+
+function backToBoard(msg) {
+  ui.phase = 'board';
+  ui.seq += 1; // 하던 저장의 늦은 끝은 버린다 — 그러니 잠금도 여기서 푼다(안 풀면 주기가 영영 막혔다 · Codex 274차)
+  ui.busy = false;
+  ui.gest = null;
+  cancelAnimationFrame(ui.raf);
+  ui.raf = 0;
+  ui.board = [];
+  ui.dish = null;
+  $q('.ck-done').hidden = true;
+  $q('.ck-done').innerHTML = '';
+  const st = $q('.ck-stage');
+  st.hidden = true;
+  st.innerHTML = '';
+  st.className = 'ck-stage';
+  drawBoard();
+  if (msg) say(msg);
+}
+
+// ───────────────────── 🤝 파트너 ─────────────────────
+
+function palName(id) {
+  const r = ROSTER.find((x) => x.id === Number(id));
+  return (r && r.ko) || '파트너';
+}
+function drawPal() {
+  const pid = getPartner();
+  const img = $q('.ck-palimg');
+  const url = pid ? characterUrl(pid) || artUrl(pid) : '';
+  if (url) { img.src = url; img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; }
+  $q('.ck-pn').textContent = pid ? palName(pid) : '';
+  if (!pid || profileLoading()) { $q('.ck-pf').textContent = ''; return; }
+  const f = FLAVORS[favFlavor(pid)];
+  $q('.ck-pf').textContent = cookOf(getProfileSnapshot().cook).fav[String(pid)] ? `좋아하는 맛: ${f.emoji} ${f.ko}` : '좋아하는 맛: ❓';
+}
+function pop(t, left, top) {
+  const s = el('span', 'ck-pop', t);
+  s.style.left = left;
+  s.style.top = top;
+  $q('.ck-pal').appendChild(s);
+  setTimeout(() => s.remove(), 1500);
+}
+
+/** 완성 카드 단추 줄 — 지금 파트너 이름으로(다시 읽으면 다시 그린다) · 파트너가 없으면 다시 만들기만 */
+function doneButtons() {
+  const pid = getPartner();
+  return `${pid ? `<button type="button" class="btn btn-primary" data-do="give">🤝 ${esc(palName(pid))}에게 주기</button>` : ''}<button type="button" class="btn" data-do="again">다시 만들기</button>`;
+}
+async function onGive() {
+  if (ui.phase !== 'done' || ui.busy || !ui.dish) return;
+  const seq = ui.seq;
+  const dish = ui.dish;
+  ui.busy = true;
+  let r = null;
+  try { r = await cookGive(ui.tool, ui.ids); } catch { r = null; } finally { if (ui.seq === seq) ui.busy = false; }
+  if (!ui.open || ui.seq !== seq) return;
+  if (!r || !r.ok) { say(COOK_WHY[r && r.why] || COOK_WHY.save); return; }
+  const pal = palName(r.mon);
+  const img = $q('.ck-palimg');
+  img.classList.remove('is-hop'); void img.offsetWidth; img.classList.add('is-hop');
+  const bub = $q('.ck-bubble');
+  bub.textContent = r.star ? '✨ 최고야! 이 맛 제일 좋아!' : '냠냠, 맛있다!';
+  bub.classList.toggle('is-star', r.star);
+  bub.hidden = false;
+  clearTimeout(ui.sayT);
+  ui.sayT = setTimeout(() => { if (ui.box) $q('.ck-bubble').hidden = true; }, SAY_MS);
+  if (r.star) { sound('twinkle'); pop('✨', '12%', '38%'); pop('✨', '70%', '30%'); }
+  if (r.heart) pop('💗 +1', '30%', '24%');
+  drawPal();
+  const line = r.known ? `${pal}${eun(pal)} ${FLAVORS[r.fl].emoji} ${FLAVORS[r.fl].ko}${eul(FLAVORS[r.fl].ko)} 좋아해요!` : '';
+  backToBoard(`${dish.ko}${eul(dish.ko)} ${pal}에게 줬어요.${line ? ` ${line}` : ''}`);
+}
+
+// ───────────────────── 📖 요리책 ─────────────────────
+
+function drawBook() {
+  const pf = getProfileSnapshot();
+  const book = cookOf(pf.cook).book;
+  $q('.ck-book').innerHTML = `<div class="ck-bkh"><span>📖 요리책</span><button type="button" class="btn" data-do="close">닫기</button></div><div class="ck-bkb">${TOOL_IDS.map((t) => `<section class="ck-bks is-${t}"><h3>${TOOLS[t].emoji} ${TOOLS[t].ko} <span class="ck-en">${TOOLS[t].en}</span></h3><div class="ck-bkg">${RECIPES.filter((r) => r.tool === t).map((r) => {
+    const made = !!book[r.id];
+    return `<button type="button" class="ck-bc${made ? '' : ' is-yet'}" data-r="${r.id}"><span class="ck-ba${made ? '' : ' is-sil'}">${dishArtHtml(r.art, made ? firstOf(r, pf.items) : [])}</span><span class="ck-bn">${esc(r.ko)}</span><span class="ck-bh">${made ? `${FLAVORS[r.fl].emoji} ${FLAVORS[r.fl].ko}` : esc(hintLine(r, pf.items))}</span></button>`;
+  }).join('')}</div></section>`).join('')}</div>`;
+}
+/** 다시 만들 재료 — 꼭 그 재료 · 과일만/채소만 요리는 가진 것 앞 두 가지 */
+function firstOf(r, items) {
+  if (r.need) return r.need.slice();
+  const { foods } = usableIngs(items);
+  const set = r.any === 'fruit' ? ['food_apple', 'food_banana', 'food_grape', 'food_strawberry', 'food_orange', 'food_watermelon'] : ['food_carrot', 'food_broccoli', 'food_tomato', 'food_cucumber'];
+  return foods.filter((id) => set.includes(id)).slice(0, 2);
+}
+function openBook() {
+  if (!ui.open || ui.phase === 'cook' || profileLoading()) return;
+  if (ui.phase === 'done') backToBoard();
+  drawBook();
+  $q('.ck-book').hidden = false;
+  say('만든 요리를 누르면 재료가 도마에 다시 올라와요.');
+  focusOn('.ck-book [data-do="close"]');
+}
+function closeBook(msg) {
+  $q('.ck-book').hidden = true;
+  $q('.ck-book').innerHTML = '';
+  if (msg) say(msg);
+  focusOn('.ck-bookbtn');
+}
+function onBookTap(e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.do === 'close') { closeBook('왼쪽에서 재료를 골라 도마에 올려요.'); return; }
+  const r = recipeById(b.dataset.r);
+  if (!r) return;
+  const pf = getProfileSnapshot();
+  const T = TOOLS[r.tool];
+  if (!cookOf(pf.cook).book[r.id]) { say(`${r.ko}: ${T.emoji} ${T.ko}${ro(T.ko)} 만들어요 · ${hintLine(r, pf.items)}`); return; }
+  const ids = firstOf(r, pf.items);
+  const miss = ids.find((id) => !canUse(pf.items, id));
+  if (miss || ids.length < (r.need ? r.need.length : 2)) {
+    say(miss ? `🛒 마트에서 ${named(miss)}${eul(ing(miss).ko)} 사 와야 다시 만들 수 있어요.` : `🛒 마트에서 ${r.any === 'fruit' ? '과일' : '채소'}${eul('과일')} 더 사 와야 다시 만들 수 있어요.`);
+    return;
+  }
+  ui.board = ids.map(mk);
+  closeBook();
+  drawBoard();
+  say(allReady() ? `📖 ${r.ko} 재료를 올렸어요 — ${T.emoji} ${T.ko}에 넣어요.` : `📖 ${r.ko} 재료를 올렸어요 — 손질해서 ${T.emoji} ${T.ko}에 넣어요.`);
+}

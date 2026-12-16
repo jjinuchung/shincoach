@@ -18,9 +18,9 @@ const body = (text, head) => {
   return text.slice(i, text.indexOf('\n}\n', i) + 2);
 };
 
-test('🛑 앱 판 v451 — sw.js와 같은 판', () => {
-  assert.equal(APP_VERSION, 'v451');
-  assert.match(src('sw.js'), /const CACHE_VERSION = 'v451';/);
+test('🛑 앱 판 v451부터 — sw.js와 같은 판 (판 글자는 그 판 시험이 못 박는다 — v452 kitchen452)', () => {
+  assert.ok(Number(APP_VERSION.slice(1)) >= 451, APP_VERSION);
+  assert.match(src('sw.js'), new RegExp(`const CACHE_VERSION = '${APP_VERSION}';`));
 });
 
 test('ⓐ 집 안 자리 한 줄 — 탭·층', () => {

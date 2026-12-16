@@ -72,6 +72,8 @@ export const STAIR_W = 2;
 export const FRIDGE_ID = 'f_fridge';
 /** 👀 포켓몬 렌즈 가구 id — 침대와 같은 방에 놓이면 😴 낮잠 장면에서 끼고 자고 아침에 뺀다 (v447 · homeplay.lensRoom) */
 export const LENS_ID = 'f_lens';
+/** 🍳 조리대 가구 id — 놓인 조리대를 누르면 [🍳 요리하기] → 화면 가득 주방 (v452 · cook.js · cookview.js) */
+export const KITCHEN_ID = 'f_kitchen';
 
 /**
  * 가구 — id는 'f_'로 시작 · w = 차지하는 칸(가로) · at = 'floor' 바닥 | 'wall' 벽 · group = small 소품 | furn 가구 | device 기기
@@ -111,6 +113,8 @@ export const FURN = [
   { id: 'f_pc', emoji: '💻', ko: '컴퓨터', w: 1, at: 'floor', price: 3000, stones: st(1, 2), group: 'device' },
   { id: 'f_piano', emoji: '🎹', ko: '피아노', w: 2, at: 'floor', price: 3500, stones: st(2, 2), group: 'device' },
   { id: 'f_fridge', emoji: '🧊', art: 'fridge', ko: '냉장고', w: 1, at: 'floor', price: 2500, stones: st(1, 1), group: 'device' },
+  // 🍳 조리대 (v452 · 진우 바람 → 아버님 「추천대로」) — 냉장고 음식으로 요리 · need = 이것을 가져야(서랍이어도) 살 수 있다(houseBuyCheck 'need')
+  { id: KITCHEN_ID, emoji: '🍳', art: 'kitchen', ko: '조리대', w: 2, at: 'floor', price: 2500, stones: st(1, 1), group: 'device', need: FRIDGE_ID },
   // 💊 포켓몬이 들어가 1시간 쉬는 기계 — max = 이 가구만의 한도 (furnMax)
   { id: HEAL, emoji: '💊', ko: '회복 캡슐', w: 2, at: 'floor', price: 3000, stones: st(2, 2), group: 'device', max: HEAL_MAX },
 ];
@@ -469,6 +473,8 @@ export function houseBuyCheck(profile, id) {
   if (!houseOf(profile).started) return { ok: false, why: 'gift', have };
   if ((paint || grow) && have > 0) return { ok: false, why: 'owned', have };
   if (furn && have >= furnMax(profile, id)) return { ok: false, why: 'max', have };
+  // 🍳 조리대(v452)는 🧊 냉장고를 가져야(서랍이어도) — 요리할 음식을 살 곳이 없는데 코인만 쓰지 않게 (마트와 같은 판단)
+  if (furn && furn.need && ownedOf(profile, furn.need) < 1) return { ok: false, why: 'need', have, need: furn.need };
   if (grow && grow.after && ownedOf(profile, grow.after) < 1) return { ok: false, why: 'order', have, need: grow.after };
   const cost = houseCost(id);
   const shortCoins = Math.max(0, cost.coins - (Number(profile && profile.coins) || 0));
@@ -484,7 +490,7 @@ export function houseBuyCheck(profile, id) {
 /**
  * 가구·벽지·바닥·넓히기 사기 — 💰 + 스톤 (저장된 가방으로 판정).
  * why: 'unknown' 파는 물건이 아님 · 'gift' 이사 선물 전 · 'owned' 벽지·바닥·넓히기는 이미 있음 ·
- *      'max' 가구는 houseShape().max개까지 · 'order' 넓히기 차례 · 'short' 코인·스톤이 모자람
+ *      'max' 가구는 houseShape().max개까지 · 'need' 먼저 가져야 할 가구가 없음(🍳 조리대 ← 🧊 냉장고 · v452) · 'order' 넓히기 차례 · 'short' 코인·스톤이 모자람
  */
 export function houseBuyRule(profile, id) {
   const c = houseBuyCheck(profile, id);
