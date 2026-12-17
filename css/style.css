@@ -80,6 +80,8 @@ button { font-family: inherit; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* 🏷️ 홈 제목 옆 앱 판 (v454) — 작고 옅게 · 숫자 폭 고정 */
+.home-ver { margin-left: 4px; font-size: .72rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* ===== 버튼 ===== */
 .btn {

@@ -133,6 +133,9 @@ function later() {
 
 /** 홈 띠 · 한쪽 딱지 · ⚙ 줄을 지금 상태로 — 딱지는 홈에서도 늘(홈 위에 여는 🏠 집·🎮 게임 창이 홈 띠를 가려도 보이게 · Codex 228차 P2-5) */
 function render() {
+  // 🏷️ 홈 제목 옆 앱 판 (v454) — 지금 도는 코드의 판 · 「지금 바꾸기」 뒤 다시 켜지면 새 판 번호가 된다
+  const ver = $('home-ver');
+  if (ver && ver.textContent !== APP_VERSION) ver.textContent = APP_VERSION;
   const pct = updPct(state);
   const home = $('upd-home');
   if (home) {

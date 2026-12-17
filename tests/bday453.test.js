@@ -322,8 +322,10 @@ test('🔗 화면 잇기 — 홈이 mountBday · 📊 🎂 미리 보기 카드 
   const sw = src('sw.js');
   assert.match(sw, /'\.\/js\/bday\.js'/);
   assert.match(sw, /'\.\/js\/bdayview\.js'/);
-  assert.match(sw, /const CACHE_VERSION = 'v453';/);
-  assert.match(src('js/version.js'), /export const APP_VERSION = 'v453';/);
+  // v453부터 — 다음 판이 올라가도 이 시험은 그대로 (판 번호는 새 판 시험이 박는다)
+  const ver = (t, re) => Number((re.exec(t) || [])[1]);
+  assert.ok(ver(sw, /const CACHE_VERSION = 'v(\d+)';/) >= 453);
+  assert.ok(ver(src('js/version.js'), /export const APP_VERSION = 'v(\d+)';/) >= 453);
   const css = src('css/style.css');
   for (const c of ['.bd {', '.bd-chip', '.bd-cake', '.bd-balls', '.bd-letter', '#home-bday:empty']) assert.ok(css.includes(c), c);
   assert.match(css, /prefers-reduced-motion: reduce\) \{\n\s*\.bd-bal/);

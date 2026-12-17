@@ -202,6 +202,8 @@ window.addEventListener('unhandledrejection', (e) => showError(`오류: ${(e.rea
 
 async function main() {
   try { loadHatMarks(); } catch { /* 무늬가 없어도 모자는 앞판까지 그린다 */ }
+  // 🏷️ 홈 제목 옆 앱 판을 첫 기다림보다 먼저 (v454 · Codex 284차 P2) — 뒤의 저장소 기다림(loadShiny·loadForms)이 멈춰도 판은 보이게
+  try { updView(); } catch { /* 판 글이 없어도 시작은 계속 */ }
   // 🐸 기술 그림 — 받아 둔 것을 올리고, 앱이 자리 잡은 뒤 받기(10분에 한 번까지 · 열쇠가 없으면 묻지도 않는다)
   loadFx().catch(() => 0).then(() => setTimeout(() => { syncFx().catch(() => {}); }, 8000));
   // 버튼 연결을 가장 먼저 — 뒤의 어떤 단계가 실패해도 UI는 동작해야 함
