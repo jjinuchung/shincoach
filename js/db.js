@@ -518,6 +518,8 @@ const DAILY_SUMS = ['seconds', 'speakAttempts', 'speakPass', 'puzzles', 'puzzleS
   // 🔥 국어·논술 연속 학습 · ✨ 국어·논술 오늘의 보너스 · 🔤 국어 낱말 이어 주기 판 (v329, korday.KOR_DAY) — 모두 claimDailyCount로 선점(두 창이어도 한 번 · 하루 3판)
   //   ★ korBonus(⏳ 국어 부모 추가 시간)와 다른 칸이다
   'korStreak', 'korDayBonus', 'nsDayBonus', 'korMatches',
+  // 🔥 연속 학습 하나로 (v455, fire.js) — 그날 「🔥 N!」 축하를 보였나 · claimDailyCount로 선점(두 창이어도 한 번 · 병합 maxOf라 옛 백업으로 또 보이지 않는다)
+  'fireLit',
   // 🎤 ⏭ 직접 넘김 · 3번 해 보고 넘어감 · 연속 보너스를 받은 수 (2026-10-14 v253) — 연속 보너스는 claimDailyCount로 선점(하루 상한)
   'speakSkipBtn', 'speakGaveUp', 'speakCombos',
   // 🎤 따라 말하기로 받은 🔶 수 (2026-10-15 v263) — 셈은 문장 목록 speakFirstKeys의 길이, 받기는 applySpeakStone(가방과 한 트랜잭션)
@@ -716,7 +718,17 @@ export async function applyDailyDelta(date, delta) {
   const next = mergeDailyDelta(cur, date, delta);
   store.put(next);
   await txDone(tx);
+  dailyChanged(date);
   return next;
+}
+
+/** 🔥 하루 기록이 바뀌었다고 알린다 (v455 — fireview가 듣고 불이 켜졌나 본다) · 창이 없는 곳(node 시험)에선 아무것도 안 한다 */
+function dailyChanged(date) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('shincoach:daily', { detail: { date } }));
+    }
+  } catch { /* 알림이 안 돼도 저장은 끝났다 */ }
 }
 
 /**

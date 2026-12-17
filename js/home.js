@@ -279,6 +279,8 @@ export async function renderHome(showView) {
   refreshLetter(letterBox()).catch(() => {});
   // 🎂 생일 파티 (v453) — 칩을 그리고, 생일에 처음 오면 파티를 연다 · 화면 모듈은 처음 그릴 때 불러온다(못 불러와도 홈은 그대로)
   import('./bdayview.js').then((m) => m.mountBday()).catch(() => {});
+  // 🔥 연속 학습 하나로 (v455) — 제목 옆·과목 화면 위 줄 칩 · 🎁 30일·60일 선물 칩 · 화면 모듈은 처음 그릴 때 불러온다(못 불러와도 홈은 그대로)
+  import('./fireview.js').then((m) => m.mountFire()).catch(() => {});
 }
 
 /** 영어 화면의 ← 버튼만 여기서 맡는다 (🎒·📊·🚪는 각자의 모듈이 이미 맡고 있다) */

@@ -1,7 +1,8 @@
 // 🎒 내 포켓몬(도감) 화면: 레벨·경험치·💰 코인, 잡은 포켓몬(그림·마릿수, 누르면 장식·염색), 못 잡은 포켓몬(검은 실루엣 + ???), 🛒 상점
 import { ROSTER, loadCharacters, nextUnlockLevel, unlockCountAt, subjectOf, isUltraBeast, isGiftMon } from './pokemon.js';
 import { giftShown } from './bday.js'; // 🎂 생일 선물 전설 칸은 파티에서 본 뒤에만 (v453)
-import { getLevelInfo, getProfileSnapshot, shownRarity, RARITY, RARITY_UB, RARITY_PARA, caughtKinds, streakBefore, STREAK_MIN_DONE, xpToReach, coins, getLook, inventory, getPartner, candyTotal } from './xp.js';
+import { fireState } from './fire.js'; // 🔥 과목을 합친 연속 공부 (v455 · 순수)
+import { getLevelInfo, getProfileSnapshot, shownRarity, RARITY, RARITY_UB, RARITY_PARA, caughtKinds, xpToReach, coins, getLook, inventory, getPartner, candyTotal } from './xp.js';
 import { listDaily, getMath } from './db.js';
 import { todayKey, todayDone } from './track.js';
 import { makeFigure, setFigure, itemById, STONES, FUTURE_STONES, SHINY_STONE, shinyUsesLeft, ENGLISH_STONE_SHORT } from './items.js';
@@ -144,8 +145,8 @@ export async function openPokedex(opts) {
   if (seq !== openSeq) return;
   const today = todayKey();
   const todayRec = daily.find((d) => d.date === today);
-  const todayOk = (todayRec ? todayRec.doneKeys.length : todayDone()) >= STREAK_MIN_DONE;
-  const streak = streakBefore(daily, today) + (todayOk ? 1 : 0);
+  // 🔥 과목을 합친 연속 공부 (v455 · fire.js — 홈 제목 옆과 같은 숫자) · 오늘 영어는 저장 전 문장까지
+  const streak = fireState(daily, p, today, Math.max(todayRec ? (todayRec.doneKeys || []).length : 0, todayDone())).days;
   const nextLv = nextUnlockLevel(info.level);
   const unlocked = ROSTER.filter((m) => (m.unlock || 1) <= info.level || p.caught[m.id] > 0) // 🥚 알로 얻은 잠긴 레벨의 포켓몬도 내 것 (Codex 8차 #7)
     .filter((m) => !isGiftMon(m.id) || giftShown(p, m.id)); // 🎂 생일 선물 전설(v453)은 생일 파티에서 본 뒤에만 칸이 생긴다 (그 전엔 깜짝 선물이 미리 보이지 않게)
@@ -174,7 +175,7 @@ export async function openPokedex(opts) {
   const got = (list) => list.filter((m) => p.caught[m.id] > 0).length;
   card.appendChild(el('div', 'pokedex-stats pokedex-subjects', `🎤 영어 퍼즐에서 잡아요 ${got(en)}/${en.length} · 🔢 수학에서 잡아요 ${got(ma)}/${ma.length}${ko.length ? ` · 📚 국어에서 잡아요 ${got(ko)}/${ko.length}` : ''}${ns.length ? ` · 🖊️ 논술에서 잡아요 ${got(ns)}/${ns.length}` : ''}${mu.length ? ` · 🎹 음악에서 만나요 ${got(mu)}/${mu.length}` : ''}`));
   const hint = el('div', 'pokedex-hint');
-  hint.appendChild(el('span', 'streak', streak > 0 ? `🔥 ${streak}일 연속 학습 중` : `🔥 하루 ${STREAK_MIN_DONE}문장 이상 하면 연속 학습이 시작돼요`));
+  hint.appendChild(el('span', 'streak', streak > 0 ? `🔥 ${streak}일 연속 공부 중` : '🔥 영어 20문장 · 수학 10문제 · 국어 글 한 편 · 논술 한 판 가운데 하나를 하면 불이 켜져요'));
   if (nextLv) hint.appendChild(el('span', 'unlock', `🔒 Lv.${nextLv}에 새 포켓몬 ${unlockCountAt(nextLv)}마리 — ⚡${xpToReach(nextLv) - p.xp} 남음`));
   card.appendChild(hint);
   card.appendChild(gauntletEl(p));

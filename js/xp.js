@@ -31,6 +31,7 @@ import { copyPhotos, photosOf, takePhotoRule, hangRule } from './photo.js'; // �
 import { copyGuest, arriveRule, guestPlayRule, guestNow as guestNowOf } from './guest.js'; // 🐾 손님 포켓몬 (v385 · 순수)
 import { copyCook, cookRule, cookGiveRule } from './cook.js'; // 🍳 주방 요리 (v452 · 순수)
 import { copyBday, bdaySeenRule, bdayPickRule } from './bday.js'; // 🎂 생일 파티 (v453 · 순수)
+import { fireGiftRule } from './fire.js'; // 🔥 30일·60일 선물 (v455 · 순수)
 import { moveBlocksTrip, moveStartRule, moveAnswerRule, moveSwapRule, moveEventRule, moveGiftRule, movePickRule, moveFurnRule, moveEndRule } from './moveday.js'; // 🚚 이사 대작전 (v397 — 순수)
 import { copyJourney, startRule as jrStartRule, answerRule as jrAnswerRule, swapRule as jrSwapRule, homeRule as jrHomeRule, pickRule as jrPickRule, eventRule as jrEventRule } from './journey.js'; // 🎒 포켓몬 대여행 (v341, 순수) · 구역 이벤트 (v362)
 import { copyAqua, aquaTierRule, aquaBuyRule, aquaPutRule, aquaTakeRule, aquaSlotRule } from './aquarium.js'; // 🐠 진우 아쿠아리움 (v399 — 순수)
@@ -1027,6 +1028,10 @@ export function bdaySeen(conf) {
 /** 🎂 생일 선물 고르기 (v453) — 보여 준 셋 가운데 하나 · 한 번만 (한 트랜잭션) */
 export function bdayPick(conf, mon) {
   return houseDo((p) => bdayPickRule(p, conf, mon, Date.now()));
+}
+/** 🎁 🔥 30일·60일 선물 받기 (v455) — 생일에 고르지 않은 둘 · 차례가 맞고 한 번만 (한 트랜잭션) · best = 그 생일부터 센 가장 긴 연속 */
+export function fireGift(id, step, mon, best) {
+  return houseDo((p) => fireGiftRule(p, id, step, mon, best, Date.now()));
 }
 
 /** 🐾 오늘 와 있는 손님 { mon, heart } | null (v385 — 메모리 프로필로 · 그리기용) */

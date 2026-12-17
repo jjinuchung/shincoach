@@ -259,6 +259,8 @@ export function closeBday() {
   ui.step = '';
   ui.conf = null;
   drawChip();
+  // 🔥 연속 학습(v455) — 파티에서 고른 생일 기록으로 다시 세고, 파티 때문에 미룬 「🔥 N!」 축하를 이제 (🔍 Codex 286차 P2)
+  import('./fireview.js').then((m) => m.fireKick()).catch(() => {});
   const back = ui.lastFocus;
   ui.lastFocus = null;
   const cb = ui.onClose;

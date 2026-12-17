@@ -3,7 +3,8 @@
 // 🔥 연속 학습 — 국어·논술을 합쳐 하나. 공부한 날 = 국어 글 한 편(다시 읽기·🎧 듣기 카드 포함)이나 논술 한 판(⭐ 연습 포함)을 끝낸 날
 //    🔤 낱말·🧩 퍼즐만 한 날은 치지 않는다(글·논술 쪽으로 이끌려고) · 그날 처음 끝냈을 때 한 번 — daily.korStreak를 claimDailyCount로 선점(두 창이어도 한 번)
 //    얼마는 영어와 같다: xp.streakBonus ⚡ 10 → 15 → … 40 · items.streakCoins 💰 5 → 10 → … 50
-//    끝 화면 한 줄만 — 끊겨도 아무 말 없음 · 영어의 "어제 안 하면 HP 깎기"는 없음 · 목록·홈에 날 수를 띄우지 않음(압박하는 셈 금지)
+//    끝 화면 한 줄만 — 끊겨도 아무 말 없음 · 영어의 "어제 안 하면 HP 깎기"는 없음 · 목록·홈에 국어 날 수를 따로 띄우지 않음(압박하는 셈 금지)
+//    v455(아버님 「화면 위에 🔥와 연속 날 수」)부터 보이는 날 수는 과목을 합친 🔥 하나(fire.js) — 이 칸(korStreak)은 ⚡·💰 보너스를 하루 한 번 잡는 데만
 //    지난날: 하루 기록(korReads v314 · nsRounds v327 · korStreak) + 프로필의 읽은 기록 줄(korReads — 최근 120줄)·논술 보상 받은 날(nonsulDay · 📰 nonsulNewsDay v428)
 // ✨ 오늘의 보너스 — 국어 카드·논술 카드 따로(mathbonus.subjectBonus — 수학·국어·논술이 그날 모두 다르다)
 //    그 과목 그날 첫 끝냄에 한 번 — daily.korDayBonus · nsDayBonus (★ korBonus는 ⏳ 국어 부모 추가 시간 칸이라 쓰지 않는다)
@@ -65,12 +66,16 @@ export function profileKorDays(p) {
   return [...out];
 }
 
-/** 🔥 끝 화면 한 줄 (순수) — { days, xp, coin } → 말 · 받지 않았으면 '' */
+/**
+ * 🔥 끝 화면 한 줄 (순수) — { days, xp, coin, fire } → 말 · 받지 않았으면 ''
+ * v455부터 날 수는 과목을 합친 🔥(fire — 홈 제목 옆과 같은 숫자) · 못 셌으면(옛 꼴) 국어 날 수 · ⚡·💰 얼마는 국어 날 수로 센 그대로
+ */
 export function streakLine(s) {
   if (!s || !(s.days > 0)) return '';
-  return s.days > 1
-    ? `🔥 ${s.days}일 연속 국어·논술 공부! ⚡+${s.xp} 💰+${s.coin}`
-    : `🔥 오늘 국어·논술 공부 시작! ⚡+${s.xp} 💰+${s.coin} (내일도 하면 더 많이)`;
+  const n = s.fire > 0 ? s.fire : s.days;
+  return n > 1
+    ? `🔥 ${n}일 연속 공부! ⚡+${s.xp} 💰+${s.coin}`
+    : `🔥 오늘 불을 켰어요! ⚡+${s.xp} 💰+${s.coin} (내일도 하면 더 많이)`;
 }
 
 /** ✨ 끝 화면 한 줄 (순수) */

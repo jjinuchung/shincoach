@@ -8,6 +8,7 @@ import { streakCoins, matchCoins, COIN } from './items.js';
 import { subjectBonus } from './mathbonus.js';
 import { korGainXp } from './korxp.js';
 import { KOR_DAY, bonusField, korStreakBefore, profileKorDays } from './korday.js';
+import { fireOkDays, fireWalk } from './fire.js'; // 🔥 끝 화면 줄의 날 수 = 과목을 합친 하나 (v455 · 순수)
 import { KOR_MATCH, korMatchPool, pickKorMatch } from './kormatch.js';
 import { allWords } from './korwords.js';
 import { openMatch, closeMatch, refreshStage, shuffle } from './match.js';
@@ -36,7 +37,9 @@ export async function korDayDone(kind, opts = {}) {
       const sx = streakBonus(days);
       const sc = safe(() => gainCoins(streakCoins(days)).gained, 0);
       xp += sx;
-      out.streak = { days, xp: sx, coin: sc };
+      // 🔥 끝 화면 줄의 날 수는 과목을 합친 하나(v455 · fire.js — 홈 제목 옆과 같은 숫자) · 글 한 편·논술 한 판을 끝냈으니 오늘은 켜졌다 · ⚡·💰 얼마는 국어 날 수 그대로
+      const fire = safe(() => fireWalk(fireOkDays(list, getProfileSnapshot()), today, true).days, 0);
+      out.streak = { days, xp: sx, coin: sc, fire };
     }
   } catch { /* 못 읽었거나 저장이 막혔다 — 이번엔 줄이 없다(선점도 안 됐다) · 다음 끝냄에 다시 */ }
   // ✨ — 홈 카드가 미리 보여 준 바로 그것 · 선점한 뒤 주는 것은 하나씩 따로(하나가 실패해도 나머지는 준다, 🔍 Codex 133차 #1)

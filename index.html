@@ -22,6 +22,8 @@
     <header class="topbar">
       <!-- 🏷️ 앱 판 (v454 — 아버님 「앱에 버전 표시좀 하자」) · 지금 도는 코드의 판 · update.js render()가 APP_VERSION으로 채운다 -->
       <h1 class="topbar-title">🏫 신코치 <small id="home-ver" class="home-ver"></small></h1>
+      <!-- 🔥 연속 학습 하나로 (v455 — 아버님 「화면 위에 🔥와 연속 날 수」) · 제목 바로 옆 · 🛡️ 불씨 지킴이도 · fireview.js가 채운다 · 누르면 설명 -->
+      <button type="button" class="fire-chip" data-fire data-fire-sh aria-label="연속 공부" hidden></button>
       <button id="btn-house" class="btn btn-icon" data-open="house" aria-label="진우네 집">🏠</button>
       <!-- 🏦 포켓몬 증권시장 (v319) — 🔒 부모 설정에서 끄면 숨는다 · stockview.js -->
       <button id="btn-stock" class="btn btn-icon" data-open="stock" aria-label="포켓몬 증권시장">🏦</button>
@@ -52,6 +54,8 @@
     <header class="topbar">
       <button id="btn-math-back" class="btn btn-icon" aria-label="과목 고르기">←</button>
       <h1 class="topbar-title">🔢 신코치 수학</h1>
+      <!-- 🔥 연속 학습 (v455) — 홈과 같은 숫자 · fireview.js -->
+      <button type="button" class="fire-chip" data-fire aria-label="연속 공부" hidden></button>
       <span id="math-chip" class="level-chip math-chip">Lv.1</span>
       <!-- ⏳ 오늘 남은 시간 (2026-09-27) -->
       <button type="button" id="time-chip-math" class="time-chip" hidden></button>
@@ -67,6 +71,8 @@
     <header class="topbar">
       <button id="btn-korean-back" class="btn btn-icon" aria-label="과목 고르기">←</button>
       <h1 class="topbar-title">📚 <span class="hide-narrow">신코치 </span>국어</h1>
+      <!-- 🔥 연속 학습 (v455) — 홈과 같은 숫자 · fireview.js -->
+      <button type="button" class="fire-chip" data-fire aria-label="연속 공부" hidden></button>
       <!-- ⏳ 오늘 남은 시간 — 국어는 날마다 1시간 30분 (2026-10-11) -->
       <button type="button" id="time-chip-korean" class="time-chip" hidden></button>
       <!-- 🌿 잔잔한 음악 켜기·끄기 (v317) — calm.js -->
@@ -82,6 +88,8 @@
     <header class="topbar">
       <button id="btn-nonsul-back" class="btn btn-icon" aria-label="과목 고르기">←</button>
       <h1 class="topbar-title">🖊️ <span class="hide-narrow">신코치 </span>논술</h1>
+      <!-- 🔥 연속 학습 (v455) — 홈과 같은 숫자 · fireview.js -->
+      <button type="button" class="fire-chip" data-fire aria-label="연속 공부" hidden></button>
       <button type="button" id="time-chip-nonsul" class="time-chip" hidden></button>
       <button type="button" class="btn btn-icon" data-calm aria-label="잔잔한 음악" aria-pressed="true">🎵</button>
       <button class="btn btn-icon" data-open="pokedex" aria-label="내 포켓몬">🎒</button>
@@ -113,6 +121,8 @@
     <header class="topbar">
       <button id="btn-library-back" class="btn btn-icon" aria-label="과목 고르기">←</button>
       <h1 class="topbar-title">🎬 신코치 영어</h1>
+      <!-- 🔥 연속 학습 (v455) — 홈과 같은 숫자 · fireview.js (영상 화면은 목표 칩 🔥가 같은 숫자) -->
+      <button type="button" class="fire-chip" data-fire aria-label="연속 공부" hidden></button>
       <button type="button" id="time-chip-library" class="time-chip" hidden></button>
       <button class="btn btn-icon" data-open="pokedex" aria-label="내 포켓몬">🎒</button>
       <button class="btn btn-icon" data-open="stats" aria-label="학습 기록">📊</button>

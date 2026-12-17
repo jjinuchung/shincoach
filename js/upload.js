@@ -45,6 +45,7 @@ import { enTestDayLine } from './entest.js'; // 🎬 영어 영상 시험 하루
 import { ssokDayLine } from './ssokworld.js'; // 🌀 쏙쏙 여섯 땅 하루 한 줄 (v440 — 순수, 아무것도 import하지 않음)
 import { battleDayLine } from './ztera.js'; // ⚔️ 배틀 하루 한 줄 (Z 판 — 순수, 아무것도 import하지 않음)
 import { gameDayLine } from './gameday.js'; // 🎮 게임별 판 수 하루 한 줄 (v444 — 순수, 아무것도 import하지 않음)
+import { fireWhy, FIRE_KO } from './fire.js'; // 🔥 그날 채운 기준 (v455 — 순수, korday·bday만 import)
 import { topicById, topicLabel, topicDayText } from './essaytopic.js'; // 💡 오늘의 글감 (v388 — 순수, 아무것도 import하지 않음)
 
 export const DATA_REPO = 'jjinuchung/shincoach-data';
@@ -231,13 +232,14 @@ export function fmtMin(sec) {
  * 🏷️ verLine(있으면) = 앱 판 줄(version.versionLine — v314) — 제목 바로 아래 한 줄. 태블릿이 새 판을 받았는지 기록으로 본다
  * @param {Array<object>} days listDaily 결과 · @param {Array<{key:string, field:string, ko:string}>} places usage.PLACES
  */
-export function usageFiles(days, today, places, verLine = '') {
+export function usageFiles(days, today, places, verLine = '', fireLine = '') {
   const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
   const byDate = new Map((Array.isArray(days) ? days : []).filter((d) => d && d.date).map((d) => [d.date, d]));
   const list = Array.isArray(places) ? places : [];
   const SUBJ = [['수학', 'mathTime', 'mathBonus', 'mathExt'], ['영어', 'enTime', 'enBonus', 'enExt'], ['국어', 'korTime', 'korBonus', 'korExt'], ['음악', 'musicTime', 'musicBonus', 'musicExt']];
   // 읽는 법 — 숫자를 넘겨 읽지 않게 (🔍 Codex 81차 A·E)
-  const lines = [`🕒 앱 사용 기록 (${today}) — 머문 시간·쓴 때·앱을 연 수는 v272부터 셉니다 (그 전 날은 ⏳ 과목 시간만)`, ...(verLine ? [`🏷️ ${verLine}`] : []), '', '## 읽는 법',
+  const lines = [`🕒 앱 사용 기록 (${today}) — 머문 시간·쓴 때·앱을 연 수는 v272부터 셉니다 (그 전 날은 ⏳ 과목 시간만)`, ...(verLine ? [`🏷️ ${verLine}`] : []), ...(fireLine ? [fireLine] : []), '', '## 읽는 법',
+    '- 🔥 = 과목을 합친 연속 공부(v455) — 그날 영어 20문장 · 수학 10문제 · 국어 글 한 편 · 논술 한 판 가운데 하나면 켜짐(생일 파티를 본 해의 생일 날도) · 날마다 줄 끝 「🔥 …」 = 그날 채운 기준 · 🛡️ 불씨 지킴이 = 7일 이을 때마다 하나(둘까지) — 공부 안 한 날이 지나가면 하나를 저절로 써서 날 수를 지킴',
     '- 머문 시간 = 화면이 보이고 2분 안에 손을 댄 동안 — 영상을 보거나 긴 글을 읽으며 2분 넘게 손을 안 대면 그동안은 빠져요',
     '- 쓴 때 = 센 초가 있는 10분 칸을 이은 것 (그 칸 내내 썼다는 뜻은 아니에요)',
     '- 앱을 연 수 = 창을 새로 연 수 (내렸다 다시 올린 것은 안 셈 · 밤을 넘겨 켜 둔 날은 0일 수 있어요)',
@@ -302,6 +304,9 @@ export function usageFiles(days, today, places, verLine = '') {
     // 🎬 영어 영상 시험 (v430) — 끝낸 판·넘은 판 · 🎯 영어 잡기 기회 생김·던진 결과
     const entest = enTestDayLine(d);
     if (entest) parts.push(entest);
+    // 🔥 과목을 합친 연속 공부 (v455) — 그날 채운 기준(하루 기록으로 · 국어 옛 날·생일은 머리 줄 날 수에만)
+    const fire = fireWhy(d);
+    if (fire.length) parts.push(`🔥 ${fire.map((k) => FIRE_KO[k]).join('·')}`);
     lines.push(`- ${day.slice(5)}: ${parts.join(' · ')}`);
   }
   return [{ path: `usage/${today}.md`, text: `${lines.join('\n').trim()}\n` }];
@@ -389,7 +394,7 @@ export function unb64(s) {
  * getEnTest(있으면) = 🎬 영어 영상 시험 글(today) → english/tests.md — null이면 안 만들고, 못 만들면 이 파일만 빠진다 (v430 · enTestMdNow)
  * @param {{getMath:Function, listDaily:Function, mathReportText:Function, asksText:Function, collectTodo:Function, getKorTodo?:Function, getEnglish?:Function, getKorReport?:Function, getEnTest?:Function, usagePlaces?:Array, today:string}} o
  */
-export async function gatherFiles({ getMath, listDaily, mathReportText, asksText, collectTodo, getKorTodo, getLetterTodo, getEnglish, getKorReport, usagePlaces, getReward, getWeekly, getFamily, getFeedback, getStock, getJourney, getGrammar, getSpell, getMusic, getEnTest, uploadLog, crashLog, verLine, today }) {
+export async function gatherFiles({ getMath, listDaily, mathReportText, asksText, collectTodo, getKorTodo, getLetterTodo, getEnglish, getKorReport, usagePlaces, getReward, getWeekly, getFamily, getFeedback, getStock, getJourney, getGrammar, getSpell, getMusic, getEnTest, getFire, uploadLog, crashLog, verLine, today }) {
   const math = await getMath();
   const days = await listDaily();
   const kor = getKorTodo ? await getKorTodo() : null;
@@ -415,6 +420,8 @@ export async function gatherFiles({ getMath, listDaily, mathReportText, asksText
   const music = getMusic ? await Promise.resolve().then(() => getMusic(today)).catch(() => null) : null;
   // 🎬 영어 영상 시험(v430)도 못 만들면 빼고 나머지는 그대로
   const enTest = getEnTest ? await Promise.resolve().then(() => getEnTest(today)).catch(() => null) : null;
+  // 🔥 연속 공부 머리 줄(v455)도 못 만들면 빼고 나머지는 그대로
+  const fireLine = getFire ? await Promise.resolve().then(() => getFire(today, days || [])).catch(() => '') : '';
   return [
     ...reportFiles(math, today, math ? mathReportText(math, today, days || []) : '(수학 기록 없음)', math ? asksText(math, today) : ''), // ☀️ 줄은 하루 기록으로 (v331)
     ...essayFiles(collectTodo(days || []), today), // ✍️ 📊 "📮 고쳐 주세요"와 같은 목록·번호
@@ -423,7 +430,7 @@ export async function gatherFiles({ getMath, listDaily, mathReportText, asksText
     ...(getEnglish ? englishFiles(days, en, today) : []), // 🎤 영어 요약 (v253)
     ...(getEnglish ? libraryFiles(en, today) : []), // 📚 태블릿 영상 전체 목록 (v277)
     ...(typeof korRep === 'string' && korRep ? [{ path: `korean/${today}.md`, text: korRep }] : []), // 📚 국어 요약 (v254)
-    ...(usagePlaces ? usageFiles(days, today, usagePlaces, verLine) : []), // 🕒 앱 사용 기록 (v272) · 🏷️ 앱 판 줄 (v314)
+    ...(usagePlaces ? usageFiles(days, today, usagePlaces, verLine, typeof fireLine === 'string' ? fireLine : '') : []), // 🕒 앱 사용 기록 (v272) · 🏷️ 앱 판 줄 (v314) · 🔥 (v455)
     ...(typeof reward === 'string' && reward ? [{ path: `reward/${today}.md`, text: reward }] : []), // 🎮 보상 쪽 기록 (v278)
     ...(typeof weekly === 'string' && weekly ? [{ path: 'usage/weekly.md', text: weekly }] : []), // 📈 주간 흐름 — 📊 카드와 같은 표 (v287)
     ...(typeof family === 'string' && family ? [{ path: 'family/read.md', text: family }] : []), // 💌 한 줄 메시지 — 무엇이 왔고 언제 읽었나 (v288)
@@ -453,6 +460,13 @@ async function feedbackNow(today, days, math) {
 }
 
 /** 🏦 포켓몬 증권시장 글 (v319) — 저장된 프로필에서 · 시작 전이면 null(파일을 안 만든다) */
+/** 🔥 연속 공부 머리 줄 (v455) — 저장된 프로필 + 하루 기록 · 아버님만 보는 비공개 기록 */
+async function fireNowMd(today, days) {
+  const [{ getProfile }, fr] = await Promise.all([import('./db.js'), import('./fire.js')]);
+  const p = await getProfile();
+  return fr.fireMdLine(days, p || {}, today);
+}
+
 async function stockNow(today) {
   const [{ getProfile }, sk] = await Promise.all([import('./db.js'), import('./stock.js')]);
   const p = await getProfile();
@@ -922,7 +936,7 @@ async function sendOnce(force) {
     // 🎮 저장을 기다리는 프로필 증분도 먼저 — 보상 쪽 누적(rewardNow)이 저장된 프로필을 읽는다 (Codex 86차 B · 실패해도 그대로 올린다)
     await import('./xp.js').then((xp) => xp.flushProfile()).catch(() => {});
     const crashLog = await import('./blackbox.js').then((bb) => bb.crashLogNow(today)).catch(() => null); // 🛑 앱이 저절로 꺼진 기록(v292) — 못 만들면 이것만 빠진다
-    files = await gatherFiles({ getLetterTodo: letterTodoNow, getMath, getEnTest: enTestMdNow, listDaily, mathReportText: prog.mathReportText, asksText: ask.asksText, collectTodo: st.collectTodo, getKorTodo: korTodoNow, getEnglish: enNow, getKorReport: korReportNow, usagePlaces: usage ? usage.PLACES : undefined, crashLog, verLine, getReward: rewardNow, getWeekly: weeklyNow, getFamily: familyNow, getFeedback: feedbackNow, getStock: stockNow, getJourney: journeyNow, getGrammar: grammarNow, getSpell: spellNow, getMusic: musicNow, uploadLog: logTextNow(today), today });
+    files = await gatherFiles({ getLetterTodo: letterTodoNow, getMath, getEnTest: enTestMdNow, listDaily, getFire: fireNowMd, mathReportText: prog.mathReportText, asksText: ask.asksText, collectTodo: st.collectTodo, getKorTodo: korTodoNow, getEnglish: enNow, getKorReport: korReportNow, usagePlaces: usage ? usage.PLACES : undefined, crashLog, verLine, getReward: rewardNow, getWeekly: weeklyNow, getFamily: familyNow, getFeedback: feedbackNow, getStock: stockNow, getJourney: journeyNow, getGrammar: grammarNow, getSpell: spellNow, getMusic: musicNow, uploadLog: logTextNow(today), today });
   } catch {
     // 기기 기록을 못 읽었다 — 아무것도 안 올린다 (빈 기록으로 덮어쓰지 않게). 실패로 적어 두면 10분 뒤 다시
     const fail = { ok: false, at: Date.now(), why: '이 기기 기록을 못 읽었어요 — 잠시 뒤 다시' };

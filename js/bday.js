@@ -6,8 +6,9 @@
 //   [ { id: 'b2026', date: 'YYYY-MM-DD', name: '이름', from: '아빠·엄마', msg: '축하 글', mons: [도감 번호 셋], candles: 촛불 수 } ]
 // 그날 못 열면 BDAY_DAYS일 안에 처음 열 때 · 고르기 전에 닫았으면 선물은 기한 없이 기다린다(홈 칩)
 // 저장 profile.bday = { [id]: { seen, pick, at, date, offer, deco } } — seen·at = 처음 본·고른 때(ms) · pick = 고른 도감 번호 ·
-//   date·offer = 그해 생일과 보여 준 셋(🔥 연속 학습 v454가 생일 날을 저절로 켜고, 고르지 않은 둘을 🔥 선물로 쓴다) · deco = 🎈 생일 풍선을 줬나
-// 병합(백업): 본 때는 이른 쪽 · 고른 것은 먼저 고른 쪽(같은 때면 작은 번호) · 풍선은 준 쪽 — 어느 차례로 합쳐도 같다
+//   date·offer = 그해 생일과 보여 준 셋(🔥 연속 학습 v455 fire.js가 생일 날을 저절로 켜고, 고르지 않은 둘을 🔥 선물로 쓴다) · deco = 🎈 생일 풍선을 줬나 ·
+//   f30·f60(+…at) = 🔥 30일·60일 선물로 받은 친구(v455 · 받았을 때만 칸이 있다)
+// 병합(백업): 본 때는 이른 쪽 · 고른 것·🔥 선물은 먼저 고른 쪽(같은 때면 작은 번호) · 풍선은 준 쪽 — 어느 차례로 합쳐도 같다
 import { houseOf, furnById } from './house.js';
 
 /** 비공개 저장소 경로 (upload.PRIVATE_BDAY와 같다) */
@@ -96,7 +97,7 @@ function entryOf(raw) {
   const offer = [];
   for (const v of Array.isArray(e.offer) ? e.offer : []) if (okMon(v) && !offer.includes(v) && offer.length < 3) offer.push(v);
   const pick = okMon(e.pick);
-  return {
+  const out = {
     seen: okTime(e.seen),
     pick,
     at: pick ? okTime(e.at) : 0,
@@ -104,6 +105,55 @@ function entryOf(raw) {
     offer,
     deco: e.deco === 1 ? 1 : 0,
   };
+  // 🔥 연속 학습 선물(v455 · fire.js) — 고르지 않은 둘 가운데 30일에 고른 친구(f30) · 60일에 받은 남은 친구(f60) · 받은 때(…at)
+  //   보여 준 셋 안 · 고른 것과 다름 · 60일은 30일 뒤에만 — 어긋나면 버린다(깨진 기록을 「받은 선물」로 만들지 않게 — 🔍 Codex 288차 P2) · 없으면 칸을 만들지 않는다(옛 기록 꼴 그대로)
+  //   (두 기기가 다르게 고른 생일을 합칠 때의 겹침은 mergeBday가 fitGifts로 먼저 고친다)
+  const rest = pick ? offer.filter((v) => v !== pick) : [];
+  const f30 = okMon(e.f30);
+  if (f30 && rest.includes(f30)) {
+    out.f30 = f30;
+    out.f30at = okTime(e.f30at);
+    const f60 = okMon(e.f60);
+    if (f60 && f60 !== f30 && rest.includes(f60)) { out.f60 = f60; out.f60at = okTime(e.f60at); }
+  }
+  return out;
+}
+
+/**
+ * 🔥 병합한 선물을 병합한 고른 친구에 맞춘다 (mergeBday 안에서만 · 두 쪽 모두 바른 기록이었을 때)
+ * 두 기기가 생일에 다른 친구를 골랐으면 한쪽의 선물이 이긴 쪽의 고른 친구와 같을 수 있다 → 남은 친구로 바꿔 받은 수(30일·60일)를 지킨다
+ * (그 경우 잡은 포켓몬은 두 기기를 합친 것이라 셋 다 가졌다 · 🔍 Codex 287차 P1) · 셋 밖 값이면 그대로 두어 entryOf가 버린다
+ */
+function fitGifts(g, pick, offer) {
+  if (!g.f30 || !pick) return g;
+  const got = [[g.f30, g.f30at || 0]];
+  if (g.f60) got.push([g.f60, g.f60at || 0]);
+  if (!got.every(([m]) => offer.includes(m)) || !got.some(([m]) => m === pick)) return g;
+  const rest = offer.filter((v) => v !== pick);
+  const free = rest.filter((v) => !got.some(([m]) => m === v));
+  const fixed = got.map(([m, at]) => [m === pick ? free.shift() : m, at]).filter(([m]) => m);
+  const out = {};
+  if (fixed[0]) { out.f30 = fixed[0][0]; out.f30at = fixed[0][1]; }
+  if (fixed[1]) { out.f60 = fixed[1][0]; out.f60at = fixed[1][1]; }
+  return out;
+}
+
+/**
+ * 🔥 선물 두 칸(f30·f60) 병합 — 한 덩이로, 정해진 차례에서 앞선 쪽을 통째로 (어느 차례로 몇 개를 합쳐도 같다)
+ * 차례: 더 많이 받은 쪽(60일까지) → 30일을 먼저 받은 쪽 → 작은 번호 → 60일을 먼저 받은 쪽 → 작은 번호 (때를 모르면 맨 뒤)
+ * (🔍 Codex 286차 P1: 칸마다 따로 고르면 60일 받은 표시가 지워졌다 · 287차 P2: 같은 30일 선물만 칸마다 섞으면 셋을 합칠 때 차례에 따라 달라졌다)
+ */
+function giftsOf(p, q) {
+  const M = Number.MAX_SAFE_INTEGER;
+  const key = (e) => [-((e.f30 ? 1 : 0) + (e.f30 && e.f60 ? 1 : 0)), e.f30 ? e.f30at || M : M, e.f30 || 0, e.f60 ? e.f60at || M : M, e.f60 || 0];
+  const a = key(p);
+  const b = key(q);
+  let side = p;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { side = a[i] < b[i] ? p : q; break; }
+  const out = {};
+  if (side.f30) { out.f30 = side.f30; out.f30at = side.f30at || 0; }
+  if (side.f30 && side.f60) { out.f60 = side.f60; out.f60at = side.f60at || 0; }
+  return out;
 }
 
 /** profile.bday 고쳐 읽기 (순수) — { [id]: 기록 } · 열쇠 꼴이 틀리면 버림 · 많으면 열쇠 차례로 KEEP개 */
@@ -149,13 +199,15 @@ export function mergeBday(a, b) {
       pick = one.pick;
       at = one.at;
     }
+    const offer = p.offer.length && q.offer.length ? pickBy(p.offer, q.offer) : p.offer.length ? p.offer : q.offer;
     out[k] = entryOf({
       seen: minPos(p.seen, q.seen),
       pick,
       at,
       date: p.date && q.date ? pickBy(p.date, q.date) : p.date || q.date,
-      offer: p.offer.length && q.offer.length ? pickBy(p.offer, q.offer) : p.offer.length ? p.offer : q.offer,
+      offer,
       deco: p.deco || q.deco ? 1 : 0,
+      ...fitGifts(giftsOf(p, q), pick, offer), // 🔥 선물(v455) — 옛 백업이 받은 선물을 지워 또 받지 않게 · 두 칸을 한 덩이로 · 이긴 고른 친구와 겹치면 남은 친구로
     });
   }
   return bdayOf(out);

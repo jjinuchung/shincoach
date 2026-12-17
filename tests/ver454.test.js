@@ -63,6 +63,8 @@ test('🔗 화면 잇기 — 홈 제목 안 빈 칸 하나(번호를 HTML에 박
   assert.ok(main.indexOf('updView();') > 0 && main.indexOf('updView();') < main.indexOf('await '), '첫 await보다 먼저');
   const css = src('css/style.css');
   assert.match(css, /\.home-ver \{[^}]*font-size: \.72rem;[^}]*color: var\(--muted\);[^}]*\}/);
-  assert.match(src('sw.js'), /const CACHE_VERSION = 'v454';/);
-  assert.match(src('js/version.js'), /export const APP_VERSION = 'v454';/);
+  // v454부터 (뒤 판에서 번호가 오른다 — v455 🔥)
+  const ver = (t, re) => Number((re.exec(t) || [])[1]);
+  assert.ok(ver(src('sw.js'), /const CACHE_VERSION = 'v(\d+)';/) >= 454);
+  assert.ok(ver(src('js/version.js'), /export const APP_VERSION = 'v(\d+)';/) >= 454);
 });

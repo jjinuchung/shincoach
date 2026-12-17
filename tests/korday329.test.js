@@ -69,8 +69,9 @@ test('🔥 어제까지 이어 온 날 — 오늘은 빼고 · 하루라도 빠�
 });
 
 test('🔥 끝 화면 한 줄 — 첫날 「오늘 … 시작!」 · 이틀째부터 「N일 연속」 · 받지 않았으면 없음', () => {
-  assert.equal(streakLine({ days: 1, xp: 10, coin: 5 }), '🔥 오늘 국어·논술 공부 시작! ⚡+10 💰+5 (내일도 하면 더 많이)');
-  assert.equal(streakLine({ days: 3, xp: 20, coin: 15 }), '🔥 3일 연속 국어·논술 공부! ⚡+20 💰+15');
+  // v455 — 날 수는 과목을 합친 🔥 하나(fire.js · 이 꼴에 fire가 없으면 국어 날 수) · 말도 「국어·논술」 없이(홈 제목 옆과 같은 숫자)
+  assert.equal(streakLine({ days: 1, xp: 10, coin: 5 }), '🔥 오늘 불을 켰어요! ⚡+10 💰+5 (내일도 하면 더 많이)');
+  assert.equal(streakLine({ days: 3, xp: 20, coin: 15 }), '🔥 3일 연속 공부! ⚡+20 💰+15');
   assert.equal(streakLine(null), '');
   assert.equal(streakLine({ days: 0 }), '');
   assert.equal(bonusLine(BONUSES[0]), '✨ 오늘의 보너스 🔵 슈퍼볼 2개 받았어요!');
@@ -254,7 +255,9 @@ test('🔥·✨ korDayDone — 지난 기록을 못 읽으면 🔥를 선점하�
   assert.equal(Number(d.korStreak) || 0, 0, '🔥 몫을 잡지 않았다 — 다음에 다시');
   assert.equal(d.korDayBonus, 1);
   const b = await korDayDone('korean');
-  assert.deepEqual(b.streak, { days: 4, xp: streakBonus(4), coin: streakCoins(4) }, '복구 뒤 바른 날 수(4일째)');
+  const { fire, ...kor } = b.streak; // v455 — 끝 줄 날 수는 과목을 합친 🔥(논술 사흘 + 오늘 국어 = 4)
+  assert.deepEqual(kor, { days: 4, xp: streakBonus(4), coin: streakCoins(4) }, '복구 뒤 바른 날 수(4일째)');
+  assert.equal(fire, 4, '🔥 합친 날 수도 4');
   assert.equal(b.bonus, null, '✨는 그날 한 번');
   const c = await korDayDone('nonsul');
   assert.equal(c.streak, null, '🔥는 국어·논술 합쳐 하루 한 번');

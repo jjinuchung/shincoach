@@ -1858,15 +1858,18 @@ function markDone(cue) {
     maybeGrammar(after); // 📝 그날 8문장 → 첫 쪽지, 그 뒤 15문장마다 · 하루 3장 (다음 문장으로 넘어갈 때 열림, v349)
     maybeReviewDuring(); // 🔁 복습도 학습 중에 (열 때 한 번만 묻던 것을 바꿈)
     maybeMatch();       // 🔤 새 단어가 20개 모였으면 단어 이어 주기 (맨 마지막 순서)
-    // 🔥 오늘 5문장을 채우면 연속 학습일에 들어가고 보너스 (연속일수록 큼)
+    // ⚡ 오늘 5문장을 채우면 영어 보너스 (영어를 이어 온 날일수록 큼 — 얼마는 그대로)
+    //   v455부터 🔥 날 수는 과목을 합친 하나(fire.js)라 이 말에는 날 수를 쓰지 않는다(두 숫자가 어긋나 보이지 않게)
     if (!state.streakToday && after >= STREAK_MIN_DONE) {
       state.streakToday = true;
       const days = state.streakBase + 1;
       const bonus = streakBonus(days);
       awardXp(bonus);
       const sc = awardCoins(streakCoins(days));
-      showPlayerMessage(days > 1 ? `🔥 ${days}일 연속 학습! ⚡+${bonus} 💰+${sc}` : `🔥 오늘 학습 시작! ⚡+${bonus} 💰+${sc} (내일도 하면 더 많이)`, 4500);
+      showPlayerMessage(`🎁 오늘 영어 보너스! ⚡+${bonus} 💰+${sc}`, 4500);
     }
+    // 🔥 영어 20문장 = 오늘 불 켜기 (v455 — fire.FIRE_NEED.en와 같은 수) · 저장 전 문장 수로 바로 본다
+    if (before < FIRE_EN && after >= FIRE_EN) import('./fireview.js').then((m) => m.fireKick()).catch(() => {});
     updateGoalChip();
     if (settings.dailyGoal > 0) {
       const left = settings.dailyGoal - after;
@@ -1892,14 +1895,32 @@ function updateGoalChip() {
   if (!settings.dailyGoal || state.parentMode) { chip.hidden = true; return; } // 부모 모드에서는 학습 칩 숨김 (안 쌓이니까)
   const n = track.todayDone();
   chip.hidden = false;
-  const days = state.streakBase + (state.streakToday ? 1 : 0);
+  // 🔥 날 수는 과목을 합친 하나(v455 · fireview) — 아직 못 셌으면 예전 영어 날 수
+  const f = fireSnap && fireSnap.ready && fireSnap.day === track.todayKey() ? fireSnap : null;
+  const days = f ? f.days : state.streakBase + (state.streakToday ? 1 : 0);
   const streak = days > 0 ? `${days}일 · ` : ' ';
   chip.textContent = n >= settings.dailyGoal ? `🎉${streak}${n}/${settings.dailyGoal}` : `🔥${streak}${n}/${settings.dailyGoal}`;
   chip.classList.toggle('reached', n >= settings.dailyGoal);
 }
 
+/** 🔥 과목을 합친 연속 학습(v455 · fire.FIRE_NEED.en) — 영어는 20문장이면 그날 불이 켜진다 */
+const FIRE_EN = 20;
+let fireSnap = null; // fireview.fireNow() — 목표 칩이 같은 숫자를 쓴다
+let fireWatched = false;
+/** 🔥가 바뀌면 목표 칩도 — 한 번만 듣는다(못 불러왔으면 다음에 다시) */
+function watchFire() {
+  if (fireWatched) return;
+  fireWatched = true;
+  import('./fireview.js').then((m) => {
+    m.onFire((s) => { fireSnap = s; updateGoalChip(); });
+    fireSnap = m.fireNow();
+    m.fireKick();
+  }).catch(() => { fireWatched = false; });
+}
+
 /** 🔥 어제까지의 연속 학습일을 기록에서 계산 (콘텐츠를 열 때, 그리고 날짜가 바뀌었을 때) */
 function loadStreak() {
+  watchFire();
   const today = track.todayKey();
   state.streakDate = today;
   state.streakToday = track.todayDone() >= STREAK_MIN_DONE;
