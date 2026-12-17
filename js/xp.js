@@ -30,6 +30,7 @@ import { ssokProgress } from './ssokworld.js'; // 🌀 쏙쏙 여섯 땅 진행 
 import { copyPhotos, photosOf, takePhotoRule, hangRule } from './photo.js'; // 📸 액자 사진 (v384 · 순수)
 import { copyGuest, arriveRule, guestPlayRule, guestNow as guestNowOf } from './guest.js'; // 🐾 손님 포켓몬 (v385 · 순수)
 import { copyCook, cookRule, cookGiveRule } from './cook.js'; // 🍳 주방 요리 (v452 · 순수)
+import { copyIsle, shellRule as isleShellRule, caveRule as isleCaveRule, doneRule as isleDoneRule, spotRule as isleSpotRule, pickRule as islePickRule, matesRule as isleMatesRule } from './isle.js'; // 🏝️ 섬 탐험 (v456 · 순수)
 import { copyBday, bdaySeenRule, bdayPickRule } from './bday.js'; // 🎂 생일 파티 (v453 · 순수)
 import { fireGiftRule } from './fire.js'; // 🔥 30일·60일 선물 (v455 · 순수)
 import { moveBlocksTrip, moveStartRule, moveAnswerRule, moveSwapRule, moveEventRule, moveGiftRule, movePickRule, moveFurnRule, moveEndRule } from './moveday.js'; // 🚚 이사 대작전 (v397 — 순수)
@@ -460,7 +461,7 @@ function addDelta(d) {
 }
 
 function fromStored(p) {
-  return { ...EMPTY(), ...p, ...(p.house ? { house: copyHouse(p.house) } : {}), ...(p.avatar ? { avatar: copyAvatar(p.avatar) } : {}), ...(p.homePlay ? { homePlay: copyPlay(p.homePlay) } : {}), ...(p.homePhotos ? { homePhotos: copyPhotos(p.homePhotos) } : {}), ...(p.homeGuest ? { homeGuest: copyGuest(p.homeGuest) } : {}), ...(p.cook ? { cook: copyCook(p.cook) } : {}), ...(p.bday ? { bday: copyBday(p.bday) } : {}), ...(p.journey ? { journey: copyJourney(p.journey) } : {}), ...(p.fishing ? { fishing: copyLake(p.fishing) } : {}), ...(p.aquarium ? { aquarium: copyAqua(p.aquarium) } : {}), ...(p.aquaTour ? { aquaTour: copyTour(p.aquaTour) } : {}), ...(p.piano ? { piano: copyPiano(p.piano) } : {}), ...(p.enTest ? { enTest: copyEnTest(p.enTest) } : {}), ...(p.enThrow ? { enThrow: throwsOf(p.enThrow) } : {}), caught: { ...(p.caught || {}) }, items: { ...(p.items || {}) }, mons: { ...(p.mons || {}) }, eggs: (p.eggs || []).map((e) => ({ ...e, days: [...((e && e.days) || [])] })), giftsGiven: { ...(p.giftsGiven || {}) }, fusions: copyFusions(p.fusions), trades: copyTrades(p.trades), parcels: { ...(p.parcels || {}) }, restsDone: copyRestsDone(p.restsDone), korDone: copyRestsDone(p.korDone), korMiss: missOf(p.korMiss), korQMiss: qMissOf(p.korQMiss), korReads: readsOf(p.korReads), korThrow: throwsOf(p.korThrow), korWords: wordsOf(p.korWords), korWordDay: wordDaysOf(p.korWordDay), korPuzzle: wordsOf(p.korPuzzle), korPuzzleDay: wordDaysOf(p.korPuzzleDay), korWrites: writesOf(p.korWrites), nonsul: wordsOf(p.nonsul), nonsulDay: wordDaysOf(p.nonsulDay), nonsulNewsDay: wordDaysOf(p.nonsulNewsDay), nonsulThrow: throwsOf(p.nonsulThrow), grammar: wordsOf(p.grammar), grammarDay: wordDaysOf(p.grammarDay), grammarKnown: knownOf(p.grammarKnown), grammarSeen: seenOf(p.grammarSeen), grammarMiss: gMissOf(p.grammarMiss), grammarDiag: diagOf(p.grammarDiag), grammarGift: giftOf(p.grammarGift), grammarVideo: videoSeenOf(p.grammarVideo), letters: lettersOf(p.letters), zyg: zygOf(p.zyg), sales: copySales(p.sales) };
+  return { ...EMPTY(), ...p, ...(p.house ? { house: copyHouse(p.house) } : {}), ...(p.avatar ? { avatar: copyAvatar(p.avatar) } : {}), ...(p.homePlay ? { homePlay: copyPlay(p.homePlay) } : {}), ...(p.homePhotos ? { homePhotos: copyPhotos(p.homePhotos) } : {}), ...(p.homeGuest ? { homeGuest: copyGuest(p.homeGuest) } : {}), ...(p.cook ? { cook: copyCook(p.cook) } : {}), ...(p.bday ? { bday: copyBday(p.bday) } : {}), ...(p.isle ? { isle: copyIsle(p.isle) } : {}), ...(p.journey ? { journey: copyJourney(p.journey) } : {}), ...(p.fishing ? { fishing: copyLake(p.fishing) } : {}), ...(p.aquarium ? { aquarium: copyAqua(p.aquarium) } : {}), ...(p.aquaTour ? { aquaTour: copyTour(p.aquaTour) } : {}), ...(p.piano ? { piano: copyPiano(p.piano) } : {}), ...(p.enTest ? { enTest: copyEnTest(p.enTest) } : {}), ...(p.enThrow ? { enThrow: throwsOf(p.enThrow) } : {}), caught: { ...(p.caught || {}) }, items: { ...(p.items || {}) }, mons: { ...(p.mons || {}) }, eggs: (p.eggs || []).map((e) => ({ ...e, days: [...((e && e.days) || [])] })), giftsGiven: { ...(p.giftsGiven || {}) }, fusions: copyFusions(p.fusions), trades: copyTrades(p.trades), parcels: { ...(p.parcels || {}) }, restsDone: copyRestsDone(p.restsDone), korDone: copyRestsDone(p.korDone), korMiss: missOf(p.korMiss), korQMiss: qMissOf(p.korQMiss), korReads: readsOf(p.korReads), korThrow: throwsOf(p.korThrow), korWords: wordsOf(p.korWords), korWordDay: wordDaysOf(p.korWordDay), korPuzzle: wordsOf(p.korPuzzle), korPuzzleDay: wordDaysOf(p.korPuzzleDay), korWrites: writesOf(p.korWrites), nonsul: wordsOf(p.nonsul), nonsulDay: wordDaysOf(p.nonsulDay), nonsulNewsDay: wordDaysOf(p.nonsulNewsDay), nonsulThrow: throwsOf(p.nonsulThrow), grammar: wordsOf(p.grammar), grammarDay: wordDaysOf(p.grammarDay), grammarKnown: knownOf(p.grammarKnown), grammarSeen: seenOf(p.grammarSeen), grammarMiss: gMissOf(p.grammarMiss), grammarDiag: diagOf(p.grammarDiag), grammarGift: giftOf(p.grammarGift), grammarVideo: videoSeenOf(p.grammarVideo), letters: lettersOf(p.letters), zyg: zygOf(p.zyg), sales: copySales(p.sales) };
 }
 
 /** 저장소가 준 프로필을 메모리로 — 아직 못 쓴 몫은 얹어 둔다: 쓴 물건이 되살아나거나 번 코인이 사라져 보이지 않게 (v396 · Codex 199차) */
@@ -1102,6 +1103,31 @@ export function journeyPick(req) {
 /** 🎁🧑‍🔬🔀 구역 이벤트 하나 — { id, qn, kind, subj?, correct?, pick?, skip? } (❤️·💰·만날 야생까지 같은 트랜잭션에서, v362) */
 export function journeyEvent(req) {
   return houseDo((p) => jrEventRule(p, req, Date.now()));
+}
+// 🏝️ 섬 탐험 (v456) — 조개·동굴·덩굴·모닥불·등불·자리·고르기·동료는 저장된 프로필로 한 트랜잭션(houseDo — 두 창이 같은 조개로 두 번 늘리지 않게 · 저장이 안 되면 없던 일)
+/** 🐚 반짝 조개 줍기 → { ok, isNew, pend } */
+export function isleShell(id) {
+  return houseDo((p) => isleShellRule(p, id, Date.now()));
+}
+/** 🧩 동굴 풀기 → { ok, isNew } */
+export function isleCave(id) {
+  return houseDo((p) => isleCaveRule(p, id, Date.now()));
+}
+/** 🌿🔥 덩굴·모닥불·등불 → { ok, isNew, mon } · 'nopower' 그 타입 힘을 쓸 친구가 없음 */
+export function isleDone(id) {
+  return houseDo((p) => isleDoneRule(p, id, Date.now()));
+}
+/** 📍 자리에 닿음(지도·이어 하기) → { ok, isNew } */
+export function isleSpot(id) {
+  return houseDo((p) => isleSpotRule(p, id, Date.now()));
+}
+/** ❤️/💪 조개 넷으로 하나 늘리기 → { ok, k, hearts, stMax } */
+export function islePick(k) {
+  return houseDo((p) => islePickRule(p, k, Date.now()));
+}
+/** 🎒 함께 갈 친구 둘 → { ok, ids } */
+export function isleMates(ids) {
+  return houseDo((p) => isleMatesRule(p, ids, Date.now()));
 }
 // 🎣 학습 낚시터 (v366) — 도감·💰는 저장된 프로필로 한 트랜잭션(houseDo — 두 창이 같은 날 한도를 넘겨 받지 않게 · 저장이 안 되면 없던 일)
 /** 🎣 낚시 저장값 (그리기용 복사본) */

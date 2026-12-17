@@ -44,6 +44,7 @@ export const OVERLAY_KO = [
   ['review', '🔁 복습'], ['puzzle', '🧩 퍼즐'], ['essay', '✍️ 에세이'], ['match', '🔤 단어 잇기'], ['game', '🎮 게임기'], ['house', '🏡 집'], ['shop', '🛒 상점'], ['market', '🛒 시장'], // 🎮 v444 — 게임기는 집 위에 뜬다
   ['shadow-overlay', '🗣 따라 말하기'], ['pn-arrive', '🐾 음악 포켓몬 옴'], ['pn-intro', '🐾 음악 안내'],
   ['en-test', '📝 영상 시험'], // v430 — 플레이어 위 불투명 창 (영상 중 나가짐을 가를 때 시험 창이었는지)
+  ['il-isle', '🏝️ 섬 탐험'], // v456 — 홈 위에 뜬 창 · 장면 줄은 isleview.sceneLine(걷기·오르기·날기 · 동굴·등대·지도)
 ];
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);

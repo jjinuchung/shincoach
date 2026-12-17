@@ -274,6 +274,8 @@ export async function renderHome(showView) {
   import('./journeyview.js').then((m) => m.mountJourneyCard($('home-journey'))).catch(() => {});
   // 🎣 학습 낚시터 띠 (v366) — 같은 꼴: 화면 모듈은 처음 그릴 때 불러온다
   import('./lakeview.js').then((m) => m.mountLakeCard($('home-lake'))).catch(() => {});
+  // 🏝️ 섬 탐험 띠 (v456) — 같은 꼴: 화면 모듈은 처음 그릴 때 불러온다
+  import('./isleview.js').then((m) => m.mountIsleCard($('home-isle'))).catch(() => {});
   if (pal) pal.refresh(); // 🤝 그 사이 💗·파트너가 바뀌었을 수 있다
   // 💌 맨 위 편지 — 가진 것으로 바로 그리고, 받아 와서 바뀌면 다시 (못 받아도 홈은 그대로)
   refreshLetter(letterBox()).catch(() => {});

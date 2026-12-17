@@ -28,6 +28,7 @@ export const PLACES = [
   { key: 'stock', field: 'uStock', ko: '🏦 증권' }, // 🏦 포켓몬 증권시장 (v319) — 홈 위에 뜬 창
   { key: 'journey', field: 'uJourney', ko: '🎒 대여행' }, // 🎒 포켓몬 대여행 (v341) — 홈 위에 뜬 창
   { key: 'lake', field: 'uLake', ko: '🎣 낚시터' }, // 🎣 학습 낚시터 (v366) — 홈 위에 뜬 창
+  { key: 'isle', field: 'uIsle', ko: '🏝️ 섬 탐험' }, // 🏝️ 섬 탐험 (v456) — 홈 위에 뜬 창
   { key: 'shop', field: 'uShop', ko: '🛒 상점' },
   { key: 'catch', field: 'uCatch', ko: '🎯 잡기·진화·부화' },
   { key: 'battle', field: 'uBattle', ko: '⚔️ 배틀' },
@@ -57,6 +58,7 @@ export const OVERLAYS = [
   { place: 'journey', ids: ['jr-trip'] }, // 🎒 대여행 (v341 — 창 id는 jr-trip: 'journey'는 영어 플레이어 막대)
   { place: 'journey', ids: ['mv-trip'] }, // 🚚 이사 대작전 (v397 — 대여행 자리의 특별편)
   { place: 'lake', ids: ['lk-lake', 'lk-dex', 'lk-gear', 'aq-tank'] }, // 🎣 학습 낚시터 (v366) · 📖 도감 창 (v367) · 🎒 채비 가게 (v368)
+  { place: 'isle', ids: ['il-isle'] }, // 🏝️ 섬 탐험 (v456)
   { place: 'shop', ids: ['shop', 'market'] },
 ];
 export function placeNow(view, shown) {

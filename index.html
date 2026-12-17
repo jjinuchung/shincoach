@@ -39,6 +39,8 @@
       <div id="home-journey" class="home-journey" hidden></div>
       <!-- 🎣 학습 낚시터 (v366) — lakeview.js가 그린다 · 대여행 띠 아래 같은 꼴 띠 · 창 id는 lk-lake(fishview.js가 만든다) -->
       <div id="home-lake" class="home-lake" hidden></div>
+      <!-- 🏝️ 섬 탐험 (v456) — isleview.js가 그린다 · 낚시터 띠 아래 같은 꼴 띠 · 창 id는 il-isle(isleview.js가 만든다) -->
+      <div id="home-isle" class="home-isle" hidden></div>
       <ul id="home-subjects" class="home-cards"></ul>
       <p id="home-hint" class="home-hint" hidden></p>
     </main>
@@ -903,6 +905,23 @@
         </label>
         <button type="button" id="set-fish-bonus" class="btn">🎣 오늘 +10분 주기</button>
         <p id="set-fish-today" class="field-note"></p>
+      </fieldset>
+
+      <fieldset class="field set-group">
+        <legend class="field-label">🏝️ 섬 탐험 <small>— 홈의 🏝️ 띠. 진우 아바타가 절벽을 오르고 방패연으로 날며 섬을 다녀요. 수수께끼 동굴에서 이미 배운 문제(수학·영어·국어·논술)를 풀어요(낚시터와 같은 원천 · 요즘 덜 한 과목이 더 자주). 보상은 탐험 안에서만(💰·스톤 없음). 탐험 시간은 과목 시간·게임 판에 안 들어가요. 기록은 📤 usage 🏝️ 줄</small></legend>
+        <label class="field field-inline">
+          <span class="field-label">하루 탐험</span>
+          <select id="set-isle-min">
+            <option value="10">10분</option>
+            <option value="15">15분</option>
+            <option value="20">20분</option>
+            <option value="30">30분</option>
+            <option value="40">40분</option>
+            <option value="60">60분</option>
+          </select>
+        </label>
+        <button type="button" id="set-isle-bonus" class="btn">🏝️ 오늘 +10분 주기</button>
+        <p id="set-isle-today" class="field-note"></p>
       </fieldset>
 
       <fieldset class="field set-group">

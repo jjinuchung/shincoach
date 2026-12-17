@@ -1,0 +1,313 @@
+// 🏝️ 섬 탐험 세계·움직임 (v456 · 순수 — 화면 없음, node 시험이 그대로 돈다)
+// 좌표는 태블릿 화면 크기 1333×761 기준. 그림은 isleview.js가 이 자료를 읽어 그린다.
+//  · 걷기(옆에서 보기): 땅 위를 누른 쪽으로 걷는다 · 높은 절벽 앞에서 막힘(→ 오르기 화면) · 땅 끝에서 떨어지면 🪁 방패연
+//  · 날기: 누른 쪽으로(멀수록 빠름 · 너무 빠르면 더 빨리 내려감) · 🔥 바람 기둥에 들어가면 꼭대기까지 붙잡아 올림 · 바다에 닿으면 파트너가 뛰어내린 곳으로
+//  · 오르기(앞에서 보기): 누른 쪽으로 오름 · 기력은 움직일 때만 줄고 바위 턱에서 참 · 다 줄면 아래 바위 턱까지 주르륵 · 🌿 덩굴은 덜 힘듦
+// 숫자는 시안 그대로(아버님 「기력 양 — 시안대로 시작하고 진우가 해 본 뒤 고치기」)
+
+export const VW = 1333;
+export const VH = 761;
+
+/** 기력 — 오르기 1초(위로·옆으로·아래로·덩굴) · 바위 턱에서 1초에 참 · 날기 1초 · 땅에서 1초에 참 */
+export const ST_COST = { up: 12, side: 8, down: 5, vine: 4.5, rest: 40, glide: 3, ground: 35 };
+export const SPEED = { climb: 95, vine: 140, walk: 170, slide: 420 };
+
+// ───────────── 걷기·날기 (옆에서) ─────────────
+/**
+ * 바람 섬 — 땅 셋(해변·절벽 위 들판 / 모닥불 바위 / 등대 땅) · 사이는 바다
+ * pts = 땅 윗면 꺾은선(같은 x 두 점 = 수직 절벽) · 절벽은 x 1300(아래 565 → 위 250)
+ */
+export const WALK = {
+  W: 6300,
+  sea: 700,
+  lands: [
+    { id: 'main', pts: [[0, 610], [420, 600], [700, 585], [1000, 565], [1300, 565], [1300, 250], [2300, 250]] },
+    { id: 'rock', pts: [[3190, 590], [3370, 590]] },
+    { id: 'far', pts: [[4110, 560], [4500, 560], [4760, 540], [5240, 540], [5500, 560], [6300, 560]] },
+  ],
+  cliff: { x: 1300, low: 565, high: 250 },
+  fire: 3250,
+  col: { x1: 3195, x2: 3305 },
+  cap: 240,
+  kid: 0.72,
+  /** 자리 — x · 닿으면 지도에 칠하고 이어 하기 자리가 된다 */
+  spots: { w_beach: 300, w_cave1: 1000, w_cliff: 1220, w_top: 1400, w_cave2: 1900, w_rock: 3280, w_light: 4800, w_cave3: 5650, w_dock: 6150 },
+  /** 문 — 이 앞에 서면 들어가기 단추 */
+  doors: { w_cave1: 1000, w_cave2: 1900, w_light: 4800, w_cave3: 5650, w_dock: 6150 },
+  /** 땅 위 반짝 조개 */
+  shells: { w_beach: 520, w_rock: 3345 },
+};
+/** 문·조개·자리에 닿는 거리 */
+export const NEAR = { door: 60, shell: 46, spot: 70 };
+
+/** 그 x의 땅 높이(윗면 y) — 바다·땅 밖이면 null · 수직 절벽 x에서는 높은 쪽 */
+export function groundAt(x) {
+  for (const l of WALK.lands) {
+    const p = l.pts;
+    if (x < p[0][0] || x > p[p.length - 1][0]) continue;
+    let best = null;
+    for (let i = 0; i < p.length - 1; i++) {
+      const [x1, y1] = p[i];
+      const [x2, y2] = p[i + 1];
+      if (x < x1 || x > x2) continue;
+      const y = x2 === x1 ? Math.min(y1, y2) : y1 + (y2 - y1) * ((x - x1) / (x2 - x1));
+      best = best === null ? y : Math.min(best, y);
+    }
+    return best;
+  }
+  return null;
+}
+/** 그 x가 있는 땅 id (없으면 '') */
+export function landAt(x) {
+  const l = WALK.lands.find((d) => x >= d.pts[0][0] && x <= d.pts[d.pts.length - 1][0]);
+  return l ? l.id : '';
+}
+
+/** 걷기 장면 시작 상태 — 자리 id에 서 있음 */
+export function walkStart(spot) {
+  const x = WALK.spots[spot] !== undefined ? WALK.spots[spot] : WALK.spots.w_beach;
+  return { sc: 'walk', x, y: groundAt(x), vx: 0, vy: 0, st: 'stand', face: 1, ph: 0, home: { x, y: groundAt(x) }, carry: null, colDone: false, wall: false };
+}
+
+/**
+ * 걷기·날기 한 걸음 (순수 — P를 고친다) · s = 누른 쪽 -1~1(0 = 안 누름) · ctx = { st, stMax, fire }
+ * → 일어난 일 { landed, splash, rescued, tired, col } (화면 말에 씀)
+ */
+export function stepWalk(P, s, dt, ctx) {
+  const ev = {};
+  if (s) P.face = Math.sign(s);
+  if (P.st === 'carry') {
+    const c = P.carry;
+    c.t += dt;
+    const f = Math.min(1, c.t / 2.4);
+    const e = f * f * (3 - 2 * f);
+    P.x = c.x0 + (P.home.x - c.x0) * e;
+    P.y = c.y0 + (P.home.y - c.y0) * e - Math.sin(f * Math.PI) * 120;
+    if (f >= 1) { P.st = 'stand'; P.x = P.home.x; P.y = P.home.y; P.vx = P.vy = 0; P.carry = null; ctx.st = ctx.stMax; ev.rescued = true; }
+    return ev;
+  }
+  if (P.st === 'stand') {
+    P.vx = s * SPEED.walk;
+    P.wall = false;
+    let nx = Math.max(30, Math.min(WALK.W - 30, P.x + P.vx * dt));
+    const g = groundAt(nx);
+    if (g !== null && g < P.y - 40) { nx = P.x; P.wall = true; }
+    if (Math.abs(P.vx) > 1 && !P.wall) P.ph += dt * 10;
+    P.x = nx;
+    const g2 = groundAt(P.x);
+    if (g2 === null || g2 > P.y + 60) {
+      P.st = 'glide';
+      P.vy = 0;
+      P.vx = P.face * Math.max(120, Math.abs(P.vx));
+      ev.kite = true;
+    } else {
+      P.y = g2;
+      P.home = { x: P.x, y: P.y };
+      if (ctx.st < ctx.stMax) ctx.st = Math.min(ctx.stMax, ctx.st + ST_COST.ground * dt);
+    }
+    return ev;
+  }
+  // 날기
+  const tv = s ? Math.sign(s) * (120 + 110 * Math.abs(s)) : P.face * 120;
+  const inColX = ctx.fire && P.x > WALK.col.x1 && P.x < WALK.col.x2;
+  if (!inColX) P.colDone = false;
+  const inCol = inColX && !P.colDone;
+  if (inCol && P.y <= WALK.cap + 6) P.colDone = true;
+  if (inCol) ev.col = true;
+  P.vx += ((inCol ? (s ? tv * 0.35 : 0) : tv) - P.vx) * Math.min(1, dt * (inCol ? 6 : 3));
+  const sp = Math.abs(P.vx);
+  const sink = (ctx.st > 0 ? 42 : 100) + (sp > 120 ? 0.004 * (sp - 120) ** 2 : 0);
+  P.vy += ((inCol ? -220 : sink) - P.vy) * Math.min(1, dt * 2.5);
+  P.ph += dt * 3;
+  const px = P.x;
+  let nx = Math.max(20, Math.min(WALK.W - 20, P.x + P.vx * dt));
+  const ny = Math.max(WALK.cap, P.y + P.vy * dt);
+  ctx.st = Math.max(0, ctx.st - ST_COST.glide * dt);
+  if (ctx.st <= 0) ev.tired = true;
+  let g = groundAt(nx);
+  if (g !== null && ny >= g && ny - g > Math.max(14, Math.abs(P.vy) * dt + 8)) {
+    // 땅 옆구리(절벽)에 부딪힘 — 앞으로 못 가고 미끄러져 내려감
+    nx = px;
+    P.vx = 0;
+    g = groundAt(nx);
+  }
+  P.x = nx;
+  P.y = ny;
+  if (g !== null && P.y >= g && P.vy >= 0) {
+    P.y = g;
+    P.st = 'stand';
+    P.vx = P.vy = 0;
+    P.home = { x: P.x, y: P.y };
+    ev.landed = landAt(P.x);
+    return ev;
+  }
+  if (P.y >= WALK.sea && g === null) {
+    P.st = 'carry';
+    P.carry = { t: 0, x0: P.x, y0: WALK.sea };
+    ev.splash = true;
+  }
+  return ev;
+}
+/** 서 있는 자리에서 뛰어오르기(모닥불 바위처럼 떨어질 끝이 먼 곳) — 바람 기둥 안이면 앞으로 안 밀고 */
+export function hop(P, fire) {
+  if (P.st !== 'stand') return false;
+  P.st = 'glide';
+  P.vy = -190;
+  P.vx = fire && P.x > WALK.col.x1 && P.x < WALK.col.x2 ? 0 : P.face * 120;
+  return true;
+}
+/** 지금 선 자리 앞의 문 id(없으면 '') */
+export function doorAt(P) {
+  if (P.st !== 'stand') return '';
+  for (const [id, x] of Object.entries(WALK.doors)) if (Math.abs(P.x - x) <= NEAR.door) return id;
+  return '';
+}
+/** 지금 닿은 자리 id(없으면 '') */
+export function spotAt(P) {
+  if (P.st !== 'stand') return '';
+  for (const [id, x] of Object.entries(WALK.spots)) if (Math.abs(P.x - x) <= NEAR.spot) return id;
+  return '';
+}
+/** 절벽 아래에서 막혔나(오르기 단추) */
+export function atCliff(P) {
+  return P.st === 'stand' && Math.abs(P.y - WALK.cliff.low) < 2 && P.x >= WALK.cliff.x - 90 && P.x < WALK.cliff.x;
+}
+
+// ───────────── 오르기 (앞에서) ─────────────
+/** 절벽 — 아래(2330)에서 꼭대기(250)까지 · 바위 턱 · 매끈한 바위 · 덩굴 자리 · 조개 둘 */
+export const CLIMB = {
+  H: 2400,
+  top: 250,
+  ground: 2330,
+  ledges: [{ x1: 0, x2: VW, y: 2330, ground: 1 }, { x1: 380, x2: 860, y: 1760 }, { x1: 1000, x2: 1190, y: 1520 }, { x1: 300, x2: 780, y: 1080 }],
+  slab: { x1: 330, x2: 760, y1: 1070, y2: 300 },
+  vine: { x1: 425, x2: 535, y1: 1080, y2: 250 },
+  shells: { w_ledge: { x: 1135, y: 1520 }, w_ledge2: { x: 742, y: 1080 } },
+};
+/** 오르기 시작 상태(절벽 아래) */
+export function climbStart() {
+  return { sc: 'climb', x: 560, y: CLIMB.ground, ph: 0, slide: false, moving: false, slip: 2.5 };
+}
+/** 그 자리에 선 바위 턱 */
+export function ledgeAt(x, y) {
+  return CLIMB.ledges.find((l) => Math.abs(y - l.y) < 2 && x >= l.x1 && x <= l.x2) || null;
+}
+/** 누른 곳(세계 좌표)으로 가는 방향 — 몸 가운데에서 26 안이면 null */
+export function climbDir(P, tx, ty) {
+  const dx = tx - P.x;
+  const dy = ty - (P.y - 66);
+  const l = Math.hypot(dx, dy);
+  if (l < 26) return null;
+  return { x: dx / l, y: dy / l };
+}
+/**
+ * 오르기 한 걸음 (순수 — P를 고친다) · d = 방향(없으면 null) · ctx = { st, stMax, vine, rain, rnd }
+ * → { slid, landed, slip, top, rest } (화면 말에 씀)
+ */
+export function stepClimb(P, d, dt, ctx) {
+  const ev = {};
+  if (P.slide) {
+    const ny = P.y + SPEED.slide * dt;
+    const stop = CLIMB.ledges.filter((l) => P.x >= l.x1 && P.x <= l.x2 && l.y >= P.y).sort((a, b) => a.y - b.y)[0];
+    if (stop && ny >= stop.y) { P.y = stop.y; P.slide = false; ev.landed = true; } else P.y = ny;
+    return ev;
+  }
+  if (P.y <= CLIMB.top + 1) { ev.top = true; return ev; }
+  const onL = ledgeAt(P.x, P.y);
+  P.moving = false;
+  if (d) {
+    const v = CLIMB.vine;
+    const onVine = ctx.vine && P.x > v.x1 - 10 && P.x < v.x2 + 10 && P.y <= v.y1 + 2;
+    const sp = onVine ? SPEED.vine : SPEED.climb;
+    const nx = Math.max(80, Math.min(VW - 80, P.x + d.x * sp * dt));
+    let ny = P.y + d.y * sp * dt;
+    if (d.y > 0) for (const l of CLIMB.ledges) if (nx >= l.x1 && nx <= l.x2 && P.y <= l.y && ny >= l.y) ny = l.y;
+    if (onL && d.y > 0) ny = P.y;
+    ny = Math.max(CLIMB.top, Math.min(CLIMB.ground, ny));
+    const moved = Math.hypot(nx - P.x, ny - P.y) > 0.01;
+    P.x = nx;
+    P.y = ny;
+    const stand = ledgeAt(P.x, P.y);
+    if (moved) { P.moving = true; P.ph += dt * (onVine ? 11 : 9); }
+    if (moved && !stand) {
+      const cost = onVine ? ST_COST.vine : d.y < -0.3 ? ST_COST.up : d.y > 0.3 ? ST_COST.down : ST_COST.side;
+      ctx.st = Math.max(0, ctx.st - cost * dt);
+      if (ctx.rain && !onVine) {
+        P.slip -= dt;
+        if (P.slip <= 0) {
+          P.slip = 2.4 + (ctx.rnd ? ctx.rnd() : 0.5) * 2.4;
+          const y0 = P.y;
+          P.y = Math.min(CLIMB.ground, P.y + 46);
+          for (const l of CLIMB.ledges) if (P.x >= l.x1 && P.x <= l.x2 && y0 <= l.y && P.y >= l.y) P.y = l.y;
+          ctx.st = Math.max(0, ctx.st - 6);
+          ev.slip = true;
+        }
+      }
+      if (ctx.st <= 0) { P.slide = true; ev.slid = true; }
+    }
+  }
+  const stand = ledgeAt(P.x, P.y);
+  if (stand && !(d && d.y < 0)) P.y = stand.y;
+  if (stand && !P.moving && ctx.st < ctx.stMax) { ctx.st = Math.min(ctx.stMax, ctx.st + ST_COST.rest * dt); ev.rest = true; }
+  if (P.y <= CLIMB.top + 1) ev.top = true;
+  return ev;
+}
+/** 덩굴 자리가 보이는 높이인가(카메라 위쪽 y) — 🌿 단추를 반짝일지 */
+export function vineSeen(camY) {
+  return camY + VH > CLIMB.vine.y1 - 60 && camY < CLIMB.vine.y1 - 200;
+}
+/** 오르기 카메라 — 아이가 화면 2/3쯤에 */
+export function climbCam(P) {
+  return Math.max(0, Math.min(CLIMB.H - VH, P.y - 500));
+}
+/** 걷기 카메라 — 가는 쪽 앞을 더 보이게 */
+export function walkCam(P) {
+  return Math.max(0, Math.min(WALK.W - VW, P.x - (P.face > 0 ? 470 : 860)));
+}
+
+// ───────────── 바위 밀기 동굴 (문제 없음 · 쉬어 가는 방) ─────────────
+/**
+ * 7×5 칸 · '#' 벽 · 'B' 바위 · 'o' 발판 · 'P' 시작 · '.' 빈칸 — 바위 둘을 발판 둘에 올리면 문이 열린다
+ * 막히면 「↺ 다시」 (잃는 것 없음)
+ */
+export const PUSH = [
+  '.......',
+  '.#.B.o.',
+  '.......',
+  '.B.#.o.',
+  'P......',
+];
+export function pushStart() {
+  const rocks = [];
+  const plates = [];
+  const walls = [];
+  let me = null;
+  PUSH.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === 'B') rocks.push([x, y]);
+    if (c === 'o') plates.push([x, y]);
+    if (c === '#') walls.push([x, y]);
+    if (c === 'P') me = [x, y];
+  }));
+  return { me, rocks, plates, walls, w: PUSH[0].length, h: PUSH.length, moves: 0 };
+}
+const at = (list, x, y) => list.findIndex((p) => p[0] === x && p[1] === y);
+/** 한 칸 움직이기 (순수 — 새 상태) · 바위는 한 개만 밀 수 있다 · 못 가면 그대로 */
+export function pushMove(G, dx, dy) {
+  const nx = G.me[0] + dx;
+  const ny = G.me[1] + dy;
+  const inside = (x, y) => x >= 0 && y >= 0 && x < G.w && y < G.h;
+  if (!inside(nx, ny) || at(G.walls, nx, ny) >= 0) return G;
+  const r = at(G.rocks, nx, ny);
+  const rocks = G.rocks.map((p) => [...p]);
+  if (r >= 0) {
+    const bx = nx + dx;
+    const by = ny + dy;
+    if (!inside(bx, by) || at(G.walls, bx, by) >= 0 || at(G.rocks, bx, by) >= 0) return G;
+    rocks[r] = [bx, by];
+  }
+  return { ...G, me: [nx, ny], rocks, moves: G.moves + 1 };
+}
+/** 바위가 모두 발판 위 */
+export function pushDone(G) {
+  return G.plates.every((p) => at(G.rocks, p[0], p[1]) >= 0);
+}
