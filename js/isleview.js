@@ -16,6 +16,7 @@ import { avatarSvg } from './avatarart.js';
 import { isleOf, heartsOf, stMaxOf, shellSlots, pendingPicks, partnerIn, matesNow, powerMon, typesOf, ownedIds, isleMinOf, ISLE_Q, ISLE_AT, ISLE_DAY, SPOTS, SET } from './isle.js';
 import { VW, VH, WALK, NEAR, CLIMB, groundAt, landAt, walkStart, stepWalk, hop, doorAt, spotAt, atCliff, climbStart, ledgeAt, climbDir, stepClimb, vineSeen, climbCam, walkCam, pushStart, pushMove, pushDone } from './isleworld.js';
 import { paletteOf, drawWalk, drawClimb } from './isleart.js';
+import { isleMusicStart, isleMusicStop, isleMusicWake, toggleIsleMusic, isleMusicOn, isleMusicAllowed, isleJingle } from './islebgm.js'; // 🎵 섬 음악 (v457)
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -62,7 +63,7 @@ export async function mountIsleCard(box) {
   const done = isleLeft(d) <= 0;
   const been = Object.keys(isleOf(getProfileSnapshot().isle).seen).length > 0;
   const card = el(done ? 'div' : 'button', `lk-home il-home${done ? ' is-closed' : ''}`);
-  if (!done) { card.type = 'button'; card.addEventListener('click', () => { openIsleNow().catch(() => {}); }); }
+  if (!done) { card.type = 'button'; card.addEventListener('click', () => { isleMusicWake(); openIsleNow().catch(() => {}); }); } // 🎵 누른 손길 안에서 소리 장치를 깨운다
   card.appendChild(el('span', 'lk-home-art il-home-art', '🏝️'));
   const body = el('span', 'lk-home-body');
   body.appendChild(el('b', 'lk-home-title', '섬 탐험'));
@@ -123,6 +124,9 @@ function build() {
   shells.setAttribute('aria-label', '반짝 조개');
   hl.appendChild(shells);
   const hr = el('div', 'il-hr');
+  const mu = btn('il-hb il-music', '🎵', () => { toggleIsleMusic(); if (U) U.hudKey = ''; });
+  mu.setAttribute('aria-label', '음악');
+  hr.appendChild(mu);
   hr.appendChild(btn('il-hb il-mapbtn', '🗺️ 지도', () => openMap()));
   hr.appendChild(btn('il-hb il-team', '🎒 친구', () => openTeam(false)));
   hr.appendChild(btn('il-hb il-x', '나가기', () => closeIsle()));
@@ -141,7 +145,8 @@ function build() {
   root.appendChild(sheet);
   document.body.appendChild(root);
   // 손댄 때(하루 시간은 손댄 지 2분 안일 때만 센다)
-  root.addEventListener('pointerdown', () => { if (U) U.touchAt = performance.now(); }, true);
+  // 누를 때마다 소리 장치도 깨운다 — 다른 앱에 다녀와 잠들었으면 다음 따지기에서 음악이 돌아온다 (Codex 294 P2)
+  root.addEventListener('pointerdown', () => { if (U) { U.touchAt = performance.now(); isleMusicWake(); } }, true);
   cv.addEventListener('pointerdown', (e) => {
     if (!U || U.sheet) return;
     if (U.pan >= 0) { U.pan = 99; return; }
@@ -165,6 +170,7 @@ const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arrow
 function onKey(e) {
   if (!U) return;
   U.touchAt = performance.now();
+  isleMusicWake();
   if (e.key === 'Tab') { trapTab(e); return; } // 창 밖으로 초점이 나가지 않게 (Codex 290 P3)
   if (e.code === 'Escape') { e.preventDefault(); if (U.sheet) { if (U.sheet !== 'end') closeSheet(); } else closeIsle(); return; }
   if (U.sheet === 'push' && KEYS[e.code]) { e.preventDefault(); const k = KEYS[e.code]; pushStep(k === 'left' ? -1 : k === 'right' ? 1 : 0, k === 'up' ? -1 : k === 'down' ? 1 : 0); return; }
@@ -233,6 +239,13 @@ function start(day, d) {
   if (!isle.mates && ownedIds(p).length) openTeam(true);
   else say(isle.pos ? '바람 섬이에요! 가고 싶은 쪽을 누르고 있으면 걸어가요' : '바람 섬에 왔어요! 가고 싶은 쪽을 누르고 있으면 걸어가요', 4.5);
   U.raf = requestAnimationFrame(loop);
+  isleMusicStart(musicProbe); // 🎵 섬 음악 (v457) — 장면은 musicProbe가 0.1초마다 알린다
+}
+/** 🎵 지금 장면 — 동굴 카드(수수께끼·바위 밀기) · 오르기 · 날기(바다에서 돌아가는 동안도) · 들판 · 하루가 끝났으면 null(음악을 뺀다) */
+function musicProbe() {
+  if (!U || U.ended) return null;
+  const sc = U.sheet && (U.sheet.startsWith('cave:') || U.sheet === 'push') ? 'cave' : U.scene === 'climb' ? 'climb' : U.P.st === 'glide' || U.P.st === 'carry' ? 'glide' : 'walk';
+  return { scene: sc, rain: U.rain };
 }
 
 /** 닫기 — 시간을 적고 그림을 놓는다(2 GB 태블릿 · 닫을 때 비우기) */
@@ -249,6 +262,7 @@ export function closeIsle() {
     const a = document.activeElement;
     if (cardBox && (!a || a === document.body)) { const b = cardBox.querySelector('button'); if (b) try { b.focus({ preventScroll: true }); } catch { /* 무시 */ } }
   }).catch(() => {});
+  isleMusicStop();
   me.imgs.clear();
   me.parts = [];
   try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch { /* 무시 */ }
@@ -529,6 +543,7 @@ async function doPower(id, kind) {
     me.isle.done[key] = me.isle.done[key] || 1;
     if (kind === 'vine') { me.helper = { t: 0, im: imgOf(id) }; say(`${ga(monKo(id))} 덩굴을 키웠어요! 덩굴은 덜 힘들어요`); } else { me.zard = { t: 0, im: imgOf(id) }; say(`${ga(monKo(id))} 모닥불을 켰어요! 따뜻한 바람이 위로 불어요`); }
     try { sfx.success(); } catch { /* 무시 */ }
+    isleJingle('power'); // 🎵 짧은 축하 소리(음악을 켜 두었을 때만)
   } else say(r && r.why === 'nopower' ? (kind === 'vine' ? '🌿 풀 타입 친구가 필요해요 — 🎒 친구에서 바꿔요' : '🔥 불꽃 타입 친구가 필요해요 — 🎒 친구에서 바꿔요') : '저장이 안 됐어요 — 다시 눌러 봐요');
 }
 /** 동료를 누름 — 쓸 자리면 타입 힘 · 아니면 한마디 */
@@ -580,9 +595,16 @@ function hud() {
   const vineOn = me.scene === 'climb' && !me.isle.done.w_vine && vineSeen(me.camY);
   const fOn = me.scene === 'walk' && !me.isle.done.w_fire && fireSeen() && me.pan < 0;
   const glow = (id) => (vineOn && (typesOf(id).includes('grass') || powerMon(p, 'grass') === id)) || (fOn && (typesOf(id).includes('fire') || powerMon(p, 'fire') === id));
-  const key = [heartsOf(me.isle), shellSlots(me.isle), ids.map(glow).join('')].join('|');
+  const mOn = isleMusicOn();
+  const mOk = isleMusicAllowed();
+  const key = [heartsOf(me.isle), shellSlots(me.isle), ids.map(glow).join(''), mOn, mOk].join('|');
   if (key === me.hudKey) return;
   me.hudKey = key;
+  const mu = $r('.il-music');
+  mu.hidden = !mOk; // ⚙ 이벤트 배경음악을 끄면 단추도 숨긴다(게임기와 같음)
+  mu.textContent = mOn ? '🎵' : '🔇';
+  mu.setAttribute('aria-pressed', String(mOn));
+  mu.setAttribute('aria-label', mOn ? '음악 끄기' : '음악 켜기');
   $r('.il-hearts').textContent = '❤️'.repeat(heartsOf(me.isle));
   const n = shellSlots(me.isle);
   $r('.il-shells').replaceChildren(...Array.from({ length: SET }, (_, i) => el('i', i < n ? 'got' : '', i < n ? '🐚' : '')));
@@ -682,6 +704,7 @@ function openPick() {
   if (!U || U.sheet === 'pick' || U.ended) return;
   const card = openSheet('pick');
   const g = sheetGen;
+  isleJingle('pick');
   card.appendChild(el('h3', 'il-title', '반짝 조개 넷!'));
   card.appendChild(el('p', 'il-say', '조개 넷을 모으면 하나를 늘릴 수 있어요.'));
   const row = el('div', 'il-row');
@@ -709,6 +732,7 @@ function openPick() {
 /** 🌅 오늘 시간이 다 됨 */
 function endDay() {
   const me = U;
+  isleJingle('dusk'); // 🌅 음악이 빠지면서 짧게 마무리
   me.ended = true;
   flushTime(me);
   const card = openSheet('end');
@@ -876,6 +900,7 @@ async function openCave(id) {
   if (!alive()) return;
   if (!r || !r.ok) { qbox.replaceChildren(el('p', 'il-say', '문을 여는 소리를 못 적었어요 — 나갔다 다시 들어와요')); return; }
   try { sfx.success(); } catch { /* 무시 */ }
+  isleJingle('open'); // 🎵 짧은 축하 소리(음악을 켜 두었을 때만)
   done();
 }
 
@@ -937,6 +962,7 @@ function openPush() {
         if (sheetGen !== g) return;
         if (!r || !r.ok) { G.won = false; say('문이 열린 것을 못 적었어요 — ↺ 다시 해 봐요'); return; }
         try { sfx.success(); } catch { /* 무시 */ }
+        isleJingle('open'); // 🎵 짧은 축하 소리(음악을 켜 두었을 때만)
         done();
       })();
     }
@@ -972,6 +998,7 @@ function openLight() {
             me.isle = isleOf(getProfileSnapshot().isle);
             me.isle.done.w_lamp = me.isle.done.w_lamp || 1;
             try { sfx.success(); } catch { /* 무시 */ }
+            isleJingle('open'); // 🎵 짧은 축하 소리(음악을 켜 두었을 때만)
             paint();
           } else if (sheetGen === g) { b.disabled = false; say('저장이 안 됐어요 — 다시 눌러 봐요'); }
         });

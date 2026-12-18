@@ -308,9 +308,18 @@ test('🧗 비 오는 날 — 바위에서 가끔 미끄러짐(바위 턱에서 
   const P = climbStart();
   const ctx = { st: 100, stMax: 100, vine: false, rain: true, rnd: () => 0 };
   let slips = 0;
-  for (let t = 0; t < 6; t += DT) if (stepClimb(P, { x: 0, y: -1 }, DT, ctx).slip) slips += 1;
+  for (let t = 0; t < 7; t += DT) if (stepClimb(P, { x: 0, y: -1 }, DT, ctx).slip) slips += 1;
   assert.ok(slips >= 2, `미끄러짐 ${slips}`);
   assert.ok(P.y <= CLIMB.ground);
+  // 비 오는 날에도 바위 턱 A에서 B까지 곧장 오른다 (v457 — v456 규칙이면 기력이 모자라 막혔다) · 가장 자주 미끄러지는 경우로
+  const Q = climbStart();
+  Q.y = 1760;
+  const c2 = { st: 100, stMax: 100, vine: false, rain: true, rnd: () => 0 };
+  let slid = false;
+  let n = 0;
+  for (let t = 0; t < 20 && Q.y > 1080 && !slid; t += DT) { const e = stepClimb(Q, { x: 0, y: -1 }, DT, c2); slid = !!e.slid; if (e.slip) n += 1; }
+  assert.ok(!slid && Q.y <= 1080, `비 오는 날 A→B (남은 기력 ${Math.round(c2.st)} · 미끄러짐 ${n})`);
+  assert.ok(n >= 1, '비는 비 — 한 번은 미끄러짐');
 });
 
 test('🪁 날기 — 절벽 위 끝에서 걸어 나가면 방패연 → 모닥불 바위 · 불 없이 바다 → 뛰어내린 곳으로 · 불 켜면 바람 기둥 → 등대 섬', () => {

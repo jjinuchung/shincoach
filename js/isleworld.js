@@ -11,6 +11,11 @@ export const VH = 761;
 /** 기력 — 오르기 1초(위로·옆으로·아래로·덩굴) · 바위 턱에서 1초에 참 · 날기 1초 · 땅에서 1초에 참 */
 export const ST_COST = { up: 12, side: 8, down: 5, vine: 4.5, rest: 40, glide: 3, ground: 35 };
 export const SPEED = { climb: 95, vine: 140, walk: 170, slide: 420 };
+/**
+ * 비 오는 날 바위에서 미끄러짐 — 살짝(px) · 간격(초) · 기력은 안 깎는다
+ * (v457 고침 — v456은 46px·기력 −6·2.4~4.8초라 비 오는 날 바위 턱 A→B를 곧장 못 올라 절벽이 막혔다 · 12-18이 비 오는 날)
+ */
+export const RAIN_SLIP = { px: 18, every: [3.5, 6] };
 
 // ───────────── 걷기·날기 (옆에서) ─────────────
 /**
@@ -235,11 +240,10 @@ export function stepClimb(P, d, dt, ctx) {
       if (ctx.rain && !onVine) {
         P.slip -= dt;
         if (P.slip <= 0) {
-          P.slip = 2.4 + (ctx.rnd ? ctx.rnd() : 0.5) * 2.4;
+          P.slip = RAIN_SLIP.every[0] + (ctx.rnd ? ctx.rnd() : 0.5) * (RAIN_SLIP.every[1] - RAIN_SLIP.every[0]);
           const y0 = P.y;
-          P.y = Math.min(CLIMB.ground, P.y + 46);
+          P.y = Math.min(CLIMB.ground, P.y + RAIN_SLIP.px);
           for (const l of CLIMB.ledges) if (P.x >= l.x1 && P.x <= l.x2 && y0 <= l.y && P.y >= l.y) P.y = l.y;
-          ctx.st = Math.max(0, ctx.st - 6);
           ev.slip = true;
         }
       }

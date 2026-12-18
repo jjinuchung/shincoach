@@ -245,7 +245,7 @@ export const ISLE_Q = { math: ['isleMathQ', 'isleMathOk'], english: ['isleEnQ', 
 /** 과목마다 그날 차례 줄에서 넘긴 자리(다시 열면 그 뒤부터 · 📤엔 안 씀) */
 export const ISLE_AT = { math: 'isleMathAt', english: 'isleEnAt', korean: 'isleKorAt', nonsul: 'isleNsAt' };
 /** 창에 머문 초(🕒) · 탐험 초(하루 20분 셈) · 🔒 부모가 더 준 분 · 그날 주운 조개 · 그날 푼 동굴 */
-export const ISLE_DAY = { u: 'uIsle', sec: 'isleSec', bonus: 'isleBonus', shell: 'isleShell', cave: 'isleCave' };
+export const ISLE_DAY = { u: 'uIsle', sec: 'isleSec', bonus: 'isleBonus', shell: 'isleShell', cave: 'isleCave', music: 'isleMusicSec', musicOff: 'isleMusicOff', musicOn: 'isleMusicOn' };
 const nz = (v) => Math.max(0, Math.floor(Number(v) || 0));
 /** 📤 사용 기록 한 줄 (순수) — 그날 아무것도 안 했으면 '' · fmtMin(초) → 「N분」 */
 export function isleDayLine(d, fmtMin) {
@@ -256,11 +256,16 @@ export function isleDayLine(d, fmtMin) {
   const shell = nz(d[ISLE_DAY.shell]);
   const cave = nz(d[ISLE_DAY.cave]);
   const bonus = nz(d[ISLE_DAY.bonus]);
-  if (!sec && !qs.length && !shell && !cave && !bonus) return '';
+  const mus = nz(d[ISLE_DAY.music]);
+  const mOff = nz(d[ISLE_DAY.musicOff]);
+  const mOn = nz(d[ISLE_DAY.musicOn]);
+  if (!sec && !qs.length && !shell && !cave && !bonus && !mus && !mOff && !mOn) return '';
   const parts = [`🏝️ 섬 탐험 ${fmtMin(sec)}`];
   if (qs.length) parts.push(`맞힘/낸 문제 ${qs.join(' · ')}`);
   if (cave) parts.push(`🧩 동굴 ${cave}`);
   if (shell) parts.push(`🐚 조개 ${shell}`);
   if (bonus) parts.push(`🔒 부모 +${bonus}분`);
+  // 🎵 섬 음악(v457) — 들린 시간 · 진우가 🎵로 끈 수·다시 켠 수
+  if (mus || mOff || mOn) parts.push(`🎵 음악 ${fmtMin(mus)}${mOff ? ` · 🔇 끔 ${mOff}번` : ''}${mOn ? ` · 다시 켬 ${mOn}번` : ''}`);
   return parts.join(' · ');
 }

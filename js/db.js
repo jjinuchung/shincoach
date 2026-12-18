@@ -525,6 +525,8 @@ const DAILY_SUMS = ['seconds', 'speakAttempts', 'speakPass', 'puzzles', 'puzzleS
   //   그날 주운 조개·푼 동굴 · 과목마다 수수께끼로 낸 문제·맞힌 문제 · 과목마다 그날 차례 줄에서 넘긴 자리(다시 열면 그 뒤부터 · 📤엔 안 씀). 병합 maxOf라 옛 백업으로 오늘 쓴 시간을 되살리지 못한다
   'uIsle', 'isleSec', 'isleBonus', 'isleShell', 'isleCave', 'isleMathQ', 'isleMathOk', 'isleEnQ', 'isleEnOk', 'isleKorQ', 'isleKorOk', 'isleNsQ', 'isleNsOk',
   'isleMathAt', 'isleEnAt', 'isleKorAt', 'isleNsAt',
+  //   🎵 섬 음악(v457, islebgm.js) — 소리가 난 초 · 진우가 🎵로 끈 수·다시 켠 수
+  'isleMusicSec', 'isleMusicOff', 'isleMusicOn',
   // 🎤 ⏭ 직접 넘김 · 3번 해 보고 넘어감 · 연속 보너스를 받은 수 (2026-10-14 v253) — 연속 보너스는 claimDailyCount로 선점(하루 상한)
   'speakSkipBtn', 'speakGaveUp', 'speakCombos',
   // 🎤 따라 말하기로 받은 🔶 수 (2026-10-15 v263) — 셈은 문장 목록 speakFirstKeys의 길이, 받기는 applySpeakStone(가방과 한 트랜잭션)
