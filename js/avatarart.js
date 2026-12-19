@@ -273,7 +273,7 @@ function legs(c, bottom, shoes) {
 function shoeSvg(c, w) {
   const a = w.art;
   const col = a.color;
-  if (a.kind === 'furboot' || w.id === 'a_shoe_boots') {
+  if (a.kind === 'furboot' || a.kind === 'boots' || w.id === 'a_shoe_boots') { // 🌧️ 날씨 장화(kind 'boots' · v462)도 장화 꼴
     const fur = a.kind === 'furboot'
       ? part(c, 'M35.6 96.4 Q37 94 39 94.6 Q41 93.2 43 94.6 Q45 93.2 47 94.6 Q49.2 94 50.6 96.4 L50.6 99.8 Q48.8 101.4 47 100.2 Q45 101.6 43 100.2 Q41 101.6 39 100.2 Q37 101.6 35.6 99.8 Z', a.ink, { sh: 'M44 90 H52 V103 H44 Z', shK: 0.08 })
       : part(c, 'M36.8 95.6 H49.8 V99.4 H36.8 Z', a.ink);
@@ -313,6 +313,13 @@ function torso(c, top) {
   if (a.pattern === 'puffer') {
     out += ln(c, 'M36 64.6 Q50 66.6 64 64.6 M35.6 71.4 Q50 73.4 64.4 71.4 M35.2 78 Q50 80 64.8 78', shade(a.color, 0.28), 0.9);
     out += `<path d="M50 59 V83.2" stroke="${a.ink}" stroke-width="1.4"/>`;
+  }
+  if (a.pattern === 'raincoat') {
+    // 🌧️ 비옷 (v462) — 가운데 여밈 · 막대 단추 셋 · 주머니 둘 · 아래 반사띠
+    out += `<path d="M50 58.6 V83.4" stroke="${shade(a.color, 0.3)}" stroke-width="1.2"/>`;
+    out += [63.4, 69.8, 76.2].map((y) => `<rect x="47.6" y="${y}" width="4.8" height="1.9" rx="0.95" fill="${a.ink}" stroke="${LINE}" stroke-width="0.5"/>`).join('');
+    out += [[37, 74.6], [56.6, 74.6]].map(([x, y]) => part(c, `M${x} ${y} h6.4 v5 q0 1 -1 1 h-4.4 q-1 0 -1 -1 Z`, shade(a.color, 0.08), { sw: 0.9 })).join('');
+    out += '<path d="M35.6 81.2 Q50 82.8 64.4 81.2" fill="none" stroke="#f4f6fb" stroke-width="1.4" opacity="0.9"/>';
   }
   return out;
 }
@@ -421,7 +428,7 @@ function hat(c, w) {
       + part(c, 'M31.4 25 C31.4 11 39.4 5 50 5 C60.6 5 68.6 11 68.6 25 Q50 27 31.4 25 Z', col, { sh: 'M58 0 H72 V30 H60 Q64 14 58 0 Z', extra: `<path d="M28 18.6 H72 V24 H28 Z" fill="${k}"/>` })
       + ln(c, 'M20 27.6 Q50 33 80 27.6', shade(col, 0.25), 0.8);
   }
-  if (w.id === 'a_hat_fish') {
+  if (w.id === 'a_hat_fish' || a.kind === 'bucket') { // 🌧️ 비옷 모자(kind 'bucket' · v462)도 낚시 모자 꼴
     return part(c, 'M17 25.8 Q50 16.4 83 25.8 Q87 32.4 50 31.8 Q13 32.4 17 25.8 Z', shade(col, 0.08), { sh: 'M14 28.6 Q50 31 88 28.6 V36 H14 Z', shK: 0.15 })
       + part(c, 'M29.6 25.4 C30 11.4 39 5.6 50 5.6 C61 5.6 70 11.4 70.4 25.4 Q50 23.2 29.6 25.4 Z', col, { sh: 'M59 0 H74 V30 H61 Q65 14 59 0 Z', extra: `<path d="M28 18.4 H72 V23.6 H28 Z" fill="${k}"/>` });
   }

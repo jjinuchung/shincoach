@@ -399,7 +399,7 @@ export function unb64(s) {
  * getEnTest(있으면) = 🎬 영어 영상 시험 글(today) → english/tests.md — null이면 안 만들고, 못 만들면 이 파일만 빠진다 (v430 · enTestMdNow)
  * @param {{getMath:Function, listDaily:Function, mathReportText:Function, asksText:Function, collectTodo:Function, getKorTodo?:Function, getEnglish?:Function, getKorReport?:Function, getEnTest?:Function, usagePlaces?:Array, today:string}} o
  */
-export async function gatherFiles({ getMath, listDaily, mathReportText, asksText, collectTodo, getKorTodo, getLetterTodo, getEnglish, getKorReport, usagePlaces, getReward, getWeekly, getFamily, getFeedback, getStock, getJourney, getGrammar, getSpell, getMusic, getEnTest, getFire, uploadLog, crashLog, verLine, today }) {
+export async function gatherFiles({ getMath, listDaily, mathReportText, asksText, collectTodo, getKorTodo, getLetterTodo, getEnglish, getKorReport, usagePlaces, getReward, getWeekly, getFamily, getFeedback, getStock, getJourney, getGrammar, getSpell, getMusic, getEnTest, getFire, getWeather, uploadLog, crashLog, verLine, today }) {
   const math = await getMath();
   const days = await listDaily();
   const kor = getKorTodo ? await getKorTodo() : null;
@@ -427,6 +427,8 @@ export async function gatherFiles({ getMath, listDaily, mathReportText, asksText
   const enTest = getEnTest ? await Promise.resolve().then(() => getEnTest(today)).catch(() => null) : null;
   // 🔥 연속 공부 머리 줄(v455)도 못 만들면 빼고 나머지는 그대로
   const fireLine = getFire ? await Promise.resolve().then(() => getFire(today, days || [])).catch(() => '') : '';
+  // ❄️🌧️ 날씨 이벤트(v462)도 못 만들면 빼고 나머지는 그대로 · 이벤트 날이 하나도 없으면 파일을 안 만든다
+  const weather = getWeather ? await Promise.resolve().then(() => getWeather(today, days || [])).catch(() => null) : null;
   return [
     ...reportFiles(math, today, math ? mathReportText(math, today, days || []) : '(수학 기록 없음)', math ? asksText(math, today) : ''), // ☀️ 줄은 하루 기록으로 (v331)
     ...essayFiles(collectTodo(days || []), today), // ✍️ 📊 "📮 고쳐 주세요"와 같은 목록·번호
@@ -445,6 +447,7 @@ export async function gatherFiles({ getMath, listDaily, mathReportText, asksText
     ...(typeof grammar === 'string' && grammar ? [{ path: `grammar/${today}.md`, text: grammar }] : []), // 📝 영어 문법 — 단원마다 ⭐·✅·다시 · 오개념별 틀린 수 · 🎁 (v348)
     ...(typeof music === 'string' && music ? [{ path: 'usage/music.md', text: music }] : []), // 🎹 음악 연습 기록 — 곡·줄·손·도움·빠르기·맞게 누른 수·음표 칸 (v402)
     ...(typeof spell === 'string' && spell ? [{ path: 'english/spell.md', text: spell }] : []), // 🔤 철자 노트 — 노트 낱말·졸업·쪽지 날 · 낱말마다 내 철자·칸 (v356 · 날짜 없이 늘 최신)
+    ...(typeof weather === 'string' && weather ? [{ path: 'usage/weather.md', text: weather }] : []), // ❄️🌧️ 날씨 이벤트 — 날씨마다 모은 조각·받은 옷 · 이벤트 날마다 그날 조각 (v462 · 날짜 없이 늘 최신 · 도시는 안 적음)
     ...(typeof enTest === 'string' && enTest ? [{ path: 'english/tests.md', text: enTest }] : []), // 🎬 영어 영상 시험 — 영상마다 단계·최고·칸·판·처음 넘은 날·틀린 유형 · 🎯 (v430 · 날짜 없이 늘 최신)
     ...(typeof uploadLog === 'string' && uploadLog ? [{ path: 'usage/upload-log.md', text: uploadLog }] : []), // 📤 올리기 실패 기록 (v278)
     ...(typeof crashLog === 'string' && crashLog ? [{ path: 'usage/crash-log.md', text: crashLog }] : []), // 🛑 앱이 저절로 꺼진 기록 (v292)
@@ -465,6 +468,14 @@ async function feedbackNow(today, days, math) {
 }
 
 /** 🏦 포켓몬 증권시장 글 (v319) — 저장된 프로필에서 · 시작 전이면 null(파일을 안 만든다) */
+/** ❄️🌧️ 날씨 이벤트 글 (v462) — 저장된 프로필 + 하루 기록 · 이벤트 날이 없으면 null(파일을 안 만든다) */
+async function weatherNow(today, days) {
+  const [{ getProfile }, w] = await Promise.all([import('./db.js'), import('./wx.js')]);
+  const p = await getProfile();
+  const wx = w.wxOf(p && p.wx);
+  return Object.keys(wx.days).length ? w.wxMd(wx, days, today) : null;
+}
+
 /** 🔥 연속 공부 머리 줄 (v455) — 저장된 프로필 + 하루 기록 · 아버님만 보는 비공개 기록 */
 async function fireNowMd(today, days) {
   const [{ getProfile }, fr] = await Promise.all([import('./db.js'), import('./fire.js')]);
@@ -941,7 +952,7 @@ async function sendOnce(force) {
     // 🎮 저장을 기다리는 프로필 증분도 먼저 — 보상 쪽 누적(rewardNow)이 저장된 프로필을 읽는다 (Codex 86차 B · 실패해도 그대로 올린다)
     await import('./xp.js').then((xp) => xp.flushProfile()).catch(() => {});
     const crashLog = await import('./blackbox.js').then((bb) => bb.crashLogNow(today)).catch(() => null); // 🛑 앱이 저절로 꺼진 기록(v292) — 못 만들면 이것만 빠진다
-    files = await gatherFiles({ getLetterTodo: letterTodoNow, getMath, getEnTest: enTestMdNow, listDaily, getFire: fireNowMd, mathReportText: prog.mathReportText, asksText: ask.asksText, collectTodo: st.collectTodo, getKorTodo: korTodoNow, getEnglish: enNow, getKorReport: korReportNow, usagePlaces: usage ? usage.PLACES : undefined, crashLog, verLine, getReward: rewardNow, getWeekly: weeklyNow, getFamily: familyNow, getFeedback: feedbackNow, getStock: stockNow, getJourney: journeyNow, getGrammar: grammarNow, getSpell: spellNow, getMusic: musicNow, uploadLog: logTextNow(today), today });
+    files = await gatherFiles({ getLetterTodo: letterTodoNow, getMath, getEnTest: enTestMdNow, listDaily, getFire: fireNowMd, mathReportText: prog.mathReportText, getWeather: weatherNow, asksText: ask.asksText, collectTodo: st.collectTodo, getKorTodo: korTodoNow, getEnglish: enNow, getKorReport: korReportNow, usagePlaces: usage ? usage.PLACES : undefined, crashLog, verLine, getReward: rewardNow, getWeekly: weeklyNow, getFamily: familyNow, getFeedback: feedbackNow, getStock: stockNow, getJourney: journeyNow, getGrammar: grammarNow, getSpell: spellNow, getMusic: musicNow, uploadLog: logTextNow(today), today });
   } catch {
     // 기기 기록을 못 읽었다 — 아무것도 안 올린다 (빈 기록으로 덮어쓰지 않게). 실패로 적어 두면 10분 뒤 다시
     const fail = { ok: false, at: Date.now(), why: '이 기기 기록을 못 읽었어요 — 잠시 뒤 다시' };

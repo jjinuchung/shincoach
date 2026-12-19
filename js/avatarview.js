@@ -4,7 +4,7 @@
 // 규칙은 avatar.js(순수), 저장은 houseview의 run(= xp.houseDo, 저장된 프로필로 한 트랜잭션) — 이 파일은 그리고 잇기만.
 // 방 안의 캐릭터(서기·끌기·🤝 파트너)는 houseview가 그린다 — 끌기가 가구와 한 줄기라서.
 // 🧢 v293: 🧤 장갑 칸 · [🧢 트레이너 차림 한 번에 입기] — 진우가 누를 때만(앱이 모습을 바꾸지 않는다) · 이미 그 차림이면 숨김
-import { SKINS, HAIRS, HAIR_COLORS, EYES, WEAR, SLOT_KO, SLOT_EMPTY_OK, LOOK_BASE, NAME_MAX, OUTFITS, wearById, avatarOf, wearBuyCheck, wearCost, avatarMakeRule, avatarLookRule, avatarNameRule, wearBuyRule, outfitRule, wearingOutfit } from './avatar.js';
+import { SKINS, HAIRS, HAIR_COLORS, EYES, WEAR, SLOT_KO, SLOT_EMPTY_OK, LOOK_BASE, NAME_MAX, OUTFITS, wearById, avatarOf, wearBuyCheck, wearCost, avatarMakeRule, avatarLookRule, avatarNameRule, wearBuyRule, outfitRule, wearingOutfit, outfitPatch, canWear } from './avatar.js';
 import { avatarSvg } from './avatarart.js';
 import { sfx, unlock as sfxUnlock } from './sfx.js';
 
@@ -75,16 +75,15 @@ const euro = (w) => (jong(w) > 0 && jong(w) !== 8 ? '으로' : '로');
 /** 이름표에 보일 말 — 비었으면 "나" */
 export const tagOf = (name) => name || '나';
 
-/** 옷장 옷 — 그 곳에 입을 수 있는 것: 처음부터 있는 옷 + 산 옷 (+ 비울 수 있는 곳은 "없음") (순수) */
+/** 옷장 옷 — 그 곳에 입을 수 있는 것: 처음부터 있는 옷 + 산 옷 + ❄️🌧️ 받은 날씨 옷(v462) (+ 비울 수 있는 곳은 "없음") (순수) */
 export function closetOf(profile, slot) {
-  const bag = (profile && profile.items) || {};
-  const list = WEAR.filter((w) => w.slot === slot && (w.free || (Number(bag[w.id]) || 0) > 0)).map((w) => w.id);
+  const list = WEAR.filter((w) => w.slot === slot && canWear(profile, w.id)).map((w) => w.id);
   return SLOT_EMPTY_OK.includes(slot) ? ['', ...list] : list;
 }
 /** 👕 가게에 보일 옷 — 아직 안 산 것(처음부터 있는 옷은 빼고) · 특별한 옷은 따로 · 🎣 낚시 채비 가게 옷(lake)은 빼고 (순수) */
 export function shopOf(profile) {
   const bag = (profile && profile.items) || {};
-  const left = WEAR.filter((w) => !w.free && !w.lake && !((Number(bag[w.id]) || 0) > 0));
+  const left = WEAR.filter((w) => !w.free && !w.lake && !w.wx && !((Number(bag[w.id]) || 0) > 0)); // ❄️🌧️ 날씨 옷(wx)은 퍼즐로만 (v462)
   return { plain: left.filter((w) => !w.special).map((w) => w.id), special: left.filter((w) => w.special).map((w) => w.id) };
 }
 
@@ -190,7 +189,7 @@ function dressBox(ctx, pf, a) {
   box.appendChild(home);
   // 🧢 한 번에 입기 — 옷만 바꾼다(얼굴은 그대로) · 이미 그 차림이면 숨긴다 (v293)
   for (const o of OUTFITS) {
-    if (wearingOutfit(pf, look, o.id)) continue;
+    if (!outfitPatch(pf, o.id) || wearingOutfit(pf, look, o.id)) continue; // ❄️🌧️ 아직 안 받은 날씨 차림은 숨김 (v462)
     const b = el('button', 'btn closet-outfit', `${o.emoji} ${o.ko} 한 번에 입기`);
     b.type = 'button';
     // 입힐 옷은 저장하는 순간의 프로필로 고른다 — 그린 때와 운동화가 달라도 차림 전체가 입혀지게 (🔍 Codex 99차 #1)

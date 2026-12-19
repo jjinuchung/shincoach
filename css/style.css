@@ -6509,3 +6509,65 @@ span.fg-mart, span.fg-fart { display: flex; align-items: center; justify-content
   [data-season="summer"] .season-fall .sf { transform: translate3d(0, calc(var(--y) * -1vh - 40px), 0); }
   .season-lights i { animation: none; }
 }
+
+/* ===== ❄️🌧️ 날씨 이벤트 (v462 · wx.js·wxview.js) — 홈 맨 위 띠(이벤트 날에만) · 퍼즐 창 · 옷 받기 창 =====
+   아이 화면엔 셈 글자 없음 — 퍼즐 덮개 아홉 칸이 걷힌다 · color-mix 없이 날씨마다 색을 바로 적는다(태블릿 Chrome 판) */
+.wx-snow { --wx-a: #2f6cc0; --wx-a2: #1f4f93; --wx-b: #dcefff; --wx-soft: #e6f1fc; --wx-ink: #17406f; --wx-cover: linear-gradient(160deg, #f4f9ff, #cfe2f7); }
+.wx-rain { --wx-a: #3d6f93; --wx-a2: #2a5070; --wx-b: #dfe9f1; --wx-soft: #e8eff5; --wx-ink: #1d3c52; --wx-cover: linear-gradient(160deg, #eef3f7, #b9cad8); }
+.home-wx { margin: 0 auto 12px; }
+.wx-home { border-color: var(--wx-a); }
+.wx-home-art { width: 74px; padding: 6px; background: linear-gradient(var(--wx-b), var(--wx-a)); }
+.wx-home .lk-home-title { color: var(--wx-ink); }
+.wx-home .lk-home-body { align-content: center; }
+.wx-pz { position: relative; width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 3px solid var(--wx-a); background: var(--wx-b); }
+.wx-pz.is-mini { border-width: 2px; border-radius: 8px; }
+.wx-pz-pic, .wx-pz-pic svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wx-pz-tiles { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); }
+.wx-tile { position: relative; background: var(--wx-cover); outline: 1px solid rgba(255, 255, 255, 0.85); outline-offset: -0.5px; transition: opacity 0.6s ease; }
+.wx-tile::after { content: ''; position: absolute; inset: 26%; opacity: 0.38;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M8 8h8a4 4 0 1 1 8 0h8v8a4 4 0 1 0 0 8v8h-8a4 4 0 1 1-8 0H8v-8a4 4 0 1 0 0-8z' fill='none' stroke='%2317406f' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.wx-tile.is-got { opacity: 0; }
+.wx-tile.is-new { opacity: 0; animation: wx-pop 1.6s ease-out 1; }
+.wx-pz.is-mini .wx-tile::after { display: none; }
+@keyframes wx-pop { 0% { opacity: 1; box-shadow: inset 0 0 0 4px #ffd23f; } 45% { opacity: 0.9; box-shadow: inset 0 0 0 4px #ffd23f; } 100% { opacity: 0; box-shadow: inset 0 0 0 0 #ffd23f; } }
+.wx-dlg { width: min(94vw, 760px); background: transparent; box-shadow: none; overflow: visible; }
+.wx-dlg.is-reward { width: min(92vw, 400px); }
+.wx-win { background: var(--card); color: var(--text); border-radius: 20px; overflow: hidden; box-shadow: 0 18px 50px rgba(20, 40, 70, 0.28); border: 3px solid var(--wx-a); }
+.wx-win-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 14px 60px 12px 18px; position: relative; color: #fff; background: linear-gradient(120deg, var(--wx-a), var(--wx-a2)); }
+.wx-win-head b { font-size: 1.35rem; }
+.wx-win-head span { opacity: 0.92; }
+.wx-x { position: absolute; right: 10px; top: 8px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.2); color: #fff; font: inherit; font-size: 1.05rem; cursor: pointer; }
+.wx-x:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.wx-win-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 18px; align-items: start; }
+.wx-side { display: grid; gap: 10px; }
+.wx-side-t { font-size: 1.02rem; }
+.wx-chips { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wx-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; padding: 8px 14px; border-radius: 14px; border: 2px solid #d9e2ec; background: #f7f9fc; }
+.wx-chip i { font-style: normal; font-size: 1.25rem; }
+.wx-chip.is-done { border-color: var(--wx-a); background: var(--wx-soft); font-weight: 700; }
+.wx-note { margin: 2px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--wx-soft); color: var(--wx-ink); font-weight: 700; }
+.wx-prize { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.wx-reward { display: grid; justify-items: center; gap: 6px; padding: 18px 20px 20px; text-align: center; background: linear-gradient(var(--wx-b), var(--card) 60%); }
+.wx-reward-t { font-size: 1.4rem; color: var(--wx-ink); }
+.wx-reward-me { width: 150px; }
+.wx-reward-me svg { width: 100%; height: auto; display: block; }
+.wx-reward-names { margin: 0; font-weight: 700; }
+.wx-reward-small, .wx-reward-msg { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.wx-reward-msg { color: var(--wx-ink); font-weight: 700; }
+.wx-btns { display: flex; gap: 10px; margin-top: 8px; }
+.wx-btn { min-height: 46px; padding: 10px 22px; border-radius: 999px; border: 2px solid var(--wx-a); background: var(--card); color: var(--wx-ink); font: inherit; font-weight: 700; cursor: pointer; }
+.wx-btn.is-main { background: var(--wx-a); color: #fff; }
+.wx-btn:disabled { opacity: 0.6; }
+@media (max-width: 620px) { .wx-win-body { grid-template-columns: minmax(0, 1fr); } }
+/* 🌦️ 이벤트 날엔 계절 꾸미기의 떨어지는 것이 그날 날씨를 따른다(<html data-wx> — wxview.js) · 덧칸·위치는 season.js 그대로 */
+[data-wx="snow"][data-season] .season-fall .sf:not(.is-flake) { top: -40px; bottom: auto; width: calc(15px * var(--s)); height: calc(15px * var(--s)); border-radius: 50%; opacity: 1;
+  background: radial-gradient(circle at 40% 38%, #fff 0 45%, rgba(255, 255, 255, 0.75) 62%, rgba(255, 255, 255, 0) 72%); box-shadow: 0 0 0 1.5px rgba(125, 170, 225, 0.55); animation-name: sf-fall; }
+[data-wx="rain"][data-season] .season-fall .sf { top: -40px; bottom: auto; width: 3px; height: calc(20px * var(--s)); border-radius: 2px; opacity: 0.85; box-shadow: none;
+  background: linear-gradient(rgba(120, 160, 210, 0), rgba(70, 120, 185, 0.85)); animation: sf-rain calc(0.8s + var(--s) * 0.5s) linear var(--dl) infinite; }
+[data-wx="rain"][data-season] .season-fall .sf svg { display: none; }
+@keyframes sf-rain { from { transform: translate3d(0, 0, 0) rotate(14deg); } to { transform: translate3d(-60px, calc(100vh + 80px), 0) rotate(14deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .wx-tile.is-new { animation: none; }
+  .wx-tile { transition: none; }
+  [data-wx][data-season] .season-fall .sf { animation: none; transform: translate3d(0, calc(var(--y) * 1vh + 40px), 0); }
+}

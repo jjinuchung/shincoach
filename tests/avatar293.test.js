@@ -35,7 +35,7 @@ test('🧢 트레이너 차림 넷은 처음부터 무료 · 가게에 없다 ·
   assert.equal(WEAR_VERB.gloves, '꼈어요');
   assert.equal(OFF_VERB.gloves, '벗었어요');
   assert.equal(wearById('a_hat_trainer').art.kind, 'ash');
-  assert.equal(OUTFITS.length, 1);
+  assert.equal(OUTFITS.filter((o) => !o.wx).length, 1, '❄️🌧️ 날씨 차림(v462 wx — 받은 벌만 보임)은 tests/wx462에서');
   assert.deepEqual([OUTFITS[0].id, OUTFITS[0].ko], ['trainer', '트레이너 차림']);
 });
 
@@ -151,7 +151,7 @@ test('🧢 잇기 — 앱이 켤 때 받아 둔 무늬를 넣고 · 🏡 집을 
   const hv = src('js/houseview.js');
   assert.ok(hv.includes('syncHatMarks().then((changed) => { if (changed && ui.open) render(); }).catch(() => {});'));
   const av = src('js/avatarview.js');
-  assert.ok(av.includes('if (wearingOutfit(pf, look, o.id)) continue;') && av.includes('runQ(ctx, (p) => outfitRule(p, o.id, Date.now()), `${o.emoji} ${o.ko}${euro(o.ko)} 갈아입었어요`)'));
+  assert.ok(av.includes('if (!outfitPatch(pf, o.id) || wearingOutfit(pf, look, o.id)) continue;') && av.includes('runQ(ctx, (p) => outfitRule(p, o.id, Date.now()), `${o.emoji} ${o.ko}${euro(o.ko)} 갈아입었어요`)'));
   // 옷장 고르기 칸은 입는 곳 전부(🧤 장갑 포함) — 칸이 빠지면 산 옷을 못 고른다
   const wearSlots = /const WEAR_SLOTS = \[([^\]]*)\];/.exec(av);
   assert.ok(wearSlots, 'WEAR_SLOTS');

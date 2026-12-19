@@ -36,6 +36,7 @@
       <div id="upd-home" class="upd-home" hidden></div>
       <p class="home-ask">오늘은 무엇을 공부할까?</p>
       <!-- 🎒 포켓몬 대여행 (v341) — 토요일에 열려 다음 금요일까지 한 번 · journeyview.js가 그린다 · 과목 카드 위 얇은 띠(태블릿 가로에서 카드 아래는 스크롤해야 보인다) -->
+      <div id="home-wx" class="home-isle home-wx" hidden></div><!-- ❄️🌧️ 날씨 이벤트 띠 (v462) — 이벤트 날에만 · wxview.js -->
       <div id="home-journey" class="home-journey" hidden></div>
       <!-- 🎣 학습 낚시터 (v366) — lakeview.js가 그린다 · 대여행 띠 아래 같은 꼴 띠 · 창 id는 lk-lake(fishview.js가 만든다) -->
       <div id="home-lake" class="home-lake" hidden></div>
@@ -943,6 +944,42 @@
             <option value="50">50%</option>
           </select>
         </label>
+      </fieldset>
+
+      <!-- 🌦️ 날씨 이벤트 (v462) — wx.js·wxview.js · 도시만(집 주소 아님) · 처음엔 꺼짐(고르지 않음) · 기기별 -->
+      <fieldset class="field set-group">
+        <legend class="field-label">🌦️ 날씨 이벤트 <small>— 고른 도시의 오늘 낮 예보가 눈이면 「신코치의 눈 오는 날」, 비가 5mm 이상이면 「비 오는 날」이 홈 맨 위에 열려요(한 주 두 번까지). 그날 🔥 기준을 하나 채울 때마다 퍼즐 한 조각(하루 셋까지) · 아홉 조각이면 그 날씨 옷 한 벌(세 벌까지). 날씨 서비스(Open-Meteo)엔 도시 가운데 자리만 보내요</small></legend>
+        <label class="field field-inline">
+          <span class="field-label">도시</span>
+          <select id="set-wx-city">
+            <option value="">고르지 않음 (이벤트 꺼짐)</option>
+            <option value="seoul">서울</option>
+            <option value="incheon">인천</option>
+            <option value="suwon">수원</option>
+            <option value="goyang">고양</option>
+            <option value="yongin">용인</option>
+            <option value="seongnam">성남</option>
+            <option value="chuncheon">춘천</option>
+            <option value="wonju">원주</option>
+            <option value="gangneung">강릉</option>
+            <option value="cheongju">청주</option>
+            <option value="cheonan">천안</option>
+            <option value="daejeon">대전</option>
+            <option value="sejong">세종</option>
+            <option value="jeonju">전주</option>
+            <option value="gwangju">광주</option>
+            <option value="mokpo">목포</option>
+            <option value="yeosu">여수</option>
+            <option value="daegu">대구</option>
+            <option value="andong">안동</option>
+            <option value="pohang">포항</option>
+            <option value="ulsan">울산</option>
+            <option value="busan">부산</option>
+            <option value="changwon">창원</option>
+            <option value="jeju">제주</option>
+          </select>
+        </label>
+        <p id="set-wx-line" class="field-note"></p>
       </fieldset>
 
       <!-- ❄️ 계절 꾸미기 (v461) — season.js · 처음엔 켜짐 · 기기별 -->

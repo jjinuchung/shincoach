@@ -278,6 +278,8 @@ export async function renderHome(showView) {
   import('./lakeview.js').then((m) => m.mountLakeCard($('home-lake'))).catch(() => {});
   // 🏝️ 섬 탐험 띠 (v456) — 같은 꼴: 화면 모듈은 처음 그릴 때 불러온다
   import('./isleview.js').then((m) => m.mountIsleCard($('home-isle'))).catch(() => {});
+  // ❄️🌧️ 날씨 이벤트 띠 (v462) — 이벤트 날에만 · 오늘 날씨 받기·조각 셈·새 옷 받기 · 화면 모듈은 처음 그릴 때 불러온다(못 불러와도 홈은 그대로)
+  import('./wxview.js').then((m) => m.mountWx($('home-wx'))).catch(() => {});
   if (pal) pal.refresh(); // 🤝 그 사이 💗·파트너가 바뀌었을 수 있다
   // 💌 맨 위 편지 — 가진 것으로 바로 그리고, 받아 와서 바뀌면 다시 (못 받아도 홈은 그대로)
   refreshLetter(letterBox()).catch(() => {});

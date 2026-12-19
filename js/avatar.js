@@ -95,6 +95,28 @@ export const WEAR = [
   // 🎣 낚시 채비 가게에서만 파는 옷 (v368 · lake — 👕 옷 가게 목록엔 안 나옴 · 사면 옷장에서 입는다)
   { id: 'a_hat_fish', slot: 'hat', ko: '낚시 모자', price: 300, lake: true, art: { color: '#7d8a4e', ink: '#5b6638' } },
   { id: 'a_top_fishvest', slot: 'top', ko: '낚시 조끼', price: 300, lake: true, art: { color: '#e9e4d4', ink: '#6f7a45', trim: '#d8c48a', pattern: 'vest', pockets: '#55602f' } },
+  // ❄️🌧️ 날씨 이벤트 옷 (v462 · wx.js) — 가게엔 없음 · 그 날씨 퍼즐 아홉 조각마다 한 벌(set번째) · 입을 수 있나는 받은 벌 수(profile.wx.sets)로
+  { id: 'a_wx_snow1_hat', slot: 'hat', ko: '눈송이 털모자', wx: 'snow', set: 1, art: { kind: 'earflap', color: '#3f7fd0', ink: '#ffffff', pom: '#ffffff' } },
+  { id: 'a_wx_snow1_top', slot: 'top', ko: '목도리 패딩', wx: 'snow', set: 1, art: { pattern: 'puffer', color: '#e8604c', ink: '#f6f1e7', scarf: '#2f6cc0', scarfInk: '#ffffff' } },
+  { id: 'a_wx_snow1_glove', slot: 'gloves', ko: '벙어리장갑', wx: 'snow', set: 1, art: { kind: 'mitten', color: '#ffffff', ink: '#3f7fd0' } },
+  { id: 'a_wx_snow1_shoe', slot: 'shoes', ko: '털부츠', wx: 'snow', set: 1, art: { kind: 'furboot', color: '#8a5a3c', ink: '#f6f1e7' } },
+  { id: 'a_wx_snow2_hat', slot: 'hat', ko: '빨간 눈송이 털모자', wx: 'snow', set: 2, art: { kind: 'earflap', color: '#d6453b', ink: '#ffffff', pom: '#ffffff' } },
+  { id: 'a_wx_snow2_top', slot: 'top', ko: '하얀 목도리 패딩', wx: 'snow', set: 2, art: { pattern: 'puffer', color: '#f4f6fb', ink: '#c9d3e6', scarf: '#d6453b', scarfInk: '#ffffff' } },
+  { id: 'a_wx_snow2_glove', slot: 'gloves', ko: '빨간 벙어리장갑', wx: 'snow', set: 2, art: { kind: 'mitten', color: '#d6453b', ink: '#ffffff' } },
+  { id: 'a_wx_snow2_shoe', slot: 'shoes', ko: '회색 털부츠', wx: 'snow', set: 2, art: { kind: 'furboot', color: '#5b6b84', ink: '#ffffff' } },
+  { id: 'a_wx_snow3_hat', slot: 'hat', ko: '초록 눈송이 털모자', wx: 'snow', set: 3, art: { kind: 'earflap', color: '#2e9e6a', ink: '#ffffff', pom: '#ffffff' } },
+  { id: 'a_wx_snow3_top', slot: 'top', ko: '노란 목도리 패딩', wx: 'snow', set: 3, art: { pattern: 'puffer', color: '#f2c230', ink: '#fff3c4', scarf: '#2e9e6a', scarfInk: '#ffffff' } },
+  { id: 'a_wx_snow3_glove', slot: 'gloves', ko: '초록 벙어리장갑', wx: 'snow', set: 3, art: { kind: 'mitten', color: '#2e9e6a', ink: '#ffffff' } },
+  { id: 'a_wx_snow3_shoe', slot: 'shoes', ko: '까만 털부츠', wx: 'snow', set: 3, art: { kind: 'furboot', color: '#3a3340', ink: '#f6f1e7' } },
+  { id: 'a_wx_rain1_hat', slot: 'hat', ko: '노란 비옷 모자', wx: 'rain', set: 1, art: { kind: 'bucket', color: '#ffcb2e', ink: '#e3a500' } },
+  { id: 'a_wx_rain1_top', slot: 'top', ko: '노란 비옷', wx: 'rain', set: 1, art: { pattern: 'raincoat', color: '#ffcb2e', ink: '#2f6cc0' } },
+  { id: 'a_wx_rain1_shoe', slot: 'shoes', ko: '초록 장화', wx: 'rain', set: 1, art: { kind: 'boots', color: '#3fae5a', ink: '#2c7d40' } },
+  { id: 'a_wx_rain2_hat', slot: 'hat', ko: '빨간 비옷 모자', wx: 'rain', set: 2, art: { kind: 'bucket', color: '#e5484d', ink: '#b8333a' } },
+  { id: 'a_wx_rain2_top', slot: 'top', ko: '빨간 비옷', wx: 'rain', set: 2, art: { pattern: 'raincoat', color: '#e5484d', ink: '#ffd23f' } },
+  { id: 'a_wx_rain2_shoe', slot: 'shoes', ko: '파란 장화', wx: 'rain', set: 2, art: { kind: 'boots', color: '#3b82f6', ink: '#2557a8' } },
+  { id: 'a_wx_rain3_hat', slot: 'hat', ko: '하늘색 비옷 모자', wx: 'rain', set: 3, art: { kind: 'bucket', color: '#7cc4f0', ink: '#3a8cc0' } },
+  { id: 'a_wx_rain3_top', slot: 'top', ko: '하늘색 비옷', wx: 'rain', set: 3, art: { pattern: 'raincoat', color: '#7cc4f0', ink: '#ffcb2e' } },
+  { id: 'a_wx_rain3_shoe', slot: 'shoes', ko: '빨간 장화', wx: 'rain', set: 3, art: { kind: 'boots', color: '#e5484d', ink: '#b8333a' } },
 ];
 
 const by = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
@@ -118,7 +140,19 @@ export const LOOK_BASE = Object.freeze({ skin: 's2', hair: 'short', hairColor: '
  */
 export const OUTFITS = [
   { id: 'trainer', ko: '트레이너 차림', emoji: '🧢', wear: { top: 'a_top_trainer', bottom: 'a_bot_jean', shoes: ['a_shoe_run', 'a_shoe_basic'], gloves: 'a_glove_green', hat: 'a_hat_trainer', bag: 'a_bag_trainer', cape: '' } },
+  // ❄️🌧️ 날씨 이벤트 차림 (v462) — 그 벌을 받았을 때만 옷장에 보인다(outfitPatch가 null) · 바지·가방·망토는 그대로
+  { id: 'wx_snow1', ko: '눈 오는 날 차림', emoji: '❄️', wx: 'snow', set: 1, wear: { hat: 'a_wx_snow1_hat', top: 'a_wx_snow1_top', gloves: 'a_wx_snow1_glove', shoes: 'a_wx_snow1_shoe' } },
+  { id: 'wx_snow2', ko: '빨간 눈 오는 날 차림', emoji: '❄️', wx: 'snow', set: 2, wear: { hat: 'a_wx_snow2_hat', top: 'a_wx_snow2_top', gloves: 'a_wx_snow2_glove', shoes: 'a_wx_snow2_shoe' } },
+  { id: 'wx_snow3', ko: '초록 눈 오는 날 차림', emoji: '❄️', wx: 'snow', set: 3, wear: { hat: 'a_wx_snow3_hat', top: 'a_wx_snow3_top', gloves: 'a_wx_snow3_glove', shoes: 'a_wx_snow3_shoe' } },
+  { id: 'wx_rain1', ko: '비 오는 날 차림', emoji: '🌧️', wx: 'rain', set: 1, wear: { hat: 'a_wx_rain1_hat', top: 'a_wx_rain1_top', gloves: '', shoes: 'a_wx_rain1_shoe' } },
+  { id: 'wx_rain2', ko: '빨간 비 오는 날 차림', emoji: '🌧️', wx: 'rain', set: 2, wear: { hat: 'a_wx_rain2_hat', top: 'a_wx_rain2_top', gloves: '', shoes: 'a_wx_rain2_shoe' } },
+  { id: 'wx_rain3', ko: '하늘색 비 오는 날 차림', emoji: '🌧️', wx: 'rain', set: 3, wear: { hat: 'a_wx_rain3_hat', top: 'a_wx_rain3_top', gloves: '', shoes: 'a_wx_rain3_shoe' } },
 ];
+/** 날씨 차림 id — 날씨·몇 번째 벌 (wxview.js 옷 받기 창이 「지금 입기」로 입힌다) */
+export function wxOutfitId(kind, set) {
+  const o = OUTFITS.find((x) => x.wx === kind && x.set === set);
+  return o ? o.id : '';
+}
 
 /**
  * 그릴 모습 (순수 · 새 객체) — 모르는 값은 처음 모습으로, 입는 곳이 다른 옷은 빼고. 가졌는지는 보지 않는다(그림만 — 가졌는지는 규칙이 본다).
@@ -159,15 +193,24 @@ const ownedOf = (profile, id) => {
   const n = Number(profile && isObj(profile.items) && profile.items[id]) || 0;
   return n > 0 ? Math.floor(n) : 0;
 };
-/** 입을 수 있나 — 처음부터 있는 옷이거나 가방에 있으면 */
+/** ❄️🌧️ 그 날씨 옷을 몇 벌 받았나 (wx.js wxSetOf와 같은 셈 — avatar.js가 fire.js까지 끌어오지 않게 여기서 읽는다) */
+const wxSets = (profile, kind) => {
+  const s = profile && isObj(profile.wx) && isObj(profile.wx.sets) ? profile.wx.sets : {};
+  const n = Math.floor(Number(s[kind]));
+  return Number.isFinite(n) ? Math.max(0, Math.min(3, n)) : 0;
+};
+/** 입을 수 있나 — 처음부터 있는 옷이거나 가방에 있으면 · ❄️🌧️ 날씨 옷은 그 벌을 받았으면(v462 — 가방이 아니라 받은 벌 수로) */
 export function canWear(profile, id) {
   const w = wearById(id);
-  return !!w && (!!w.free || ownedOf(profile, id) > 0);
+  if (!w) return false;
+  if (w.wx) return wxSets(profile, w.wx) >= w.set;
+  return !!w.free || ownedOf(profile, id) > 0;
 }
 /** 🧢 한 번에 입기의 바꿀 칸 (순수 · v293) — 모르는 차림이면 null · 칸마다 입을 수 있는 첫 옷(아무것도 못 입으면 그 칸은 그대로) · ''는 벗기 */
 export function outfitPatch(profile, id) {
   const o = OUTFITS.find((x) => x.id === id);
   if (!o) return null;
+  if (o.wx && wxSets(profile, o.wx) < o.set) return null; // ❄️🌧️ 아직 안 받은 날씨 차림 (v462)
   const patch = {};
   for (const slot of SLOTS) {
     if (!own(o.wear, slot)) continue;
@@ -361,7 +404,7 @@ export function wearCost(id) {
  */
 export function wearBuyCheck(profile, id) {
   const w = wearById(id);
-  if (!w || w.free) return { ok: false, why: 'unknown' };
+  if (!w || w.free || w.wx) return { ok: false, why: 'unknown' }; // ❄️🌧️ 날씨 옷은 못 산다(값이 없다 — v462)
   if (!avatarOf(profile).made) return { ok: false, why: 'made' };
   if (ownedOf(profile, id) > 0) return { ok: false, why: 'owned' };
   const cost = wearCost(id);
