@@ -480,7 +480,12 @@ export function stageHtml(scene, o = {}) {
   else if (scene === 'hello') dev = doorSvg();
   const front = scene === 'nap' ? bedSvg('front') : scene === 'sofa' ? sofaSvg('front') : '';
   const hand = scene === 'game' ? padSvg('pshow-pad is-me') : scene === 'plant' || scene === 'flower' ? canSvg('pshow-can') : '';
-  const me = avatarSvg(o.look, { uid: `play-${uid}`, cls: 'pshow-me-art', title: whoOf(o.name).bare });
+  // 🎨 v460 사진(o.meImg)에서는 캐릭터를 그림 한 장(<img>)으로 — 새 그림은 요소가 옛 그림의 4~5배라 📷 앨범 30장이면 장면 요소가 세 배가 된다
+  //   (사진은 움직임이 멈춘 끝 모습이라 보이는 것은 같다 · 그림 안 이름은 <img> 안에 갇혀 사진끼리 겹치지 않는다 → 이름표를 하나로 두어
+  //    같은 모습이면 같은 그림 주소 — 앨범 30장이 그림 하나를 함께 쓴다(Codex 298 P3))
+  const me = o.meImg
+    ? `<img class="pshow-me-art" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(avatarSvg(o.look, { uid: 'ph' }))}" alt="" draggable="false">`
+    : avatarSvg(o.look, { uid: `play-${uid}`, cls: 'pshow-me-art', title: whoOf(o.name).bare });
   const pal = mon
     ? `<div class="pshow-pal${tier ? ` is-bond${tier}` : ''}">${url ? `<img class="pshow-pal-img" src="${esc(url)}" alt="${esc(mon.ko || '')}" draggable="false">` : '<span class="pshow-pal-img is-emoji">🐾</span>'}${scene === 'game' ? padSvg('pshow-pad is-pal') : ''}</div>`
     : '';
@@ -521,7 +526,7 @@ export function photoStageHtml(rec, o = {}) {
   const scene = rec && typeof rec.scene === 'string' ? rec.scene : 'tv';
   const mon = rec && rec.mon ? { ko: typeof o.ko === 'string' ? o.ko : '', url: o.url || '' } : null;
   const guest = rec && rec.g ? { ko: typeof o.gko === 'string' ? o.gko : '', url: o.gurl || '' } : null;
-  const html = stageHtml(scene, { look: rec && rec.look, name: '', mon, guest, wall: rec && rec.wall, floor: rec && rec.floor, tier: (rec && rec.t) || 0, day: o.day, sky: o.sky, uid: o.uid === undefined ? 'ph' : o.uid });
+  const html = stageHtml(scene, { look: rec && rec.look, name: '', mon, guest, wall: rec && rec.wall, floor: rec && rec.floor, tier: (rec && rec.t) || 0, day: o.day, sky: o.sky, uid: o.uid === undefined ? 'ph' : o.uid, meImg: true });
   const end = ['is-on', 'is-done', 'is-photo', ...(PHOTO_END[scene] || []).filter((c) => mon || (c !== 'is-at-pal' && c !== 'is-hug'))];
   let out = html.replace('class="pshow-stage ', `class="pshow-stage ${end.join(' ')} `);
   if (scene === 'game') out = out.replace('>⭐ 0</text>', `>⭐ ${photoScoreOf(rec && rec.score, o.day)}</text>`);

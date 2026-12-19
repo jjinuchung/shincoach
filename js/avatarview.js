@@ -35,6 +35,8 @@ function jong(w) {
 }
 const eul = (w) => (jong(w) > 0 ? '을' : '를');
 const svgOf = (look, opts = {}) => avatarSvg(look, { uid: `c${cs.uid++}`, ...opts });
+// 🎨 v460 고르기 단추·가게 칸의 작은 그림은 그림 한 장(<img>)으로 — 새 그림은 요소가 옛 그림의 4~5배라 단추 50여 개면 옷장이 무거워진다(큰 거울 그림만 SVG)
+const imgOf = (look, cls) => `<img class="${cls}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(avatarSvg(look, { uid: 'i', shadow: false }))}" alt="" draggable="false">`;
 
 /**
  * 차례대로 하기 (순수 — 시험이 부른다) — 앞 일이 끝난(실패해도) 뒤에 다음 일을 시작한다.
@@ -106,7 +108,7 @@ function optBtn(look, key, val, name, on, onPick, sub) {
   b.dataset.val = val;
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
   if (val === '') b.appendChild(el('span', 'closet-x', '✖️'));
-  else b.insertAdjacentHTML('beforeend', svgOf({ ...look, [key]: val }, { shadow: false }));
+  else b.insertAdjacentHTML('beforeend', imgOf({ ...look, [key]: val }, 'closet-opt-art'));
   b.appendChild(el('span', 'closet-opt-name', name));
   if (sub) b.appendChild(el('span', 'closet-opt-sub', sub));
   b.addEventListener('click', () => onPick(val));
@@ -246,7 +248,7 @@ function shopCard(ctx, pf, look, id) {
   const b = el('button', `house-shop-item closet-shop-item${c.why === 'short' ? ' is-short' : ''}${armed ? ' is-arm' : ''}`);
   b.type = 'button';
   b.dataset.wear = id;
-  b.insertAdjacentHTML('beforeend', svgOf({ ...look, [w.slot]: id }, { shadow: false, cls: 'closet-shop-art' }));
+  b.insertAdjacentHTML('beforeend', imgOf({ ...look, [w.slot]: id }, 'closet-shop-art'));
   b.appendChild(el('span', 'house-shop-name', w.ko));
   b.appendChild(el('span', 'house-shop-price', wearPriceText(id)));
   b.appendChild(el('span', 'house-shop-have', armed ? '한 번 더 누르면 사요' : ''));

@@ -93,15 +93,27 @@ test('🎨 그림 (avatarSvg): 모습마다 그 칸이 그려진다 · 모르는
   const seen = new Set([base]);
   for (const [k, list] of [['skin', SKINS], ['hair', HAIRS], ['hairColor', HAIR_COLORS], ['eyes', EYES]]) for (const x of list) if (x.id !== LOOK_BASE[k]) { const s = avatarSvg({ [k]: x.id }); assert.ok(!seen.has(s), `${k} ${x.id}`); seen.add(s); }
   for (const w of WEAR) if (w.id !== LOOK_BASE[w.slot]) { const s = avatarSvg({ [w.slot]: w.id }); assert.ok(!seen.has(s), w.id); seen.add(s); }
-  // 무늬 자르기 id
-  assert.match(avatarSvg({}, { uid: 'x 1"<' }), /id="av-clip-x1"/);
+  // 자르기 id — 이름표(uid)+모양 · 이름표의 이상한 글자는 뺀다 · 한 그림 안에서 같은 id는 한 번만 정의(v460)
+  const cx = avatarSvg({}, { uid: 'x 1"<' });
+  assert.match(cx, /<clipPath id="avx1-[0-9a-z]+">/);
+  const ids = [...cx.matchAll(/<clipPath id="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 8 && new Set(ids).size === ids.length, '자르기 정의는 겹치지 않는다');
+  for (const m of cx.matchAll(/url\(#([^)]+)\)/g)) assert.ok(cx.includes(`id="${m[1]}"`), `가리키는 곳이 있다 ${m[1]}`);
   assert.notEqual(avatarSvg({}, { uid: 1 }), avatarSvg({}, { uid: 2 }));
   // 이름(화면 읽기)·class는 escape
   const t = avatarSvg({}, { title: '<나>&"', cls: 'a"b' });
   assert.ok(t.includes('<title>&lt;나&gt;&amp;&quot;</title>') && t.includes('class="a&quot;b"') && !t.includes('aria-hidden'));
   // 바깥 그림·주소 없음(파일·저작권 없음) — xmlns 하나뿐
   for (const s of seen) assert.equal((s.match(/http/g) || []).length, 1);
-  assert.ok(!avatarSvg({}, { shadow: false }).includes('opacity="0.13"') && base.includes('opacity="0.13"'), '발밑 그림자');
+  // v460: 모든 모습·옷에서 자르기 정의는 한 번씩 · url(#…)이 가리키는 정의가 같은 그림 안에 있다 · 열고 닫는 묶음 수가 같다
+  for (const s of seen) {
+    const ids = [...s.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(new Set(ids).size, ids.length, '정의 겹침');
+    for (const m of s.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(m[1]), `없는 곳을 가리킴 ${m[1]}`);
+    assert.equal((s.match(/<g\b/g) || []).length, (s.match(/<\/g>/g) || []).length);
+    assert.equal(/undefined|NaN/.test(s), false);
+  }
+  assert.ok(!avatarSvg({}, { shadow: false }).includes('opacity="0.14"') && base.includes('opacity="0.14"'), '발밑 그림자');
   assert.equal(shade('#ffffff', 0.5), '#808080');
   assert.equal(shade('red', 0.5), 'red');
 });

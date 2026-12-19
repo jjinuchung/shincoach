@@ -51,10 +51,10 @@ test('🧢 지우 모자 일곱 — 관동 모자는 처음부터(트레이너 �
   assert.equal(OUTFITS[0].wear.hat, 'a_hat_trainer', '트레이너 차림의 모자는 관동 모자');
   // 그림 — 신오는 넓은 검정 앞판 · 칼로스·알로라·월드는 흰 챙 · 알로라는 챙 가장자리 띠 · 앞판이 없는 모자는 앞판을 안 그린다
   const svgOf = (id) => avatarSvg({ hat: id }, { uid: id });
-  assert.ok(svgOf('a_hat_sinnoh').includes('M27.5 38 L27.5 26 Q28 18 34 15.6'));
+  assert.ok(svgOf('a_hat_sinnoh').includes('M28.6 27.2 L28.6 17.4 Q29.2 10.2 35.4 8.6'));
   for (const id of ['a_hat_kalos', 'a_hat_alola', 'a_hat_world']) assert.ok(svgOf(id).includes(`fill="${wearById(id).art.bill}"`), id);
   assert.ok(svgOf('a_hat_alola').includes('stroke="#3a7cc6"'));
-  assert.equal(svgOf('a_hat_world').includes('Q32 17.5 50 17'), false, '앞판 없음');
+  assert.equal(svgOf('a_hat_world').includes('C33 13.4 40.6 7.4 50 7.4'), false, '앞판 없음');
 });
 
 test('🧢 한 번에 입기 — 옷만(얼굴 그대로) · 빨간 운동화를 가졌으면 그것, 없으면 기본 신발 · 망토는 벗는다 · 모르는 차림은 null · 입고 나면 "그 차림"', () => {
@@ -78,16 +78,17 @@ test('🧢 그림 — 조끼는 몸통 양쪽 판·흰 깃·소매도 조끼 색
   const vest = avatarSvg({ top: 'a_top_trainer' }, { uid: 'v' });
   const v = wearById('a_top_trainer').art;
   assert.ok(vest.includes(`fill="${v.ink}"`) && vest.includes(`stroke="${v.trim}"`), '조끼 판·깃');
-  assert.equal((vest.match(new RegExp(`<rect x="[\\d.]+" y="67" width="10" height="12" rx="4" fill="${v.ink}"`, 'g')) || []).length, 2, '소매 둘 다 조끼 색');
-  assert.equal(plain.includes('y="84" width="10.4"'), false, '장갑이 없으면 안 그린다');
+  assert.equal((vest.match(new RegExp(`<path d="M38\\.8 57\\.4 C34\\.6 58 [^"]*" fill="${v.ink}"`, 'g')) || []).length, 2, '소매 둘 다 조끼 색');
+  const GLOVE = 'M29.4 81.2 C29.2 78.4 31 77 33.4 77.2';
+  assert.equal(plain.includes(GLOVE), false, '장갑이 없으면 안 그린다');
   const gl = avatarSvg({ gloves: 'a_glove_green' }, { uid: 'g' });
-  assert.equal((gl.match(/y="84" width="10\.4"/g) || []).length, 2, '두 손');
+  assert.equal((gl.match(new RegExp(`<path d="${GLOVE} [^"]*" fill="${wearById('a_glove_green').art.color}"`, 'g')) || []).length, 2, '두 손');
   const hatNoMark = avatarSvg({ hat: 'a_hat_trainer' }, { uid: 'h' });
-  assert.ok(hatNoMark.includes('Q32 17.5 50 17'), '앞판');
-  assert.equal(hatNoMark.includes('translate(23 12)'), false, '받은 무늬가 없으면 앞판까지만');
+  assert.ok(hatNoMark.includes('C33 13.4 40.6 7.4 50 7.4'), '앞판');
+  assert.equal(hatNoMark.includes('translate(25 4.4)'), false, '받은 무늬가 없으면 앞판까지만');
   setHatMarks([KANTO]);
   const hat = avatarSvg({ hat: 'a_hat_trainer' }, { uid: 'm' });
-  assert.ok(hat.includes('<g transform="translate(23 12)"><path d="M2 2 L8 2 L8 12 Z" fill="#22a06b"/>'), hat);
+  assert.ok(hat.includes('<g transform="translate(25 4.4) scale(0.926 0.892)"><path d="M2 2 L8 2 L8 12 Z" fill="#22a06b"/>'), hat);
   for (const s of [plain, vest, gl, hat]) assert.equal(/undefined|NaN/.test(s), false);
   setHatMarks([]);
 });
@@ -217,13 +218,17 @@ test('🔍 Codex 99차 제안 — 지우 모자 일곱 × 머리 모양 × 장�
   for (const withMarks of [false, true]) {
     setHatMarks(withMarks ? marks : []);
     for (const w of hats) for (const h of HAIRS) for (const gloves of ['', 'a_glove_green']) for (const top of ['a_top_blue', 'a_top_trainer']) {
-      const svg = avatarSvg({ hair: h.id, hat: w.id, gloves, top }, { uid: `x${n++}` });
+      // v460: 가방·망토도 같이(뒤에 그리는 것·끈·고리가 겹쳐도 깨지지 않게)
+      const svg = avatarSvg({ hair: h.id, hat: w.id, gloves, top, bag: n % 2 ? 'a_bag_trainer' : '', cape: n % 3 ? '' : 'a_cape' }, { uid: `x${n++}` });
       const at = `${w.id}·${h.id}·${gloves || '맨손'}·${top}`;
       assert.equal(/undefined|NaN|null/.test(svg), false, at);
       assert.equal((svg.match(/<svg/g) || []).length, 1, at);
       assert.ok(svg.endsWith('</svg>'), at);
-      assert.equal(svg.includes('translate(23 12)'), withMarks, `${at} 무늬`);
+      assert.equal(svg.includes('translate(25 4.4)'), withMarks, `${at} 무늬`);
       assert.equal((svg.match(/<g\b/g) || []).length, (svg.match(/<\/g>/g) || []).length, `${at} 묶음`);
+      const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+      assert.equal(new Set(ids).size, ids.length, `${at} 정의 겹침(v460)`);
+      for (const m of svg.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(m[1]), `${at} 없는 곳 ${m[1]}`);
     }
   }
   assert.equal(n, 2 * hats.length * HAIRS.length * 2 * 2);

@@ -3496,12 +3496,21 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .house-climb-actor.is-left > .house-pal-img { transform: scaleX(-1); }
 .house-climb-actor.is-left.is-walk > .house-me-art { animation-name: house-waddle-left; }
 .house-climb-actor.is-left.is-walk > .house-pal-img { animation-name: house-waddle-pal-left; }
-@keyframes house-waddle { from { transform: translateX(-50%) rotate(-6deg); } to { transform: translateX(-50%) translateY(-4%) rotate(6deg); } }
-@keyframes house-waddle-left { from { transform: translateX(-50%) scaleX(-1) rotate(-6deg); } to { transform: translateX(-50%) translateY(-4%) scaleX(-1) rotate(6deg); } }
+@keyframes house-waddle { from { transform: translateX(-50%) rotate(-3deg); } to { transform: translateX(-50%) translateY(-3%) rotate(3deg); } }
+@keyframes house-waddle-left { from { transform: translateX(-50%) scaleX(-1) rotate(-3deg); } to { transform: translateX(-50%) translateY(-3%) scaleX(-1) rotate(3deg); } }
+/* 🎨 v460 새 그림 — 걸을 때 다리는 번갈아 들리고, 팔은 한쪽이 벌어질 때 다른 쪽이 붙는다(두 손이 같은 쪽으로 — 둘 다 벌어지면 날갯짓처럼 보인다) ·
+   오른팔은 뒤집힌 묶음 안이라 거꾸로(alternate-reverse) 돌려야 같은 쪽 (avatarart.js .av-leg · .av-arm) · 몸 흔들기는 반으로 줄임 */
+.is-walk > .house-me-art .av-leg-l { animation: av-leg 0.3s ease-in-out infinite alternate; }
+.is-walk > .house-me-art .av-leg-r { animation: av-leg 0.3s ease-in-out infinite alternate-reverse; }
+.is-walk > .house-me-art .av-arm { transform-box: fill-box; transform-origin: 70% 6%; animation: av-arm 0.3s ease-in-out infinite alternate; }
+.is-walk > .house-me-art .av-arm-r { animation-direction: alternate-reverse; }
+@keyframes av-leg { from { transform: translateY(0); } to { transform: translateY(-2.4px); } }
+@keyframes av-arm { from { transform: rotate(8deg); } to { transform: rotate(-8deg); } }
 @keyframes house-waddle-pal { from { transform: rotate(-6deg); } to { transform: translateY(-4%) rotate(6deg); } }
 @keyframes house-waddle-pal-left { from { transform: scaleX(-1) rotate(-6deg); } to { transform: translateY(-4%) scaleX(-1) rotate(6deg); } }
 @media (prefers-reduced-motion: reduce) {
   .is-walk > .house-me-art, .is-walk > .house-pal-img { animation: none !important; }
+  .is-walk > .house-me-art .av-leg, .is-walk > .house-me-art .av-arm { animation: none !important; }
 }
 /* 🥕 집 안 마트 (v436) — 🛒 가구 상점 안 두 칸 [🪑 가구][🥕 마트] · 음식 카드(두 번 눌러 산다) */
 .house-subtabs { display: flex; gap: 8px; margin: 0 0 8px; }
@@ -3894,7 +3903,7 @@ span.bd-mart, span.bd-fart { display: flex; align-items: center; justify-content
 .closet-groups { display: grid; gap: 10px; min-width: 0; }
 .closet-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .closet-opt { display: grid; justify-items: center; align-content: start; gap: 2px; width: 74px; padding: 4px 2px 6px; border: 2px solid var(--border); border-radius: 12px; background: #fff; font: inherit; color: inherit; }
-.closet-opt svg { display: block; width: 52px; height: 64px; }
+.closet-opt svg, .closet-opt-art { display: block; width: 52px; height: 64px; }
 .closet-opt.is-on { border-color: var(--primary); background: #eef2ff; }
 .closet-opt.is-none { align-content: center; }
 .closet-x { font-size: 1.3rem; line-height: 64px; }
