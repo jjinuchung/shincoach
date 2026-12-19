@@ -7,7 +7,9 @@
 //   ② 수수께끼 동굴 (C장조 · 96) — 7화음(Cmaj7·Fmaj7)으로 신비롭게 · 단조로 가라앉지 않게 · 종소리 + 물방울
 // 국어 음악·게임기 음악 때 배운 것: 아이에겐 느린 단조·오르골·웅웅 울리는 소리가 공포 게임처럼 들린다(v330) ·
 //   음 떨림(비브라토)·압축기는 「테이프가 늘어지는 듯」 들린다(v335) → 모두 쓰지 않는다 · 밝은 장조 · 중간보다 조금 빠르게
-// 소리는 파일 없이 Web Audio로(파일 0개 · 오프라인 · 용량 0) · 자연 소리는 잡음을 걸러 만든다(바람 · 파도 · 비) + 새 · 물방울
+// 소리는 파일 없이 Web Audio로(파일 0개 · 오프라인 · 용량 0) · 자연 소리는 가끔 우는 새 · 동굴 물방울만
+// (v458 · 12-18 아버님 「바람소리도 아니고 빗소리도 아니고 잡음 같은 게 계속 들려 거슬려」 → 늘 깔리던 바람·파도·비 잡음을 뺐다
+//   까닭: 잡음을 만드는 식이 큰 수 곱셈에서 자릿수를 잃어 0.22초마다 같은 소리가 되풀이 → 「드르륵」 하는 잡음으로 들렸다 · 식도 바로잡음)
 // ★ 이 파일은 아무것도 import하지 않는다 — 시험이 DOM 없이 부르고, 소리 재기 페이지가 그대로 붙여 쓴다
 
 const A4 = 440;
@@ -152,30 +154,43 @@ export function jingleEvents(kind) {
 }
 
 /**
- * 자연 소리 — 장면마다 크기 몫(0~) · 실제 크기는 AMB_LEVEL × 몫 · 비는 비 오는 날만(동굴 안은 안 들림)
- * 바람·파도는 몇 초마다 크기만 천천히 오르내린다(음높이는 그대로 — 떨림 없음)
+ * 자연 소리 — 가끔 나는 짧은 소리만(늘 깔리는 소리는 없다 · v458) · 새는 들판에서 비가 안 올 때 · 물방울은 동굴에서
  */
 export const AMB = {
-  walk: { wind: 0.5, wave: 1, birds: true, drips: false, rain: true },
-  climb: { wind: 1, wave: 0.35, birds: false, drips: false, rain: true },
-  glide: { wind: 1.4, wave: 0.6, birds: false, drips: false, rain: true },
-  cave: { wind: 0, wave: 0, birds: false, drips: true, rain: false },
+  walk: { birds: true, drips: false },
+  climb: { birds: false, drips: false },
+  glide: { birds: false, drips: false },
+  cave: { birds: false, drips: true },
 };
 export function ambFor(scene) {
   return Object.prototype.hasOwnProperty.call(AMB, scene) ? AMB[scene] : AMB.walk;
 }
-export const AMB_LEVEL = { wind: 0.05, wave: 0.07, rain: 0.02, bird: 0.05, drip: 0.06 };
+export const AMB_LEVEL = { bird: 0.05, drip: 0.06 };
 
 // ───────────────────── 소리 (여기부터 Web Audio) ─────────────────────
 
+/**
+ * 고른 잡음 값 n개 (-1~1 · 같은 씨앗 — 늘 같은 잡음) · xorshift32(주기 2^32−1)
+ * v457의 `x * 1103515245`는 곱이 2^53을 넘어 아래 자리를 잃었다 → 1만 남짓마다 되풀이(48kHz에서 0.22초) · 홀수가 거의 없음
+ */
+export function noiseData(n, seed = 24680) {
+  const d = new Float32Array(n);
+  let x = (seed >>> 0) || 1;
+  for (let i = 0; i < n; i++) {
+    x ^= x << 13; x >>>= 0;
+    x ^= x >>> 17;
+    x ^= x << 5; x >>>= 0;
+    d[i] = (x >>> 8) / 0x800000 - 1; // 위 24자리만 — Float32에 그대로 담겨 1로 올림되지 않는다 (Codex 296 P3)
+  }
+  return d;
+}
 let noiseBuf = null;
-/** 잡음 3초 (같은 씨앗 — 늘 같은 잡음) · 바람·파도·비·셰이커가 함께 쓴다 */
+/** 잡음 0.5초 — 날기 셰이커(한 번에 0.07초)만 쓴다 */
 function noise(ctx) {
   if (noiseBuf && noiseBuf.sampleRate === ctx.sampleRate) return noiseBuf;
-  noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 3), ctx.sampleRate);
-  const d = noiseBuf.getChannelData(0);
-  let x = 24680;
-  for (let i = 0; i < d.length; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; d[i] = (x / 0x3fffffff) - 1; }
+  const n = Math.floor(ctx.sampleRate * 0.5);
+  noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+  noiseBuf.getChannelData(0).set(noiseData(n));
   return noiseBuf;
 }
 
@@ -205,7 +220,7 @@ function voice(ctx, out, e, at, dur) {
     g.gain.setValueAtTime(peak, at);
     g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
     s.connect(f).connect(g);
-    s.start(at, Math.random() * 2);
+    s.start(at, Math.random() * 0.4);
     s.stop(at + 0.07);
     live.push({ o: s, end: at + 0.07 });
     return live;
@@ -279,34 +294,6 @@ export function scheduleJingle(ctx, input, kind, at) {
   return live;
 }
 
-/**
- * 자연 소리 판 — 잡음 셋(바람 · 파도 · 비)을 늘 돌려 두고 크기(gain)만 바꾼다 → { wind, wave, rain, srcs }
- * 바람 = 가운데 띠(500Hz) · 파도 = 낮은 쪽(380Hz) · 비 = 높은 쪽(2500Hz~) · 처음엔 모두 0
- */
-export function makeAmbience(ctx, out) {
-  const mk = (type, freq, q) => {
-    const s = ctx.createBufferSource();
-    s.buffer = noise(ctx);
-    s.loop = true;
-    const f = ctx.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = freq;
-    f.Q.value = q;
-    const g = ctx.createGain();
-    g.gain.value = 0;
-    s.connect(f).connect(g).connect(out);
-    return { s, g };
-  };
-  const wind = mk('bandpass', 500, 0.6);
-  const wave = mk('lowpass', 380, 0.7);
-  const rain = mk('highpass', 2500, 0.5);
-  const t = ctx.currentTime + 0.02;
-  // 셋이 같은 잡음이어도 다른 자리에서 시작 — 서로 겹쳐 한 소리로 들리지 않게
-  wind.s.start(t, 0);
-  wave.s.start(t, 1);
-  rain.s.start(t, 2);
-  return { wind: wind.g, wave: wave.g, rain: rain.g, srcs: [wind.s, wave.s, rain.s] };
-}
 /** 🐦 새 — 짧게 두세 번 지저귐 (rnd = 0~1 무작위) → [{ o, end }] */
 export function chirp(ctx, out, at, rnd = Math.random) {
   const live = [];

@@ -4,7 +4,7 @@ import { fakeIdb } from './fakeidb.js'; // ★ db.js보다 먼저
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ISLE_SONGS, ARRANGE, SCENES, arrangeFor, songOf, barSec, parseMelody, barEvents, noteFreq, JINGLES, jingleEvents, AMB, ambFor, AMB_LEVEL, LEVEL, scheduleBar, makeBus, scheduleJingle, makeAmbience } from '../js/islesong.js';
+import { ISLE_SONGS, ARRANGE, SCENES, arrangeFor, songOf, barSec, parseMelody, barEvents, noteFreq, JINGLES, jingleEvents, AMB, ambFor, AMB_LEVEL, LEVEL, scheduleBar, makeBus, scheduleJingle } from '../js/islesong.js';
 import { getDaily, emptyDaily } from '../js/db.js';
 import { isleDayLine, ISLE_DAY } from '../js/isle.js';
 
@@ -108,7 +108,7 @@ test('🎻 장면마다 부르는 법 — 들판 피아노 · 오르기 피치�
   assert.deepEqual(barEvents('walk', -1), barEvents('walk', 15));
 });
 
-test('🎉 축하 소리 · 🌿 자연 소리 몫 — 동굴엔 바람·파도·비 없이 물방울 · 들판엔 새 · 모르는 것은 빈 것/들판', () => {
+test('🎉 축하 소리 · 🌿 자연 소리 몫 — 동굴엔 물방울 · 들판엔 새 · 모르는 것은 빈 것/들판 (늘 깔리는 바람·파도·비는 v458에 뺌)', () => {
   assert.deepEqual(Object.keys(JINGLES), ['open', 'power', 'pick', 'dusk']);
   for (const k of Object.keys(JINGLES)) {
     const ev = jingleEvents(k);
@@ -116,10 +116,9 @@ test('🎉 축하 소리 · 🌿 자연 소리 몫 — 동굴엔 바람·파도�
     assert.ok(ev.reduce((a, e) => a + e.d, 0) <= 5, `${k} 짧게`);
   }
   assert.deepEqual(jingleEvents('nope'), []);
-  assert.deepEqual(ambFor('cave'), { wind: 0, wave: 0, birds: false, drips: true, rain: false });
+  assert.deepEqual(ambFor('cave'), { birds: false, drips: true });
   assert.equal(ambFor('walk').birds, true);
   assert.equal(ambFor('mars'), AMB.walk);
-  assert.ok(AMB.glide.wind > AMB.walk.wind, '날 때 바람이 세게');
   assert.ok(Object.values(AMB_LEVEL).every((v) => v > 0 && v <= 0.08), '자연 소리는 작게');
 });
 
@@ -137,11 +136,6 @@ test('🔇 떨림 없음 · 압축기 없음 · 크기 — 음악 소리는 음�
   assert.equal(ctx.oscs.some((o) => o.detune.ev.length), false, '어긋난 튜닝 없음(웅웅 울림 없이)');
   // 가장 큰 한 소리도 효과음 한 음(0.14)보다 작게 — 섬 음악 크기 0.18 · bus 1.2
   assert.ok(0.18 * 1.2 * Math.max(...Object.values(LEVEL)) < 0.14);
-  // 자연 소리 판 — 잡음 셋이 돌고 처음엔 조용
-  const amb = makeAmbience(ctx, ctx.destination);
-  assert.equal(amb.srcs.length, 3);
-  assert.ok(amb.srcs.every((s) => s.loop && s.t0 !== null));
-  assert.ok([amb.wind, amb.wave, amb.rain].every((g) => g.gain.value === 0));
 });
 
 // ───────────────────── 틀고 멈추기 (islebgm.js) ─────────────────────
@@ -183,7 +177,7 @@ test('🎵 창이 없으면 조용 · 열면 바람 섬 — 지난번 끊긴 4�
   const music = ms[0];
   assert.deepEqual(music.gain.ev.slice(0, 2).map((e) => e[0]), ['set', 'exp']);
   assert.ok(near(music.gain.ev[1][1], mb.ISLE_BGM.volume) && near(music.gain.ev[1][2] - music.gain.ev[0][2], mb.ISLE_BGM.fadeIn));
-  assert.equal(ctx.srcs.filter((x) => x.loop).length, 3, '바람·파도·비 잡음');
+  assert.equal(ctx.srcs.filter((x) => x.loop).length, 0, '늘 깔리는 잡음 없음 (v458)');
 });
 
 test('🎵 장면 바뀜 — 같은 곡이면 다음 마디부터 악기만(새로 틀지 않음) · 동굴이면 지난 곡을 빼고 새 곡 · 비·새·물방울', async () => {
@@ -198,13 +192,14 @@ test('🎵 장면 바뀜 — 같은 곡이면 다음 마디부터 악기만(새�
   ctx.currentTime += barSec(ISLE_SONGS.wind);
   mb.isleMusicTick();
   assert.equal(mb.isleMusicState().song, 'wind');
-  // 비 오는 날 — 비 크기를 겨눈다
+  // 비 오는 날 — 빗소리 잡음도 새도 없다 (v458)
   rain = true;
   scene = 'walk';
-  ctx.currentTime += 0.2;
+  const r0 = ctx.oscs.length;
+  ctx.currentTime += 12;
   mb.isleMusicTick();
-  const rainG = ctx.gains.filter((g) => g.gain.ev.some((e) => e[0] === 'target' && near(e[1], AMB_LEVEL.rain)));
-  assert.ok(rainG.length >= 1, '비 소리');
+  assert.equal(ctx.oscs.slice(r0).some((o) => o.frequency.ev.some((e) => e[0] === 'exp' && e[1] > 2500)), false, '비 오면 새 안 욺');
+  assert.equal(ctx.srcs.filter((x) => x.loop).length, 0, '빗소리 잡음 없음');
   rain = false;
   // 들판엔 가끔 새
   const o0 = ctx.oscs.length;
@@ -285,7 +280,7 @@ test('🎵 하루 끝(probe null) · 🎵 끄기·켜기(기억·기록) · ⚙ 
   assert.deepEqual([s.open, s.playing, s.timer], [false, false, false]);
   assert.equal(mb.isleMusicBlock(), 'idle');
   assert.equal(mb.isleJingle('open'), false, '창이 닫혔으면 축하 소리 없음');
-  assert.ok(ctx.srcs.filter((x) => x.loop).every((x) => x.stops >= 1), '자연 소리 잡음은 모두 멈춤');
+  assert.equal(ctx.srcs.filter((x) => x.loop).length, 0, '늘 도는 소리가 하나도 없다 (v458)');
   // 저장소가 막혀도 던지지 않는다
   const ls = globalThis.localStorage;
   globalThis.localStorage = { getItem() { throw new Error('막힘'); }, setItem() { throw new Error('막힘'); } };

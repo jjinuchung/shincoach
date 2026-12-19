@@ -3,14 +3,14 @@
 //   · 섬 창이 열린 동안(isleview가 isleMusicStart(probe) · 닫을 때 isleMusicStop) · probe() → { scene, rain } | null(🌅 하루 끝 등 — 뺀다)
 //   · 같은 곡 안의 장면 바뀜(🚶 들판 ↔ 🧗 오르기 ↔ 🪁 날기)은 **다음 마디부터** 악기만 바뀐다(곡이 끊기지 않게) ·
 //     🧩 동굴처럼 곡이 바뀌면 지난 곡을 빼면서 새 곡을 천천히 들인다
-//   · 자연 소리(바람·파도·비·새·물방울)는 음악과 함께 — 장면마다 크기만 바뀐다 · 🎵로 끄면 함께 꺼진다(효과음 sfx는 그대로)
+//   · 자연 소리(새·물방울 — 가끔 짧게 · v458부터 늘 깔리는 바람·파도·비 잡음 없음)는 음악과 함께 · 🎵로 끄면 함께 꺼진다(효과음 sfx는 그대로)
 //   · ⚙ 이벤트 배경음악(settings.bgm)을 끄면 안 남 — 설정을 이 파일이 직접 읽는다(player.js 시험 틀이 정적 import를 지워 거기서 부르지 않는다)
 //   · 섬 위 🎵 단추로 진우가 끄고 켬(이 기기에 기억 · 못 읽으면 켬) · 앱을 내리면 바로 뺌 · 곡마다 끊긴 4마디 덩이 처음부터 이어서
 // ★ 지킴이: "멈춰야 하나"는 0.1초마다 처음부터 다시 따진다(calm.js·gamebgm.js와 같이 — 켜는 신호·끄는 신호의 짝을 맞추지 않는다)
 // ★ 화면(DOM)을 만지지 않는다 — 🎵 단추 모양은 isleview가 isleMusicOn()으로 그린다
 // 📤 기록: 소리가 난 초(isleMusicSec — 소리 장치 시계로 · 기기 음량·음소거는 모름) · 🎵로 끈 수(isleMusicOff)·켠 수(isleMusicOn) → 🏝️ 줄
 
-import { songOf, barSec, makeBus, scheduleBar, scheduleJingle, makeAmbience, ambFor, AMB_LEVEL, chirp, drip } from './islesong.js';
+import { songOf, barSec, makeBus, scheduleBar, scheduleJingle, ambFor, chirp, drip } from './islesong.js';
 import { audioContext, unlockMusic } from './sfx.js';
 import { applyDailyDelta } from './db.js';
 
@@ -20,14 +20,13 @@ const POS_KEY = 'shincoach.isleMusicPos';
 /** 정해 둔 값 — 시험이 tick을 0으로 두면 저절로 돌지 않는다(isleMusicTick을 직접 부른다) */
 export const ISLE_BGM = {
   volume: 0.18,  // 음악 전체 — 게임기 음악과 같은 크기(효과음 한 음 0.14~0.2보다 작게)
-  amb: 1,        // 자연 소리 전체 (몫은 islesong AMB_LEVEL)
+  amb: 1,        // 자연 소리(새·물방울) 전체 (몫은 islesong AMB_LEVEL)
   fadeIn: 1.2,   // 들어올 때(초) — 섬은 오래 노니 천천히
   fadeOut: 0.8,  // 빠질 때(초)
   tick: 100,     // 따지기·예약 주기(ms)
   ahead: 0.3,    // 이만큼 앞의 마디까지 미리 예약(초) — 짧게 두어 장면이 바뀌면 바로 다음 마디부터
   phrase: 4,     // 이어서 틀 때 이 마디 덩이의 처음부터
   secMax: 3600,  // 한 번 틀어 둔 동안 세는 윗값(초)
-  swell: [2.5, 4.5], // 바람·파도가 오르내리는 간격(초)
   bird: [4, 10],     // 새가 우는 간격(초)
   drip: [1.2, 4],    // 물방울 간격(초)
 };
@@ -37,7 +36,7 @@ const st = {
   probe: null,    // () => { scene, rain } | null
   on: loadOn(),   // 🎵 진우가 켜 두었나
   timer: null,
-  run: null,      // 소리가 나는 중이면 { ctx, master, bus, amb, ambOut, song, scene, nextAt, live, c0, swellAt, high, birdAt, dripAt }
+  run: null,      // 소리가 나는 중이면 { ctx, master, bus, ambOut, song, scene, nextAt, live, c0, day, birdAt, dripAt }
   jingle: null,   // 축하 소리 길 { ctx, g } — 음악을 빼도 끝까지 들리게 따로
   pos: loadPos(), // { 곡 id: 다음에 낼 마디 }
   hooked: false,
@@ -125,8 +124,8 @@ function start(ctx, song, scene) {
   st.pos[song.id] = b - (b % ISLE_BGM.phrase); // 덩이 가운데서 시작하면 어색하다
   const now = ctx.currentTime;
   st.run = {
-    ctx, master, bus: makeBus(ctx, master), amb: makeAmbience(ctx, ambOut), ambOut, song, scene, nextAt: t0 + 0.02, live: [], c0: now, day: todayKey(),
-    swellAt: now, high: false, birdAt: now + rand(1, 3), dripAt: now + rand(0.3, 1.2), ambKey: '',
+    ctx, master, bus: makeBus(ctx, master), ambOut, song, scene, nextAt: t0 + 0.02, live: [], c0: now, day: todayKey(),
+    birdAt: now + rand(1, 3), dripAt: now + rand(0.3, 1.2),
   };
 }
 
@@ -144,25 +143,11 @@ function pump(ctx) {
   r.live = r.live.filter((x) => x.end > ctx.currentTime);
 }
 
-/** 자연 소리 — 장면·비에 맞춰 크기를 천천히 · 바람·파도는 몇 초마다 오르내림 · 새·물방울은 가끔 */
+/** 자연 소리 — 새·물방울만 가끔 (늘 깔리는 바람·파도·비 잡음은 v458에 뺐다 — 아버님 「잡음 같아 거슬려」) */
 function ambTick(ctx, p) {
   const r = st.run;
   const a = ambFor(p.scene);
   const t = ctx.currentTime;
-  if (t >= r.swellAt) {
-    r.swellAt = t + rand(ISLE_BGM.swell[0], ISLE_BGM.swell[1]);
-    r.high = !r.high;
-    r.ambKey = ''; // 오르내림 차례 — 아래에서 다시 겨눈다
-  }
-  const key = `${p.scene}|${p.rain}|${r.high}`;
-  if (key !== r.ambKey) {
-    r.ambKey = key;
-    const k = r.high ? 1 : 0.55;
-    // 크기만 바꾼다(음높이 그대로) — 2초 남짓에 걸쳐 천천히
-    r.amb.wind.gain.setTargetAtTime(AMB_LEVEL.wind * a.wind * k, t, 0.7);
-    r.amb.wave.gain.setTargetAtTime(AMB_LEVEL.wave * a.wave * k, t, 0.9);
-    r.amb.rain.gain.setTargetAtTime(p.rain && a.rain ? AMB_LEVEL.rain : 0, t, 0.6);
-  }
   if (a.birds && !p.rain && t >= r.birdAt) {
     r.birdAt = t + rand(ISLE_BGM.bird[0], ISLE_BGM.bird[1]);
     r.live.push(...chirp(ctx, r.ambOut, t + 0.05));
@@ -191,9 +176,6 @@ function fadeOut(sec = ISLE_BGM.fadeOut) {
   }
   for (const { o } of r.live) {
     try { o.stop(t + sec + 0.05); } catch { /* 이미 끝난 것 */ }
-  }
-  for (const s of r.amb.srcs) {
-    try { s.stop(t + sec + 0.05); } catch { /* 이미 끝난 것 */ }
   }
   setTimeout(() => { try { r.master.disconnect(); r.ambOut.disconnect(); } catch { /* 이미 끊김 */ } }, (sec + 0.3) * 1000);
   savePos();
