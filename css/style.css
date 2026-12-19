@@ -764,6 +764,57 @@ button { font-family: inherit; }
 }
 .player-msg[hidden] { display: none; }
 
+/* 📺 크게 보기 (v459) — 👀 그냥 보기에서만 · 영상 칸(.video-wrap)만 화면 가득 · 자막은 영상 위에 겹쳐 쓴다(오른쪽 자막 칸이 안 보이니까) */
+.fs-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  background: rgba(31, 35, 64, 0.72);
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fs-btn:active { background: rgba(31, 35, 64, 0.9); }
+.fs-btn[hidden] { display: none; }
+.video-wrap.is-big { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; }
+.video-wrap.is-big .fs-btn { top: 16px; right: 16px; padding: 8px 18px; font-size: 1.05rem; }
+/* 크게 볼 때 알림은 위로 — 아래는 자막 자리 */
+.video-wrap.is-big .player-msg { top: 16px; bottom: auto; max-width: 64%; }
+.fs-sub {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 88%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none; /* 영상을 누르면 멈춤·재생 그대로 */
+  z-index: 1;
+}
+.fs-sub[hidden] { display: none; }
+.fs-sub p {
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.35;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.fs-sub p:empty { display: none; }
+.fs-en { font-size: clamp(1.3rem, 2.6vw, 2.2rem); }
+.fs-ko { font-size: clamp(1.15rem, 2.2vw, 1.85rem); color: #fde68a; }
+
 .shadow-overlay {
   position: absolute;
   top: 0; right: 0; bottom: 0; left: 0;

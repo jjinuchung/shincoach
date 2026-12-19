@@ -222,8 +222,11 @@
 
     <div class="player-body">
       <div class="player-left">
-        <div class="video-wrap">
+        <div id="video-wrap" class="video-wrap">
           <video id="video" playsinline preload="metadata"></video>
+          <!-- 📺 크게 보기 (v459) — 👀 그냥 보기에서만 단추가 보임 · 누르면 이 칸만 화면 가득(자막은 영상 위에) · 다시 누르면 작게 -->
+          <div id="fs-sub" class="fs-sub" aria-hidden="true" hidden><p id="fs-en" class="fs-en"></p><p id="fs-ko" class="fs-ko"></p></div>
+          <button type="button" id="btn-fs" class="fs-btn" aria-label="크게 보기" hidden>📺 크게</button>
           <div id="player-msg" class="player-msg" hidden></div>
           <div id="shadow-overlay" class="shadow-overlay" hidden>
             <div id="shadow-msg" class="shadow-msg">🗣 따라 말해보세요!</div>

@@ -1040,6 +1040,116 @@ test('👨‍👩‍👦 부모 모드: 반복·듣기 먼저·말하기 확인�
   assert.deepEqual(plays, [0]);
 });
 
+test('📺 크게 보기(v459) — 그냥 보기에서만 단추 · 누르면 영상 칸만 화면 가득 · 영상 위 자막은 EN·KO를 따름 · 같은 단추·그냥 보기 끄기·닫기로 작게 · 저절로 커지지 않음', () => {
+  const { run, els, ctx, video } = loadPlayer();
+  const doc = ctx.document;
+  doc.fullscreenEnabled = true; doc.fullscreenElement = null;
+  const wrap = run("$('video-wrap')");
+  const calls = { req: 0, exit: 0, opts: null };
+  wrap.requestFullscreen = (o) => { calls.req++; calls.opts = o; doc.fullscreenElement = wrap; return Promise.resolve(); };
+  doc.exitFullscreen = () => { calls.exit++; doc.fullscreenElement = null; return Promise.resolve(); };
+  const btn = els['btn-fs'];
+  btn.setAttribute = (k, v) => { btn[`attr:${k}`] = v; };
+  const press = () => btn._fire('click', { stopPropagation() {} });
+  run('state.cues = [{start:0,end:2,en:"a b c",ko:"가"},{start:10,end:12,en:"d e f",ko:"나"},{start:20,end:22,en:"g h i",ko:"다"}]; state.idx = -1;');
+
+  // 학습 모드 — 단추 없음 · 눌러도(혹시) 안 커짐
+  run('updateChips()');
+  assert.equal(btn.hidden, true, '학습 모드에는 단추가 없다');
+  press();
+  assert.equal(calls.req, 0, '학습 모드에서는 안 커진다');
+
+  // 그냥 보기 — 단추가 보이고, 이 기기가 못 하면 숨김
+  run('setParentMode(true)');
+  assert.equal(btn.hidden, false, '그냥 보기에서 단추');
+  doc.fullscreenEnabled = false; run('updateChips()');
+  assert.equal(btn.hidden, true, '화면 가득을 못 하는 기기(아이폰 Safari)는 단추를 안 보임');
+  doc.fullscreenEnabled = true; run('updateChips()');
+  assert.equal(btn.hidden, false);
+
+  // 저절로 커지지 않는다 — 문장을 넘기고 이어서 재생해도
+  run('goTo(1)'); video.paused = false; video.currentTime = 12; run('onCueEnd()');
+  assert.equal(calls.req, 0, '단추를 누르기 전엔 안 커진다');
+  assert.equal(els['fs-sub'].hidden, true, '작을 땐 영상 위 자막 없음(오른쪽 자막 칸이 보임)');
+
+  // 누르면 영상 칸만 화면 가득 → 단추 글·칸 모양·영상 위 자막
+  press(); run('onBigChange()');
+  assert.equal(calls.req, 1);
+  assert.equal(calls.opts && calls.opts.navigationUI, 'hide', '안드로이드 아래 단추 줄도 숨김');
+  assert.ok(wrap.classList.contains('is-big'));
+  assert.equal(btn.textContent, '✕ 작게');
+  assert.equal(btn['attr:aria-label'], '작게 보기');
+  assert.equal(els['fs-sub'].hidden, false);
+  assert.deepEqual([els['fs-en'].textContent, els['fs-ko'].textContent], ['g h i', '다'], '지금 문장(이어서 재생된 셋째 문장)');
+  run('goTo(0)');
+  assert.deepEqual([els['fs-en'].textContent, els['fs-ko'].textContent], ['a b c', '가'], '문장이 바뀌면 영상 위 자막도');
+  video.currentTime = 21; run('syncToTime()');
+  assert.deepEqual([run('state.idx'), els['fs-en'].textContent, els['fs-ko'].textContent], [2, 'g h i', '다'], '건너뛰어 문장이 바뀌어도(syncToTime — EN·KO 다시 칠하기 없이 자막만 새로)');
+  run('goTo(0)');
+
+  // EN·KO 단추를 따른다 — 둘 다 끄면 자막 칸도 숨김
+  run("toggleSub('ko')");
+  assert.deepEqual([els['fs-en'].textContent, els['fs-ko'].textContent, els['fs-sub'].hidden], ['a b c', '', false]);
+  run("toggleSub('en')");
+  assert.equal(els['fs-sub'].hidden, true, 'EN·KO 둘 다 끄면 영상 위 자막 없음');
+  run("toggleSub('en'); toggleSub('ko')");
+  assert.equal(els['fs-sub'].hidden, false);
+
+  // 같은 단추로 작게
+  press(); run('onBigChange()');
+  assert.equal(calls.exit, 1);
+  assert.ok(!wrap.classList.contains('is-big'));
+  assert.equal(btn.textContent, '📺 크게');
+  assert.equal(btn['attr:aria-label'], '크게 보기');
+  assert.equal(els['fs-sub'].hidden, true);
+
+  // 안드로이드 뒤로 단추처럼 밖에서 작아져도 따라간다
+  press(); run('onBigChange()');
+  doc.fullscreenElement = null; run('onBigChange()');
+  assert.ok(!wrap.classList.contains('is-big'));
+  assert.equal(btn.textContent, '📺 크게');
+  assert.equal(calls.exit, 1, '이미 작으니 따로 줄이지 않는다');
+
+  // 그냥 보기를 끄면 먼저 작게 + 단추 숨김
+  press(); run('onBigChange()');
+  assert.equal(calls.req, 3);
+  run('setParentMode(false)');
+  assert.equal(calls.exit, 2, '그냥 보기를 끄면 작게');
+  assert.equal(btn.hidden, true);
+
+  // 영상을 닫으면 먼저 작게
+  run('setParentMode(true)'); press(); run('onBigChange()');
+  assert.equal(calls.req, 4);
+  run('closeMedia()');
+  assert.equal(calls.exit, 3, '닫으면 작게');
+
+  // 다른 요소가 화면 가득이면(그럴 일은 없지만) 영상 칸으로 치지 않는다
+  doc.fullscreenElement = {}; run('onBigChange()');
+  assert.ok(!wrap.classList.contains('is-big'));
+});
+
+test('📺 크게 보기(v459) — 키우는 곳은 단추 하나뿐 · 영상 칸 안에 단추·자막 · 겹친 자막은 눌러도 영상이 받음', () => {
+  const src = fs.readFileSync(new URL('../js/player.js', import.meta.url), 'utf8');
+  assert.equal((src.match(/requestFullscreen\(/g) || []).length, 1, '화면 가득을 부르는 곳은 toggleBig 하나');
+  assert.equal((src.match(/toggleBig\(\)/g) || []).length, 2, 'toggleBig = 정의 + 📺 단추 하나');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const a = html.indexOf('<div id="video-wrap" class="video-wrap">');
+  const b = html.indexOf('<div class="progress-row">');
+  for (const id of ['id="video"', 'id="fs-sub"', 'id="btn-fs"', 'id="player-msg"']) {
+    const i = html.indexOf(id);
+    assert.ok(a >= 0 && i > a && i < b, `${id}는 영상 칸 안에 (크게 볼 때 함께 보이게)`);
+  }
+  assert.match(html, /<button type="button" id="btn-fs" class="fs-btn" aria-label="크게 보기" hidden>📺 크게<\/button>/, '처음엔 숨김');
+  assert.match(html, /<div id="fs-sub" class="fs-sub" aria-hidden="true" hidden>/);
+  const css = fs.readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.video-wrap\.is-big \{[^}]*max-height: none;[^}]*aspect-ratio: auto;/, '크게 볼 땐 가로 화면 높이 한도·16:9 틀을 푼다');
+  assert.match(css, /\.fs-sub \{[^}]*pointer-events: none;/, '자막을 눌러도 영상이 멈춤·재생을 받는다');
+  assert.match(css, /\.fs-btn\[hidden\] \{ display: none; \}/);
+  assert.match(css, /\.fs-sub\[hidden\] \{ display: none; \}/);
+  const catchSrc = fs.readFileSync(new URL('../js/catch.js', import.meta.url), 'utf8');
+  assert.match(catchSrc, /\(document\.fullscreenElement \|\| document\.webkitFullscreenElement \|\| document\.body\)\.appendChild\(layer\)/, '🏁 여행 끝 꽃가루도 화면 가득 안에 — body면 가려 안 보인다(Codex 297 P3)');
+});
+
 test('❤️ HP: 정답 공개 −20, 말하기 넘김 −10, 목표 달성 +20, 첫 오답은 무벌, 0이면 😴 퍼즐·잡기에서 빠짐', async () => {
   const { run, els, hpLog, hpState, puzzleCalls, ctx } = loadPlayer();
   const keys = new Set();

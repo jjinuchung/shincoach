@@ -229,6 +229,9 @@ export function initPlayer(ctx) {
   $('level-chip').addEventListener('click', () => { closePlayer(); import('./pokedex.js').then((m) => m.openPokedex()); });
   $('coin-chip').addEventListener('click', () => { closePlayer(); import('./pokedex.js').then((m) => m.openPokedex({ shop: true })); });
   $('parent-chip').addEventListener('click', () => setParentMode(false)); // 끄는 건 비밀번호 없이 (학습 모드로 돌아가는 것이라 안전)
+  $('btn-fs').addEventListener('click', (e) => { e.stopPropagation(); toggleBig(); }); // 📺 크게 보기 (v459 — 그냥 보기에서만)
+  document.addEventListener('fullscreenchange', onBigChange);
+  document.addEventListener('webkitfullscreenchange', onBigChange);
   $('partner-chip').addEventListener('click', openPartner);
   document.addEventListener('shincoach:profilechange', updatePartnerChip); // 상세 모달에서 물약·파트너 변경 → 칩 갱신
   // 학습 시간: 재생 중이거나 따라 말하는 중·퍼즐 푸는 중이면 1초씩 누적 (부모 모드는 학습이 아니므로 제외 → 세션도 저장되지 않음)
@@ -258,10 +261,71 @@ function setParentMode(on) {
     state.enRevealed = true;
     state.speakHideEn = 'none';
     if (state.idx >= 0) markScriptRevealed();
+  } else {
+    exitBig(); // 📺 학습 모드는 크게 보기가 없다 — 퍼즐·말하기 같은 창이 영상 칸 밖에 뜬다
   }
   applySubVisibility();
   updateChips();
   if (state.open) showPlayerMessage(on ? '👀 그냥 보기: 자막 보면서 끝까지 이어서 재생돼요' : '🎓 다시 학습 모드예요', 3500);
+}
+
+// ───────────────────── 📺 크게 보기 (그냥 보기에서만 · v459) ─────────────────────
+// 12-19 아버님: 「부모 보기 모드로 영상을 보여 줄 때 화면이 조그만 채로 봐야 한다 — 어떤 걸 눌렀을 때 전체 화면으로 키우고 줄이고」
+//  · 저절로 커지지 않는다 — 📺 단추를 눌러야 커지고, 같은 단추(✕ 작게)·안드로이드 뒤로 단추로 작아진다
+//  · 영상 칸(#video-wrap)만 화면 가득 — 오른쪽 자막 칸이 안 보이므로 지금 문장을 영상 위에 겹쳐 쓴다(EN·KO 단추를 그대로 따름)
+//  · 학습 모드에선 단추가 없다 · 그냥 보기를 끄거나 영상을 닫으면 먼저 작게
+
+/** 이 기기 브라우저가 한 요소만 화면 가득 보여 줄 수 있나 (아이폰 Safari는 못 함 → 단추를 안 보임) */
+function bigSupported() {
+  return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+}
+
+/** 지금 영상 칸이 화면 가득인가 */
+function isBig() {
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement || null;
+  return !!fsEl && fsEl === $('video-wrap');
+}
+
+/** 📺 / ✕ 단추 — 그냥 보기일 때만 키운다 (누른 손길 안에서 불러야 브라우저가 허락한다) */
+function toggleBig() {
+  if (isBig()) { exitBig(); return; }
+  const wrap = $('video-wrap');
+  if (!state.parentMode || !bigSupported() || !wrap) return;
+  const fail = () => showPlayerMessage('😢 이 기기에서는 크게 볼 수 없어요', 3000);
+  try {
+    const p = wrap.requestFullscreen ? wrap.requestFullscreen({ navigationUI: 'hide' }) : wrap.webkitRequestFullscreen();
+    if (p && p.catch) p.catch(fail);
+  } catch { fail(); }
+}
+
+/** 작게 — 크게 보는 중이 아니면 아무것도 안 한다 */
+function exitBig() {
+  if (!isBig()) return;
+  try {
+    const p = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  } catch { /* 이미 작아짐 */ }
+}
+
+/** 커지고 작아질 때마다(단추·뒤로 단추·다른 앱으로 감) — 칸 모양·단추 글·겹친 자막 */
+function onBigChange() {
+  const big = isBig();
+  $('video-wrap').classList.toggle('is-big', big);
+  const b = $('btn-fs');
+  b.textContent = big ? '✕ 작게' : '📺 크게';
+  b.setAttribute('aria-label', big ? '작게 보기' : '크게 보기');
+  syncBigSub();
+}
+
+/** 크게 볼 때 영상 위 자막 — 오른쪽 자막 칸과 같은 문장 · EN·KO 단추를 따른다 */
+function syncBigSub() {
+  const box = $('fs-sub');
+  const cue = state.cues[state.idx];
+  const en = cue && state.showEn && state.enRevealed && state.speakHideEn === 'none' ? cue.en || '' : '';
+  const ko = cue && state.showKo ? cue.ko || '' : '';
+  $('fs-en').textContent = en;
+  $('fs-ko').textContent = ko;
+  box.hidden = !isBig() || (!en && !ko);
 }
 
 // ───────────────────── ❤️ 파트너 HP ─────────────────────
@@ -2131,6 +2195,7 @@ async function closePlayer() {
 
 function closeMedia() {
   state.open = false;
+  exitBig(); // 📺 크게 보던 중에 닫으면 먼저 작게 (v459)
   cancelShadowWait();
   closePuzzle();
   closeCatch();
@@ -3120,7 +3185,7 @@ function renderSubtitle() {
   const cue = state.cues[state.idx];
   const enEl = $('sub-en');
   const koEl = $('sub-ko');
-  if (!cue) { enEl.textContent = ''; koEl.textContent = ''; return; }
+  if (!cue) { enEl.textContent = ''; koEl.textContent = ''; syncBigSub(); return; }
 
   // 영어: 단어별 span (하이라이트용)
   state.wordTimes = wordTimings(cue); // 노래방 태그가 있으면 실제 단어 시간, 없으면 글자 수 비례 추정
@@ -3135,6 +3200,7 @@ function renderSubtitle() {
   });
   state.lastWordIdx = -1;
   koEl.textContent = cue.ko || '';
+  syncBigSub(); // 📺 크게 볼 때 영상 위 자막도 같은 문장으로
 }
 
 function updateWordHighlight(t) {
@@ -3185,6 +3251,7 @@ function applySubVisibility() {
   list.classList.toggle('listen-first', settings.listenFirst > 0 && !state.parentMode); // 부모 모드는 목록 영어도 전부 보임
   list.classList.toggle('speak-hide', hide !== 'none'); // 목록의 현재 문장 영어도 가림 (절반 힌트 때도 목록은 통째로)
   renderVocab();
+  syncBigSub(); // 📺 크게 볼 때 영상 위 자막도 EN·KO를 따른다
 }
 
 /** 듣기 먼저: 현재 문장이 공개되면 목록에서도 영어를 보여줌 (지나간 문장은 계속 보임) */
@@ -3431,6 +3498,7 @@ function updateChips() {
   $('btn-shadow').dataset.state = state.shadow ? 'on' : 'off';
   // 👨‍👩‍👦 부모 모드: 상단에 칩, 반복·섀도잉 칩은 흐리게
   $('parent-chip').hidden = !state.parentMode;
+  $('btn-fs').hidden = !state.parentMode || !bigSupported(); // 📺 크게 보기는 그냥 보기에서만 (v459)
   updateGoalChip();
   updateLevelChip();
   updatePartnerChip();

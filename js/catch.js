@@ -390,7 +390,8 @@ export function burstConfetti(count = 70) {
     p.style.setProperty('--rot', `${360 + Math.random() * 720}deg`);
     layer.appendChild(p);
   }
-  document.body.appendChild(layer);
+  // 📺 화면 가득인 요소(그냥 보기 크게 보기 · v459)가 있으면 그 안에 — body에 두면 화면 가득 뒤에 가려 안 보인다 (Codex 297 P3)
+  (document.fullscreenElement || document.webkitFullscreenElement || document.body).appendChild(layer);
   setTimeout(() => layer.remove(), 3600);
 }
 
