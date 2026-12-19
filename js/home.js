@@ -216,6 +216,8 @@ export async function renderHome(showView) {
   const hint = $('home-hint');
   if (!list) return;
   homeDay = todayKey(); // 먼저 적는다 — 그리는 동안 1초 시계가 또 부르지 않게
+  // ❄️🎄 계절 꾸미기 (v461) — 카드보다 먼저(바탕이 바로 바뀌게) · 자정이 지나 다시 그릴 때 날도 따라간다 · 못 불러와도 홈은 그대로
+  import('./season.js').then((m) => m.mountSeason()).catch(() => {});
   let chars = [];
   try { chars = await loadCharacters(); } catch { chars = []; } // 그림이 없어도 카드는 떠야 한다
 

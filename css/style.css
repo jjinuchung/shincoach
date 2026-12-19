@@ -6419,3 +6419,93 @@ span.fg-mart, span.fg-fart { display: flex; align-items: center; justify-content
 @media (prefers-reduced-motion: reduce) { .il-mate.on { animation: none; box-shadow: 0 0 0 9px rgba(255, 210, 63, 0.75); } .il-msg { transition: none; } }
 @media (max-width: 900px) { .il-msg { bottom: max(112px, calc(env(safe-area-inset-bottom, 0px) + 112px)); max-width: calc(100% - 28px); } }
 @media (max-width: 700px) { .il-mate { width: 60px; height: 60px; } .il-act { font-size: 1.05rem; padding: 10px 18px; bottom: max(84px, calc(env(safe-area-inset-bottom, 0px) + 84px)); } .il-chip, .il-hb { font-size: 0.88rem; padding: 7px 10px; } .il-shells i { width: 24px; height: 24px; } }
+
+/* ===== ❄️🌸🫧🍂 계절 꾸미기 (v461 — 12-19 아버님 「겨울스럽게, 눈도 좀 보이고 … 크리스마스 분위기 … 계절에 따라서」 · 시안 「추천대로」: 홈만 · 크리스마스 12/1~25 · ⚙ 끄는 칸) =====
+   season.js가 <html data-season data-xmas>와 #view-home 맨 앞 덧칸(땅·트리·떨어지는 것)·위쪽 띠 안 전구 줄을 놓는다 · ⚙에서 끄면 모두 거둔다
+   ★ 위쪽 띠(.topbar)는 건드리지 않는다(sticky · z-index 10 그대로) · 홈 내용은 position: relative만(z-index 없음 — 새 쌓임 맥락을 만들지 않는다) → 덧칸보다 뒤 차례라 위에 그려진다
+   ★ 움직임은 transform·opacity만 · 덧칸은 누름을 받지 않는다 · 홈이 숨으면 display:none이라 함께 멈춘다 */
+#view-home { position: relative; }
+#view-home > .home-main, #view-home > .storage-info { position: relative; }
+.season-fall { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; contain: layout paint style; }
+.season-fall .sf {
+  position: absolute; top: -40px; left: var(--x); width: calc(12px * var(--s)); height: calc(12px * var(--s));
+  animation: sf-fall var(--d) linear var(--dl) infinite; will-change: transform;
+}
+@keyframes sf-fall {
+  from { transform: translate3d(0, 0, 0) rotate(var(--r)); }
+  to { transform: translate3d(var(--dx), calc(100vh + 80px), 0) rotate(calc(var(--r) + 300deg)); }
+}
+/* ❄️ 맨 아래 눈 쌓인 땅 — 끝까지 내렸을 때 🚪 종료 줄 뒤에 보인다 */
+.season-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse 60px 26px at 60px 26px, #fff 96%, transparent) 0 0 / 120px 46px repeat-x, linear-gradient(#fff, #fff) 0 24px / 100% 22px no-repeat;
+  filter: drop-shadow(0 -2px 2px rgba(90, 135, 195, 0.25)); }
+/* 🎄 트리 · ⛄ 눈사람 — 넓은 화면 오른쪽 아래(가운데 카드 밖) · 좁으면 숨김 */
+.season-side { position: fixed; right: 18px; bottom: 10px; width: 110px; z-index: 0; pointer-events: none; }
+.season-side svg { display: block; width: 100%; height: auto; }
+@media (max-width: 1100px) { .season-side { display: none; } }
+
+/* ❄️ 겨울 — 차가운 하늘빛 바탕 · 눈 · 위쪽 띠와 카드 위에 쌓인 눈 */
+[data-season="winter"] #view-home { background: linear-gradient(180deg, #c9e0f6 0%, #e3effb 32%, #f3f8fe 100%); }
+[data-season="winter"] #view-home > .topbar { background: linear-gradient(180deg, #ffffff 55%, #eef5fd 100%); }
+[data-season="winter"] .season-fall .sf { border-radius: 50%; background: radial-gradient(circle at 40% 38%, #fff 0 45%, rgba(255, 255, 255, 0.75) 62%, rgba(255, 255, 255, 0) 72%); }
+[data-season="winter"] .season-fall .sf.is-flake { background: none; width: calc(20px * var(--s)); height: calc(20px * var(--s)); }
+[data-season="winter"] .season-fall .sf.is-flake svg { display: block; width: 100%; height: 100%; }
+[data-season="winter"] .season-fall .sf:not(.is-flake) { box-shadow: 0 0 0 1.5px rgba(125, 170, 225, 0.55), 0 1px 3px rgba(70, 110, 160, 0.25); }
+[data-season="winter"] #view-home > .topbar::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -12px; height: 14px; pointer-events: none;
+  background: radial-gradient(circle at 15px 0, #fff 12.5px, transparent 13px) 0 0 / 30px 14px repeat-x;
+  filter: drop-shadow(0 2px 1.5px rgba(90, 135, 195, 0.45));
+}
+[data-season="winter"] #view-home .home-card { position: relative; }
+[data-season="winter"] #view-home .home-card::before {
+  content: ''; position: absolute; left: 7%; right: 7%; top: -9px; height: 16px; z-index: 1; pointer-events: none; border-radius: 12px 12px 6px 6px;
+  background: radial-gradient(ellipse 16px 10px at 16px 10px, #fff 96%, transparent) 0 0 / 30px 16px repeat-x, linear-gradient(#fff, #fff) 0 9px / 100% 7px no-repeat;
+  filter: drop-shadow(0 2px 1px rgba(120, 160, 210, 0.4));
+}
+
+/* 🎄 크리스마스(12/1~25) — 위쪽 띠 아래 전구 줄 */
+.season-lights {
+  position: absolute; left: 0; right: 0; bottom: -22px; height: 22px; display: flex; justify-content: space-around; pointer-events: none;
+  background: radial-gradient(ellipse 50% 40% at 50% 0, transparent 92%, #3f6b3a 94%, #3f6b3a 100%, transparent 101%) 0 0 / calc(100% / 16) 14px repeat-x;
+}
+.season-lights i {
+  width: 9px; height: 13px; margin-top: 7px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; position: relative;
+  background: var(--c); box-shadow: 0 0 7px 1px var(--c);
+  animation: bulb 1.6s ease-in-out calc(var(--i) * -0.37s) infinite alternate;
+}
+.season-lights i::before { content: ''; position: absolute; left: 2px; right: 2px; top: -3px; height: 4px; border-radius: 1px; background: #4b5563; }
+.season-lights i:nth-child(4n + 1) { --c: #ef4444; }
+.season-lights i:nth-child(4n + 2) { --c: #facc15; }
+.season-lights i:nth-child(4n + 3) { --c: #22c55e; }
+.season-lights i:nth-child(4n + 4) { --c: #3b82f6; }
+@keyframes bulb { from { opacity: 1; } to { opacity: 0.45; } }
+
+/* 🌸 봄 — 연분홍 바탕 · 꽃잎 */
+[data-season="spring"] #view-home { background: linear-gradient(180deg, #fdeef4 0%, #fff6f9 40%, #fffafc 100%); }
+[data-season="spring"] .season-fall .sf { border-radius: 100% 0 100% 0; background: linear-gradient(135deg, #ffd1e0, #f9a8c4); width: calc(13px * var(--s)); height: calc(10px * var(--s)); opacity: 0.9; }
+
+/* 🫧 여름 — 맑은 하늘빛 · 천천히 올라가는 비눗방울(테두리를 원 안쪽에 — 시안 땐 테두리가 원 밖으로 잘려 흐렸다) */
+[data-season="summer"] #view-home { background: linear-gradient(180deg, #d4f1ff 0%, #ecfaff 40%, #f8fdff 100%); }
+[data-season="summer"] .season-fall .sf {
+  top: auto; bottom: -40px; width: calc(24px * var(--s)); height: calc(24px * var(--s)); border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.95) 0 12%, rgba(255, 255, 255, 0) 18%),
+    radial-gradient(closest-side, rgba(224, 242, 254, 0.3) 0 60%, rgba(56, 189, 248, 0.45) 78%, rgba(139, 92, 246, 0.55) 90%, rgba(14, 116, 184, 0.7) 97%, rgba(14, 116, 184, 0) 100%);
+  animation-name: sf-rise;
+}
+@keyframes sf-rise {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(var(--dx), calc(-100vh - 80px), 0); }
+}
+
+/* 🍂 가을 — 따뜻한 바탕 · 떨어지는 잎 */
+[data-season="autumn"] #view-home { background: linear-gradient(180deg, #fdf0dc 0%, #fff7ea 40%, #fffbf4 100%); }
+[data-season="autumn"] .season-fall .sf { border-radius: 0 100% 0 100%; width: calc(15px * var(--s)); height: calc(11px * var(--s)); background: linear-gradient(135deg, #f59e0b, #dc5a1e); }
+[data-season="autumn"] .season-fall .sf:nth-child(3n) { background: linear-gradient(135deg, #facc15, #e0a01a); }
+[data-season="autumn"] .season-fall .sf:nth-child(3n + 1) { background: linear-gradient(135deg, #ef6b3a, #b4361a); }
+
+@media (prefers-reduced-motion: reduce) {
+  /* 멈춘 그림 — --y는 단위 없는 높이(5~95) · --d는 시간(s)이라 길이 식에 못 쓴다(Codex 300 P3) */
+  .season-fall .sf { animation: none; transform: translate3d(0, calc(var(--y) * 1vh + 40px), 0); }
+  [data-season="summer"] .season-fall .sf { transform: translate3d(0, calc(var(--y) * -1vh - 40px), 0); }
+  .season-lights i { animation: none; }
+}

@@ -3569,6 +3569,7 @@ function loadSettings() {
     fishMin: FISH_DAY_MIN, // 🎣 학습 낚시터 하루 분 (v366, 아버님 기본안 20분)
     isleMin: FISH_DAY_MIN, // 🏝️ 섬 탐험 하루 분 (v456, 아버님 「추천대로」 20분 — 낚시터와 같은 값)
     stockOn: true, stockCap: STOCK_CAP, // 🏦 포켓몬 증권시장 (v319) — 🔒 부모가 끄기·투자 한도
+    seasonOn: true, // ❄️ 계절 꾸미기 (v461) — 홈 화면만 · 태블릿이 느리면 끈다 · season.js가 같은 localStorage에서 읽는다
     cloudBackup: false, // ☁️ 이 기기를 매일 백업 (v361) — 처음엔 꺼짐 · 진우 태블릿에서만 켠다 · cloudbackup.js가 같은 localStorage에서 읽는다
     // 🔢 수학 숫자판 (2026-10-01) — 켜짐이 기본. math.js가 같은 localStorage에서 읽는다
     mathPad: true };
@@ -3784,6 +3785,7 @@ function initSettingsDialog() {
     settings.isleMin = fishMinOf($('set-isle-min').value); // 🏝️ 섬 탐험 (v456)
     settings.stockOn = $('set-stock-on').checked; // 🏦 증권시장 (v319)
     settings.stockCap = stockCapOf($('set-stock-cap').value);
+    settings.seasonOn = $('set-season-on').checked; // ❄️ 계절 꾸미기 (v461)
     settings.mathPad = $('set-mathpad').checked;
     const cloudWasOn = settings.cloudBackup === true;
     settings.cloudBackup = $('set-cloud').checked; // ☁️ 자동 백업 (v361)
@@ -3793,6 +3795,7 @@ function initSettingsDialog() {
     updateChips();
     saveSettings();
     $('dlg-settings').close();
+    import('./season.js').then((m) => m.mountSeason()).catch(() => {}); // ❄️ 켜고 끈 것을 바로 홈에 (저장한 설정을 읽어 간다 · v461)
     // ☁️ 방금 켰으면 바로 한 번 (저장한 설정을 읽어 간다 · 실패해도 조용히 — 까닭은 📊·⚙에)
     if (!cloudWasOn && settings.cloudBackup) import('./cloudbackup.js').then((m) => m.autoBackup()).catch(() => {});
     if (mergeChanged && state.open && state.item) { // 영상이 닫혀 있으면 다음에 열 때 새 설정으로 만든다 — 비운 대사 목록을 닫힌 채 다시 채우지 않게 (v451)
@@ -3870,6 +3873,7 @@ function openSettings() {
     $('set-isle-min').value = String(fishMinOf(settings.isleMin)); // 🏝️ 섬 탐험 (v456)
     $('set-stock-on').checked = settings.stockOn !== false; // 🏦 증권시장 (v319)
     $('set-stock-cap').value = String(stockCapOf(settings.stockCap));
+    $('set-season-on').checked = settings.seasonOn !== false; // ❄️ 계절 꾸미기 (v461)
     $('set-mathpad').checked = settings.mathPad !== false;
     $('set-cloud').checked = settings.cloudBackup === true; // ☁️ 자동 백업 (v361) — 아래 한 줄은 이 기기의 마지막 백업
     $('set-cloud-note').textContent = '';

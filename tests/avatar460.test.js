@@ -103,7 +103,9 @@ test('🧢 모자·머리는 그림 틀(0~100 × 0~124) 안 — <img>로 그리�
   assert.ok(Number(m[2]) - Number(m[3]) - 0.6 >= 0, `방울 위 끝 ${Number(m[2]) - Number(m[3])}`);
 });
 
-test('🎨 판 v460 · sw 판 같음', () => {
-  assert.match(src('js/version.js'), /APP_VERSION = 'v460'/);
-  assert.match(src('sw.js'), /CACHE_VERSION = 'v460'/);
+test('🎨 판 v460 이상 · sw 판 같음', () => {
+  const ver = (re, f) => Number((src(f).match(re) || [])[1]);
+  const apv = ver(/APP_VERSION = 'v(\d+)'/, 'js/version.js');
+  assert.ok(apv >= 460, `앱 판 ${apv}`);
+  assert.equal(ver(/CACHE_VERSION = 'v(\d+)'/, 'sw.js'), apv);
 });
