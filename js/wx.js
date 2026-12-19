@@ -11,7 +11,9 @@
 //     (받기와 창 보이기를 따로 적는다: 다른 창에 막힌 채 앱이 다시 시작돼도 축하 창을 잃지 않게 — Codex 302 P2)
 //   · 입을 수 있나는 avatar.js canWear가 이 벌 수로 본다(가게에선 못 산다 · 가방 items에 넣지 않으니 옛 백업이 옷을 지울 일이 없다)
 // 아이 화면에는 셈 글자를 쓰지 않는다(feedback-no-pressure-counts) — 퍼즐 그림만 드러난다 · 수는 ⚙ 줄과 📤 usage/weather.md에만
-import { fireWhy } from './fire.js';
+import { fireWhy, FIRE_KO } from './fire.js';
+import { dayNumOf } from './bday.js';
+import { WX_SETS } from './avatar.js'; // 옷 벌 수와 받은 벌 셈(wxSetOf)은 avatar.js 한 곳
 
 export const WX_KINDS = ['snow', 'rain'];
 export const WX_KO = { snow: '눈 오는 날', rain: '비 오는 날' };
@@ -21,7 +23,7 @@ export const DAY_MAX = 3;
 /** 퍼즐 한 판 = 옷 한 벌 */
 export const PIECES = 9;
 /** 날씨마다 옷 벌 수 */
-export const SETS = 3;
+export const SETS = WX_SETS;
 /** 한 주(월~일)에 열리는 이벤트 날 */
 export const WEEK_MAX = 2;
 /** 비 오는 날 — 낮 동안 비 양(mm) */
@@ -74,8 +76,7 @@ export function forecastUrl(city) {
 }
 
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const okDay = (s) => typeof s === 'string' && DAY_RE.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+const okDay = (s) => Number.isFinite(dayNumOf(s)); // 없는 날(2월 30일 등)도 버린다
 const setN = (v) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(SETS, n)) : 0; };
 
 /** 고쳐 읽기 (순수 · 새 객체) — { days: { 'YYYY-MM-DD': 'snow'|'rain' }, sets: { snow, rain }, seen: { snow, rain } } · seen은 sets를 넘지 않는다 */
@@ -89,10 +90,8 @@ export function wxOf(raw) {
   const sets = Object.fromEntries(WX_KINDS.map((k) => [k, setN(s[k])]));
   return { days, sets, seen: Object.fromEntries(WX_KINDS.map((k) => [k, Math.min(sets[k], setN(v[k]))])) };
 }
-/** 복사 (프로필 읽기·쓰기) */
-export function copyWx(raw) {
-  return wxOf(raw);
-}
+/** 복사 (프로필 읽기·쓰기) — 고쳐 읽기가 곧 새 객체 */
+export const copyWx = wxOf;
 /**
  * 백업 병합 — 이벤트 날은 합집합(같은 날 다른 날씨면 눈 — 차례가 정해져 있게) · 받은 옷 벌 수·창을 본 벌 수는 큰 쪽(옛 백업이 받은 옷을 되돌려 또 받거나 본 창을 또 띄우지 않게) ·
  * 둘 다 없으면 null(칸을 만들지 않는다)
@@ -103,9 +102,8 @@ export function mergeWx(a, b) {
   const y = wxOf(b);
   const days = { ...y.days };
   for (const [k, v] of Object.entries(x.days)) days[k] = days[k] && days[k] !== v ? WX_KINDS.find((w) => w === v || w === days[k]) : v;
-  const sorted = Object.fromEntries(Object.keys(days).sort().slice(-DAYS_MAX).map((k) => [k, days[k]]));
-  const sets = Object.fromEntries(WX_KINDS.map((k) => [k, Math.max(x.sets[k], y.sets[k])]));
-  return { days: sorted, sets, seen: Object.fromEntries(WX_KINDS.map((k) => [k, Math.min(sets[k], Math.max(x.seen[k], y.seen[k]))])) };
+  const max = (f) => Object.fromEntries(WX_KINDS.map((k) => [k, Math.max(x[f][k], y[f][k])]));
+  return wxOf({ days, sets: max('sets'), seen: max('seen') }); // 날 차례·끝·seen ≤ sets는 wxOf가
 }
 
 /**
@@ -159,19 +157,26 @@ export function openDayRule(profile, day, kind) {
   return { ok: true, kind, already: false };
 }
 
-/** 그날 받은 조각 (순수) — 그날 채운 🔥 기준 수 · 하루 셋까지 · enLive = 아직 저장 안 된 오늘 영어 문장 수 */
+/** 채운 🔥 기준 → 그날 조각 (하루 셋까지 — 퍼즐 한 줄) */
+export function piecesOf(why) {
+  return Math.min(DAY_MAX, Array.isArray(why) ? why.length : 0);
+}
+/** 그날 받은 조각 (순수) — 그날 채운 🔥 기준 수 · enLive = 아직 저장 안 된 오늘 영어 문장 수 */
 export function dayPieces(d, enLive = 0) {
-  return Math.min(DAY_MAX, fireWhy(d, enLive).length);
+  return piecesOf(fireWhy(d, enLive));
 }
 /**
  * 날씨마다 모은 조각 (순수) — 이벤트 날의 하루 기록으로 센다 · 받은 옷 벌 수보다 적게 나오지 않게(하루 기록을 못 읽은 기기) · 끝은 세 벌어치
- * @param {object} wx wxOf · @param {Map|object} dailyBy 날 → 하루 기록 · today · enLive 오늘 영어 문장(플레이어가 들고 있는 수)
+ * @param {object} wx wxOf · @param {Map} dailyBy 날 → 하루 기록(또는 이미 센 그날 조각 수 — 지난 날은 수만 담아 둔다) · today · enLive 오늘 영어 문장(플레이어가 들고 있는 수)
  */
 export function totalsOf(wx, dailyBy, today = '', enLive = 0) {
   const w = wxOf(wx);
-  const get = (k) => (dailyBy instanceof Map ? dailyBy.get(k) : isObj(dailyBy) ? dailyBy[k] : null);
+  const get = (k) => (dailyBy instanceof Map ? dailyBy.get(k) : null);
   const out = Object.fromEntries(WX_KINDS.map((k) => [k, 0]));
-  for (const [day, kind] of Object.entries(w.days)) out[kind] += dayPieces(get(day), day === today ? enLive : 0);
+  for (const [day, kind] of Object.entries(w.days)) {
+    const v = get(day);
+    out[kind] += typeof v === 'number' ? Math.max(0, Math.min(DAY_MAX, v)) : dayPieces(v, day === today ? enLive : 0);
+  }
   for (const k of WX_KINDS) out[k] = Math.min(SETS * PIECES, Math.max(out[k], w.sets[k] * PIECES));
   return out;
 }
@@ -185,14 +190,18 @@ export function puzzleOf(total) {
 export function earnedOf(total) {
   return Math.min(SETS, Math.floor(Math.max(0, Number(total) || 0) / PIECES));
 }
+/** 받은 벌(sets)·본 벌(seen) 늘리기만 — seen이 sets를 넘지 않게 자르는 것은 wxOf · 늘었을 때만 profile.wx를 바꾼다 */
+function raise(profile, field, kind, n) {
+  const cur = wxOf(profile && profile.wx);
+  const from = cur[field][kind];
+  const next = wxOf({ ...cur, [field]: { ...cur[field], [kind]: Math.max(from, setN(n)) } });
+  if (next[field][kind] > from) profile.wx = next;
+  return { from, to: next[field][kind] };
+}
 /** 옷 받기 (규칙 · houseDo 안에서) — 받은 벌 수를 늘리기만 · from → to (같으면 새로 받은 것 없음) */
 export function claimRule(profile, kind, earned) {
   if (!WX_KINDS.includes(kind)) return { ok: false, why: 'bad' };
-  const cur = wxOf(profile && profile.wx);
-  const from = cur.sets[kind];
-  const to = Math.max(from, setN(earned));
-  if (to > from) profile.wx = { ...cur, sets: { ...cur.sets, [kind]: to } };
-  return { ok: true, kind, from, to };
+  return { ok: true, kind, ...raise(profile, 'sets', kind, earned) };
 }
 /** 🎉 아직 안 띄운 옷 받기 창 (순수) — 받은 차례대로 [{ kind, set }] */
 export function pendingOf(wx) {
@@ -204,16 +213,7 @@ export function pendingOf(wx) {
 /** 🎉 옷 받기 창을 봤다 (규칙 · houseDo 안에서) — 본 벌 수를 늘리기만 · 받은 벌 수를 넘지 않는다 */
 export function seenRule(profile, kind, set) {
   if (!WX_KINDS.includes(kind)) return { ok: false, why: 'bad' };
-  const cur = wxOf(profile && profile.wx);
-  const to = Math.min(cur.sets[kind], Math.max(cur.seen[kind], setN(set)));
-  if (to > cur.seen[kind]) profile.wx = { ...cur, seen: { ...cur.seen, [kind]: to } };
-  return { ok: true, kind, seen: to };
-}
-
-/** 받은 옷 벌 수 (avatar.js가 읽는다 — 그 날씨 옷 set번째를 입을 수 있나) */
-export function wxSetOf(profile, kind) {
-  const s = profile && isObj(profile.wx) && isObj(profile.wx.sets) ? profile.wx.sets : {};
-  return setN(s[kind]);
+  return { ok: true, kind, seen: raise(profile, 'seen', kind, set).to };
 }
 
 /**
@@ -224,7 +224,6 @@ export function wxMd(wx, days, today) {
   const w = wxOf(wx);
   const by = new Map((Array.isArray(days) ? days : []).filter((d) => d && d.date).map((d) => [d.date, d]));
   const tot = totalsOf(w, by, '', 0);
-  const KO = { en: '영어', math: '수학', kor: '국어', ns: '논술' };
   const lines = [`# 🌦️ 날씨 이벤트 (${today})`, '',
     `- 읽는 법: ⚙에서 고른 도시의 오늘 낮(7~21시) 예보가 눈이면 ❄️ 눈 오는 날, 비가 ${RAIN_MM}mm 이상이면 🌧️ 비 오는 날(둘 다면 눈) · 한 주(월~일) ${WEEK_MAX}번까지 · 조각 = 그날 🔥 기준(영어 20문장·수학 10문제·국어 글 한 편·논술 한 판) 하나마다 하나, 하루 ${DAY_MAX}개까지(퍼즐 한 줄) · ${PIECES}조각마다 그 날씨 옷 한 벌(${SETS}벌까지 · 색이 다름) · 진우 화면엔 수 없이 퍼즐 그림만`,
     ...WX_KINDS.map((k) => `- ${WX_EMOJI[k]} ${WX_KO[k]}: 이벤트 날 ${Object.values(w.days).filter((v) => v === k).length}일 · 모은 조각 ${tot[k]} · 받은 옷 ${w.sets[k]}벌`),
@@ -233,7 +232,7 @@ export function wxMd(wx, days, today) {
   if (!list.length) lines.push('- (아직 없음)');
   for (const day of list) {
     const why = fireWhy(by.get(day), 0);
-    lines.push(`- ${day} ${WX_EMOJI[w.days[day]]} — 조각 ${Math.min(DAY_MAX, why.length)}${why.length ? ` (${why.map((x) => KO[x] || x).join('·')})` : ''}`);
+    lines.push(`- ${day} ${WX_EMOJI[w.days[day]]} — 조각 ${piecesOf(why)}${why.length ? ` (${why.map((x) => FIRE_KO[x] || x).join('·')})` : ''}`);
   }
   return `${lines.join('\n')}\n`;
 }

@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { WX_KINDS, DAY_MAX, PIECES, SETS, WEEK_MAX, RAIN_MM, CITIES, cityById, forecastUrl, wxOf, copyWx, mergeWx, kindOfHourly, weekStart, weekCount, openDayRule, dayPieces, totalsOf, puzzleOf, earnedOf, claimRule, pendingOf, seenRule, wxSetOf, wxMd } from '../js/wx.js';
-import { WEAR, OUTFITS, canWear, outfitPatch, wearBuyCheck, wearById, wxOutfitId } from '../js/avatar.js';
+import { WX_KINDS, DAY_MAX, PIECES, SETS, WEEK_MAX, RAIN_MM, CITIES, cityById, forecastUrl, wxOf, copyWx, mergeWx, kindOfHourly, weekStart, weekCount, openDayRule, dayPieces, totalsOf, puzzleOf, earnedOf, claimRule, pendingOf, seenRule, wxMd, piecesOf } from '../js/wx.js';
+import { WEAR, OUTFITS, WX_SETS, canWear, outfitPatch, wearBuyCheck, wearById, wxOutfitId, wxSetOf } from '../js/avatar.js';
 import { closetOf, shopOf } from '../js/avatarview.js';
 import { avatarSvg } from '../js/avatarart.js';
 import { bandHtml, windowHtml, rewardHtml, bandSub, wxLook, setNames, WX_CHIPS } from '../js/wxview.js';
@@ -255,8 +255,9 @@ test('🎉 옷 받기 창을 본 벌 수(seen) — 받기와 따로 · 줄지 �
 test('🔁 받기·창 흐름 (Codex 302 P2 셋) — 도시·날로 묶은 받기 · 바뀌면 버림 · 띠는 저장된 오늘로 · 창은 본 것을 적은 뒤 다음 · 막히면 다시 봄', () => {
   const v = src('js/wxview.js');
   assert.match(v, /const key = `\$\{city\.id\}\|\$\{day\}`;\n {2}if \(inflight && inflight\.key === key\) return inflight\.p;/, '같은 도시·같은 날만 함께 기다림');
-  assert.match(v, /if \(settingsCity\(\) !== city\.id \|\| todayKey\(\) !== day\) return '';/, '받는 사이 바뀌면 버림');
-  assert.ok(v.indexOf("if (settingsCity() !== city.id || todayKey() !== day) return '';") < v.indexOf("const r = await houseDo((p) => (same() ? openDayRule(p, day, kind) : { ok: false, why: 'stale' }));"), '버림은 열기 전에');
+  assert.match(v, /const same = \(\) => settingsCity\(\) === city\.id && todayKey\(\) === day;/, '받는 사이 바뀌었나');
+  assert.ok(v.includes("if (!same()) return ''; // 그 사이 바뀜"), '받는 사이 바뀌면 버림');
+  assert.ok(v.indexOf("if (!same()) return ''; // 그 사이 바뀜") < v.indexOf("const r = await houseDo((p) => (same() ? openDayRule(p, day, kind) : { ok: false, why: 'stale' }));"), '버림은 열기 전에');
   assert.match(v, /const kind = cityById\(settingsCity\(\)\) \? \(wx\.days\[day\] \|\| ''\) : '';/, '띠는 저장된 오늘 이벤트로만');
   assert.ok(!/rewardQ/.test(v), '메모리 대기열 없음 — 본 벌 수로');
   assert.match(v, /const pendingNow = \(wx\) => pendingOf\(wx\)\.filter\(\(r\) => r\.set > \(acked\[r\.kind\] \|\| 0\)\);/, '이 창에서 닫은 벌은 저장 실패해도 다시 안 띄움 (Codex 303)');
@@ -275,4 +276,36 @@ test('🔁 받기·창 흐름 (Codex 302 P2 셋) — 도시·날로 묶은 받�
   assert.match(v, /document\.addEventListener\('visibilitychange', \(\) => \{ if \(!document\.hidden && box\) setTimeout\(showReward, 500\); \}\);/, '다시 보이면 다시 봄');
   assert.match(v, /if \(!ok\) \{ if \(ackT\) clearTimeout\(ackT\); ackT = setTimeout\(/, '저장 다시 하기 타이머는 하나 (Codex 304 P3)');
   assert.match(v, /if \(!d\.classList\.contains\('is-reward'\)\) setTimeout\(showReward, 300\);/, '퍼즐 창을 닫으면 기다리던 창');
+});
+
+test('🧮 한 곳에서 (/simplify) — 옷 벌 수는 avatar.js · 🔥 이름표는 fire.js · 하루 조각 셈 · 지난 날은 센 수만 담아도 같은 합', async () => {
+  const fire = await import('../js/fire.js');
+  assert.equal(SETS, WX_SETS);
+  assert.equal(wxSetOf({ wx: { sets: { snow: 9, rain: -1 } } }, 'snow'), WX_SETS, '받은 벌 수 끝(옷 쪽)');
+  assert.equal(wxSetOf({ wx: { sets: { snow: 9, rain: -1 } } }, 'rain'), 0);
+  assert.deepEqual(WX_CHIPS.map((c) => [c.k, c.ko]), fire.FIRE_ROWS);
+  assert.ok(fire.FIRE_ROWS[0][1].includes(String(fire.FIRE_NEED.en)) && fire.FIRE_ROWS[1][1].includes(String(fire.FIRE_NEED.math)), '수는 FIRE_NEED에서');
+  assert.deepEqual([0, 1, 3, 4].map((n) => piecesOf(Array(n).fill('x'))), [0, 1, 3, 3]);
+  assert.equal(piecesOf(null), 0);
+  const wx = { days: { '2026-12-15': 'snow', [DAY]: 'snow' }, sets: {} };
+  const recs = new Map([['2026-12-15', rec(['en', 'math'])], [DAY, rec(['kor'])]]);
+  const nums = new Map([['2026-12-15', 2], [DAY, rec(['kor'])]]);
+  assert.deepEqual(totalsOf(wx, nums, DAY), totalsOf(wx, recs, DAY), '지난 날을 수로 담아도 같다');
+  assert.equal(totalsOf(wx, new Map([['2026-12-15', 9]]), DAY).snow, DAY_MAX, '담은 수도 하루 셋까지');
+  assert.equal(wxOf({ days: { '2026-02-30': 'snow', '2026-02-28': 'rain' } }).days['2026-02-30'], undefined, '없는 날은 버림');
+  const v = src('js/wxview.js');
+  assert.ok(v.includes("import { fireWhy, FIRE_ROWS } from './fire.js';") && !/'🎬 영어 20문장'/.test(v), '이름표를 따로 적지 않음');
+  assert.ok(!src('js/wx.js').includes("{ en: '영어'"), '📤 이름은 FIRE_KO');
+});
+
+test('🎨 그림 꼴은 kind로만 (/simplify) — 옷의 kind는 그림 파일이 모두 다룬다 · id로 고르지 않음 · 덮은 창 아래 꾸밈 움직임 멈춤', () => {
+  const art = src('js/avatarart.js');
+  const kinds = [...new Set(WEAR.map((w) => w.art.kind).filter(Boolean))];
+  for (const k of kinds) assert.ok(art.includes(`.kind === '${k}'`), `그림 파일이 kind '${k}'를 다룸`);
+  assert.ok(!/w\.id === '/.test(art), '옷 id로 그림을 고르지 않음');
+  for (const id of ['a_hat_beanie', 'a_hat_cap', 'a_hat_straw', 'a_hat_fish', 'a_crown', 'a_shoe_boots']) assert.ok(wearById(id).art.kind, `${id} kind`);
+  assert.equal(wearById('a_shoe_run').art.sole, wearById('a_shoe_run').art.ink, '빨간 운동화 밑창은 띠 색');
+  const css = src('css/style.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(css.includes('body:has(> #house:not([hidden]), > #il-isle:not([hidden]), > #lk-lake:not([hidden])) #view-home .season-fall .sf,'), '집·섬·낚시터가 덮으면');
+  assert.ok(css.includes('#view-home .season-lights i { animation-play-state: paused; }'), '눈·전구 멈춤');
 });

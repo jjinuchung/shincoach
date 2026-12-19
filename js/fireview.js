@@ -5,7 +5,7 @@
 // 축하: 그날 켜진 것을 처음 보면 「🔥 13!」 — 하루 한 번(daily.fireLit 선점 · 두 창이어도 한 번) · 🎂 생일 파티·🎁 선물 창이 열려 있으면 다음 기회에
 // 🎁 30일·60일 선물: 홈 맨 위 칩 → 고르기 창(생일에 고르지 않은 둘 · 60일은 남은 하나) — 창은 열 때 만들고 닫으면 지운다(v451)
 // 지난 날(공부한 날 모음)은 하루에 한 번·프로필을 다시 읽을 때만 listDaily로 읽고, 그 밖엔 오늘 기록만 다시 읽는다(2 GB 태블릿)
-import { SHIELD_EVERY, SHIELD_MAX, FIRE_GIFT_DAYS, fireOkDays, fireWalk, fireWhy, fireGiftNow, fireGiftLeft, giftEntry, bdayFireDays } from './fire.js';
+import { SHIELD_EVERY, SHIELD_MAX, FIRE_GIFT_DAYS, fireOkDays, fireWalk, fireWhy, fireGiftNow, fireGiftLeft, giftEntry, bdayFireDays, FIRE_ROWS } from './fire.js';
 import { dayNumOf } from './bday.js';
 import { listDaily, getDaily, claimDailyCount } from './db.js';
 import { getProfileSnapshot, onProfileReload, profileLoading, profileReady, fireGift } from './xp.js';
@@ -131,7 +131,7 @@ function draw() {
 
 // ───────────────────── 설명 창 ─────────────────────
 
-const ROWS = [['en', '🎬 영어 20문장'], ['math', '🔢 수학 10문제'], ['kor', '📚 국어 글 한 편'], ['ns', '🖊️ 논술 한 판']];
+const ROWS = FIRE_ROWS; // 🔥 기준 이름표는 fire.js 한 곳 (날씨 이벤트 칸과 함께)
 let pop = null;
 let popBack = null;
 let popSeq = 0;

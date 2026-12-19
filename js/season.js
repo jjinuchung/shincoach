@@ -5,7 +5,6 @@
 // 덧칸은 모두 #view-home 맨 앞(위쪽 띠 앞)에 둔다 — 뒤에 오는 홈 내용(position: relative)이 그 위에 그려져 카드·글자·단추를 가리지 않는다 · 누름은 받지 않는다
 // ⚙ 「계절 꾸미기」 끄기(seasonOn false)면 덧칸·바탕을 모두 거둔다 — 기기별(shincoach.settings · player.js loadSettings가 기본값 true)
 // 순수: seasonOf · xmasOf · xmasDayOf · fallOf · seasonOn — DOM: mountSeason(doc, now, on) · unmountSeason(doc)
-export const SEASON_KO = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
 export const FALL_N = 20;
 export const BULB_N = 16;
 export const XMAS_HELLO = '🎄 메리 크리스마스! 오늘은 무엇을 공부할까?';
@@ -118,8 +117,7 @@ export function mountSeason(doc = document, now = new Date(), on = seasonOn()) {
   let side = home.querySelector(':scope > .season-side');
   if (side && side.dataset.k !== want) { side.remove(); side = null; }
   if (want && !side) {
-    side = layerEl(doc, 'season-side');
-    side.className = `season-side is-${want}`;
+    side = layerEl(doc, `season-side is-${want}`);
     side.dataset.k = want;
     side.innerHTML = ART[want];
     placeLayer(home, side, 'season-side');

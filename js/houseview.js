@@ -32,7 +32,7 @@ import { sfx, unlock as sfxUnlock } from './sfx.js';
 import { avatarOf, partnerSpot, avatarMoveRule, avatarFloorRule } from './avatar.js'; // 🧑 진우 캐릭터 (순수, 2026-10-17) · 🪜 계단으로 층 옮기기(v435)
 import { geoOf, cellFoot, stairBox, holeBox, stairBackSvg, stairFrontSvg, holeBackSvg, holeFrontSvg } from './stairart.js'; // 🪜 계단 그림·자리 (v435 · 순수)
 import { actorOf, dropActor, leave as stairLeave, arriveStart as stairArriveStart, arrive as stairArrive } from './stairview.js'; // 🪜 오르내리기 연출 (v435)
-import { avatarSvg } from './avatarart.js';
+import { avatarSvg, clearAvatarSrc } from './avatarart.js';
 import { closetBox, closetReset, tagOf } from './avatarview.js'; // 👕 옷장 탭
 import { syncHatMarks } from './hatmarks.js'; // 🧢 지우 모자 무늬 받기 (v293)
 import { PLAYS, playSpot, bondOf, chainOf, bondTier, palHome, hasPlayable, partnerOf, lensRoom } from './homeplay.js'; // 🎮 일상 행동 규칙 (순수, 2026-10-18)
@@ -275,6 +275,7 @@ export function closeHouse() {
   $('house').hidden = true;
   // 🧹 닫으면 방·가게·옷장·앨범을 비운다 (v451 — 12-11 집 꺼짐 조사: 꽉 찬 📷 앨범은 요소 2천여 개·그림 50장이 다음에 열 때까지 숨은 채 남았다) · 열 때 render가 다시 그린다
   $('house-body').innerHTML = '';
+  clearAvatarSrc(); // 👕 옷장·📷 사진 그림 주소도 (v460 그림은 한 장이 15~35 KB)
   markReady();
   const cb = ui.onClose;
   ui.onClose = null;

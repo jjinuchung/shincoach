@@ -172,6 +172,8 @@ export function fireGiftRule(profile, id, step, mon, best, now) {
 
 /** 그날 채운 기준 → 한국말 (📤 기록 줄 · 🔥 설명 창) */
 export const FIRE_KO = { en: '영어', math: '수학', kor: '국어', ns: '논술' };
+/** 🔥 기준 이름표 (설명 창 · ❄️🌧️ 날씨 이벤트 칸) — 수는 FIRE_NEED에서 */
+export const FIRE_ROWS = [['en', `🎬 영어 ${FIRE_NEED.en}문장`], ['math', `🔢 수학 ${FIRE_NEED.math}문제`], ['kor', '📚 국어 글 한 편'], ['ns', '🖊️ 논술 한 판']];
 
 /** 지금 🔥 한 번에 (순수) — 하루 기록 목록 + 프로필 + 오늘 영어 문장 수(저장 전) → fireWalk 결과 + 오늘 채운 기준 · 선물 생일 기록 */
 export function fireState(list, profile, today, enLive = 0) {

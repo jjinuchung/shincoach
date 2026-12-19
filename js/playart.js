@@ -2,7 +2,7 @@
 // 순수 함수 · DOM 없음(HTML·SVG 글자) → node에서 그림 시안 페이지도 이것으로 만든다 · 움직임은 css(.pshow-…)가, 차례는 playshow.js가
 // 장면은 방을 가까이서 본 모습: 그 방의 벽지·바닥 색 위에 기기 그림(코드로 그림 — 이모지는 기기마다 모양이 달라 화면 칸을 맞출 수 없다) ·
 // 🧑 캐릭터(avatarart) · 🤝 파트너 그림(받아 둔 그림 주소)
-import { avatarSvg } from './avatarart.js';
+import { avatarSvg, avatarSrc } from './avatarart.js';
 
 /** 기기 id → 장면 이름 · 🛏️ 가구 놀기(v365)는 가구 id → 장면 (책 더미·책장은 같은 그림책 · 큰 화분·해바라기는 같은 물 주기) */
 export const SCENE_OF = {
@@ -484,7 +484,7 @@ export function stageHtml(scene, o = {}) {
   //   (사진은 움직임이 멈춘 끝 모습이라 보이는 것은 같다 · 그림 안 이름은 <img> 안에 갇혀 사진끼리 겹치지 않는다 → 이름표를 하나로 두어
   //    같은 모습이면 같은 그림 주소 — 앨범 30장이 그림 하나를 함께 쓴다(Codex 298 P3))
   const me = o.meImg
-    ? `<img class="pshow-me-art" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(avatarSvg(o.look, { uid: 'ph' }))}" alt="" draggable="false">`
+    ? `<img class="pshow-me-art" src="${avatarSrc(o.look, { uid: 'ph' })}" alt="" draggable="false">`
     : avatarSvg(o.look, { uid: `play-${uid}`, cls: 'pshow-me-art', title: whoOf(o.name).bare });
   const pal = mon
     ? `<div class="pshow-pal${tier ? ` is-bond${tier}` : ''}">${url ? `<img class="pshow-pal-img" src="${esc(url)}" alt="${esc(mon.ko || '')}" draggable="false">` : '<span class="pshow-pal-img is-emoji">🐾</span>'}${scene === 'game' ? padSvg('pshow-pad is-pal') : ''}</div>`

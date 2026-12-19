@@ -31,7 +31,7 @@ import {
   BOAT_NEED, BOAT_OPENED, BOAT_GO, BOAT_SAFE, BOAT_REST, boatRest, softOf, sizeText, kindEmoji, lenLabel, SOFT_NOTE, STICK_HEAD, STICK_OFF, inkLine,
 } from './fishing.js';
 import { SCENE_W, SCENE_H, WATER_Y, DOCK_Y, DOCK_X, spotX, bottomY, drawFish, drawCell, paintStatic, drawWaterFx, drawRain, drawFloat, drawRings, drawDrops, drawRod, drawLine, drawNet, drawInk, drawBoat } from './fishart.js';
-import { avatarSvg } from './avatarart.js';
+import { avatarSrc } from './avatarart.js';
 import { sfx, unlock, vibrate } from './sfx.js';
 import { padBox, padAnswered } from './padview.js'; // ✍️ 수학 직접 쓰기 숫자판 — 수학 과목과 같은 판 (v418)
 import { lakeTyped, shownTyped } from './lakepad.js';
@@ -663,7 +663,7 @@ function loadPeople(h) {
   if (h.look) {
     const img = new Image();
     img.onload = () => { if (ui === me) ui.me = toCanvas(img, ME.w, ME.h); };
-    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(avatarSvg(h.look, { uid: 'lk', shadow: false }))}`;
+    img.src = avatarSrc(h.look, { uid: 'lk', shadow: false });
   }
   if (h.partnerUrl) {
     const img = new Image();

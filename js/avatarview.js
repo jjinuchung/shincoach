@@ -5,7 +5,7 @@
 // 방 안의 캐릭터(서기·끌기·🤝 파트너)는 houseview가 그린다 — 끌기가 가구와 한 줄기라서.
 // 🧢 v293: 🧤 장갑 칸 · [🧢 트레이너 차림 한 번에 입기] — 진우가 누를 때만(앱이 모습을 바꾸지 않는다) · 이미 그 차림이면 숨김
 import { SKINS, HAIRS, HAIR_COLORS, EYES, WEAR, SLOT_KO, SLOT_EMPTY_OK, LOOK_BASE, NAME_MAX, OUTFITS, wearById, avatarOf, wearBuyCheck, wearCost, avatarMakeRule, avatarLookRule, avatarNameRule, wearBuyRule, outfitRule, wearingOutfit, outfitPatch, canWear } from './avatar.js';
-import { avatarSvg } from './avatarart.js';
+import { avatarSvg, avatarSrc } from './avatarart.js';
 import { sfx, unlock as sfxUnlock } from './sfx.js';
 
 const STONE_EMOJI = { stone_math: '🔷', stone_english: '🔶' };
@@ -36,7 +36,7 @@ function jong(w) {
 const eul = (w) => (jong(w) > 0 ? '을' : '를');
 const svgOf = (look, opts = {}) => avatarSvg(look, { uid: `c${cs.uid++}`, ...opts });
 // 🎨 v460 고르기 단추·가게 칸의 작은 그림은 그림 한 장(<img>)으로 — 새 그림은 요소가 옛 그림의 4~5배라 단추 50여 개면 옷장이 무거워진다(큰 거울 그림만 SVG)
-const imgOf = (look, cls) => `<img class="${cls}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(avatarSvg(look, { uid: 'i', shadow: false }))}" alt="" draggable="false">`;
+const imgOf = (look, cls) => `<img class="${cls}" src="${avatarSrc(look, { uid: 'i', shadow: false })}" alt="" draggable="false">`;
 
 /**
  * 차례대로 하기 (순수 — 시험이 부른다) — 앞 일이 끝난(실패해도) 뒤에 다음 일을 시작한다.
@@ -83,7 +83,7 @@ export function closetOf(profile, slot) {
 /** 👕 가게에 보일 옷 — 아직 안 산 것(처음부터 있는 옷은 빼고) · 특별한 옷은 따로 · 🎣 낚시 채비 가게 옷(lake)은 빼고 (순수) */
 export function shopOf(profile) {
   const bag = (profile && profile.items) || {};
-  const left = WEAR.filter((w) => !w.free && !w.lake && !w.wx && !((Number(bag[w.id]) || 0) > 0)); // ❄️🌧️ 날씨 옷(wx)은 퍼즐로만 (v462)
+  const left = WEAR.filter((w) => w.price && !w.lake && !((Number(bag[w.id]) || 0) > 0)); // 값이 있는 옷만 — 처음부터 있는 옷·❄️🌧️ 날씨 옷(v462)은 값이 없다
   return { plain: left.filter((w) => !w.special).map((w) => w.id), special: left.filter((w) => w.special).map((w) => w.id) };
 }
 

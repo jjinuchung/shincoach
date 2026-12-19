@@ -2,10 +2,10 @@
 // 홈 맨 위 띠(이벤트 날에만) → 퍼즐 창 · 아홉 조각마다 옷 받기 창 · 오늘 날씨 받기(Open-Meteo — 열쇠 없음 · ⚙ 도시 가운데 자리만)
 // 규칙은 wx.js(순수) · 저장은 xp.houseDo(한 트랜잭션 — 두 창이 같은 날을 두 번 열거나 같은 옷을 두 번 받지 않게) · 창은 열 때 만들고 닫으면 지운다(2 GB 태블릿)
 // 아이 화면엔 셈 글자 없음 — 「몇 조각 남음」 대신 퍼즐 덮개가 걷힌다 · 수는 ⚙ 줄(부모)과 📤 usage/weather.md에만
-import { WX_KINDS, WX_KO, WX_EMOJI, DAY_MAX, PIECES, RECHECK_MS, RETRY_MS, cityById, forecastUrl, kindOfHourly, wxOf, openDayRule, totalsOf, puzzleOf, earnedOf, claimRule, pendingOf, seenRule } from './wx.js';
-import { fireWhy } from './fire.js';
+import { WX_KINDS, WX_KO, WX_EMOJI, DAY_MAX, PIECES, RECHECK_MS, RETRY_MS, cityById, forecastUrl, kindOfHourly, wxOf, openDayRule, totalsOf, puzzleOf, earnedOf, claimRule, pendingOf, seenRule, dayPieces, piecesOf } from './wx.js';
+import { fireWhy, FIRE_ROWS } from './fire.js';
 import { avatarSvg } from './avatarart.js';
-import { avatarOf, wearById, OUTFITS, LOOK_BASE, wxOutfitId, outfitRule } from './avatar.js';
+import { avatarOf, wearById, wxOutfit, wxOutfitId, outfitRule } from './avatar.js';
 import { getDaily, getProfile } from './db.js';
 import { getProfileSnapshot, onProfileReload, profileLoading, profileReady, houseDo } from './xp.js';
 import { todayKey, todayDoneKeys } from './track.js';
@@ -14,13 +14,8 @@ import { sfx } from './sfx.js';
 const KEY_CHECK = 'shincoach.wxCheck'; // 이 기기의 오늘 날씨 받은 기록 { day, city, at, ok, kind, why }
 const KEY_SHOWN = 'shincoach.wxShown'; // 이 기기 띠에 그려 보인 조각 { snow, rain } — 새로 온 조각만 반짝이게
 const KEY_SETTINGS = 'shincoach.settings';
-/** 조각을 주는 공부 — 🔥 기준과 같다(fire.js FIRE_NEED) */
-export const WX_CHIPS = [
-  { k: 'en', ko: '🎬 영어 20문장' },
-  { k: 'math', ko: '🔢 수학 10문제' },
-  { k: 'kor', ko: '📚 국어 글 한 편' },
-  { k: 'ns', ko: '🖊️ 논술 한 판' },
-];
+/** 조각을 주는 공부 — 🔥 기준 이름표 그대로(fire.js FIRE_ROWS) */
+export const WX_CHIPS = FIRE_ROWS.map(([k, ko]) => ({ k, ko }));
 const VERB = { snow: '눈이 와요', rain: '비가 와요' };
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,14 +32,14 @@ export function settingsCity() {
 
 /** 그 날씨 set번째 옷을 입은 모습 — 진우가 만든 얼굴·머리 그대로(만들기 전이면 처음 모습) · 바지·가방·망토는 그대로 */
 export function wxLook(kind, set, baseLook) {
-  const o = OUTFITS.find((x) => x.id === wxOutfitId(kind, set));
-  const look = { ...LOOK_BASE, ...(baseLook || {}) };
+  const o = wxOutfit(kind, set);
+  const look = { ...(baseLook || {}) }; // 빈 칸은 avatarSvg(lookOf)가 처음 모습으로
   if (o) for (const [slot, id] of Object.entries(o.wear)) look[slot] = id;
   return look;
 }
 /** 그 벌 옷 이름 줄 */
 export function setNames(kind, set) {
-  const o = OUTFITS.find((x) => x.id === wxOutfitId(kind, set));
+  const o = wxOutfit(kind, set);
   return o ? Object.values(o.wear).filter(Boolean).map((id) => wearById(id).ko).join(' · ') : '';
 }
 const dots = (list) => list.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/>`).join('');
@@ -70,10 +65,22 @@ export function sceneSvg(kind, set, look, uid) {
     + dots([[30, 40, 3], [70, 90, 2], [120, 30, 2.5], [250, 50, 3], [270, 120, 2], [40, 160, 2.5], [210, 20, 2], [160, 80, 1.8], [20, 230, 2], [280, 200, 2.6]])
     + me + '</svg>';
 }
+/** 퍼즐 그림 주소 — 장면(진우 그림 포함 약 24 KB · 요소 260개)을 <img> 한 장으로 · (날씨·벌·모습)마다 최근 여덟을 담아 둔다(홈에 올 때마다 다시 만들지 않게) */
+const sceneCache = new Map();
+function sceneSrc(kind, set, look) {
+  const key = JSON.stringify([kind, set, look || null]);
+  let src = sceneCache.get(key);
+  if (!src) {
+    src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sceneSvg(kind, set, look, 'wx'))}`;
+    sceneCache.set(key, src);
+    if (sceneCache.size > 8) sceneCache.delete(sceneCache.keys().next().value);
+  }
+  return src;
+}
 /** 퍼즐 판 — got = 이 퍼즐에 모은 조각(앞에서부터 한 줄씩) · fresh = 방금 온 조각 자리 · 셈 글자 없음 */
-export function puzzleHtml(kind, set, got, look, { uid = 'wxp', fresh = [], mini = false } = {}) {
+export function puzzleHtml(kind, set, got, look, { fresh = [], mini = false } = {}) {
   const tiles = Array.from({ length: PIECES }, (_, i) => `<span class="wx-tile${i < got ? ' is-got' : ''}${fresh.includes(i) ? ' is-new' : ''}"></span>`).join('');
-  return `<div class="wx-pz wx-${kind}${mini ? ' is-mini' : ''}"><div class="wx-pz-pic">${sceneSvg(kind, set, look, uid)}</div><div class="wx-pz-tiles" aria-hidden="true">${tiles}</div></div>`;
+  return `<div class="wx-pz wx-${kind}${mini ? ' is-mini' : ''}"><div class="wx-pz-pic"><img src="${sceneSrc(kind, set, look)}" alt="" draggable="false"></div><div class="wx-pz-tiles" aria-hidden="true">${tiles}</div></div>`;
 }
 /** 띠 아래 말 (순수) */
 export function bandSub(kind, cityKo, { fresh = false, all = false, dayFull = false } = {}) {
@@ -86,13 +93,13 @@ export function bandSub(kind, cityKo, { fresh = false, all = false, dayFull = fa
 export function bandHtml(kind, cityKo, total, look, opts = {}) {
   const pz = puzzleOf(total);
   return `<button type="button" class="lk-home wx-home wx-${kind}" aria-label="신코치의 ${WX_KO[kind]} — 퍼즐 보기">`
-    + `<span class="lk-home-art wx-home-art">${puzzleHtml(kind, pz.set, pz.got, look, { uid: 'wxb', fresh: opts.fresh || [], mini: true })}</span>`
+    + `<span class="lk-home-art wx-home-art">${puzzleHtml(kind, pz.set, pz.got, look, { fresh: opts.fresh || [], mini: true })}</span>`
     + `<span class="lk-home-body"><b class="lk-home-title">${WX_EMOJI[kind]} 신코치의 ${WX_KO[kind]}</b><span class="lk-home-sub">${esc(bandSub(kind, cityKo, { fresh: !!(opts.fresh && opts.fresh.length), all: pz.all, dayFull: !!opts.dayFull }))}</span></span></button>`;
 }
 /** 🧩 퍼즐 창 안 (순수) — why = 오늘 채운 🔥 기준 · fresh = 방금 온 조각 자리 */
 export function windowHtml(kind, cityKo, total, why, look, { fresh = [] } = {}) {
   const pz = puzzleOf(total);
-  const todayGot = Math.min(DAY_MAX, why.length);
+  const todayGot = piecesOf(why);
   const chips = WX_CHIPS.map((c) => {
     const done = why.includes(c.k);
     return `<li class="wx-chip${done ? ' is-done' : ''}"><span>${c.ko}</span><i aria-hidden="true">${done ? '🧩' : ''}</i></li>`;
@@ -104,7 +111,7 @@ export function windowHtml(kind, cityKo, total, why, look, { fresh = [] } = {}) 
     : `<div class="wx-side"><b class="wx-side-t">🧩 오늘 퍼즐 조각을 주는 공부</b><ul class="wx-chips">${chips}</ul><p class="wx-note">${note}</p><p class="wx-prize">👕 다 맞추면 그림 속 옷을 받아요</p></div>`;
   return `<div class="wx-win wx-${kind}">`
     + `<div class="wx-win-head"><b>${WX_EMOJI[kind]} 신코치의 ${WX_KO[kind]}</b><span>오늘 ${esc(cityKo)}에 ${VERB[kind]}</span><button type="button" class="wx-x" aria-label="닫기">✕</button></div>`
-    + `<div class="wx-win-body">${puzzleHtml(kind, pz.set, pz.got, look, { uid: 'wxw', fresh })}${side}</div></div>`;
+    + `<div class="wx-win-body">${puzzleHtml(kind, pz.set, pz.got, look, { fresh })}${side}</div></div>`;
 }
 /** 🎉 옷 받기 창 안 (순수) */
 export function rewardHtml(kind, set, look) {
@@ -149,12 +156,12 @@ export async function todayKind() {
   if (c && c.day === day && c.city === city.id && now >= at && now - at < (c.ok ? RECHECK_MS : RETRY_MS)) return '';
   const key = `${city.id}|${day}`;
   if (inflight && inflight.key === key) return inflight.p;
+  const same = () => settingsCity() === city.id && todayKey() === day; // 받는 사이 도시를 바꾸거나 자정이 넘지 않았나
   const p = (async () => {
     const kind = await fetchKind(city, day);
-    if (settingsCity() !== city.id || todayKey() !== day) return ''; // 그 사이 바뀜 — 적지도 열지도 않는다
+    if (!same()) return ''; // 그 사이 바뀜 — 적지도 열지도 않는다
     const rec = { day, city: city.id, at: Date.now(), ok: kind !== null, kind: kind || '', why: '' };
     let out = '';
-    const same = () => settingsCity() === city.id && todayKey() === day;
     if (kind) {
       // 트랜잭션은 앞선 저장을 기다렸다가 돈다 — 그 안에서도 다시 본다(그사이 도시를 바꾸거나 자정이 넘으면 열지 않게 — Codex 303 P2)
       const r = await houseDo((p) => (same() ? openDayRule(p, day, kind) : { ok: false, why: 'stale' }));
@@ -198,7 +205,7 @@ let showing = false; // 🎉 옷 받기 창을 띄우는 중(잠금을 잡고 �
  *  다시 열면 비므로 저장 못 한 벌은 다시 뜬다 · 다른 창이 이미 본 것으로 적은 것도 여기로 옮긴다 */
 const acked = {};
 let ackT = 0;
-const S = { kind: '', tot: null, fresh: [], look: null };
+const S = { kind: '', tot: null, fresh: [] };
 
 /**
  * 홈이 맨 위에 보이나 — 홈 화면이고, 화면 가운데를 덮은 창(대화상자·🏡 집·🏝️ 섬 같은 겹친 창)이 없을 때만 ·
@@ -263,12 +270,18 @@ function paintBand(kind, tot, todayRec) {
   const base = (pz.set - 1) * PIECES;
   const fresh = [];
   if (Number.isFinite(prev) && !pz.all) for (let g = Math.max(prev, base); g < total; g++) fresh.push(g - base);
-  writeJSON(KEY_SHOWN, { ...shown, [kind]: total });
-  S.kind = kind; S.tot = tot; S.look = meLook();
+  if (prev !== total) writeJSON(KEY_SHOWN, { ...shown, [kind]: total });
+  S.kind = kind; S.tot = tot;
   if (fresh.length) S.fresh = fresh; // 창을 열 때도 한 번 더 반짝이게
-  const dayFull = Math.min(DAY_MAX, fireWhy(todayRec, enLive()).length) >= DAY_MAX;
-  box.innerHTML = bandHtml(kind, city.ko, total, S.look, { fresh, dayFull });
-  box.firstElementChild.addEventListener('click', () => { openWin().catch(() => {}); });
+  const look = meLook();
+  const dayFull = dayPieces(todayRec, enLive()) >= DAY_MAX;
+  // 지난번과 같으면 그대로 둔다 — 홈에 올 때마다 띠를 다시 만들지 않게
+  const key = JSON.stringify([kind, city.id, total, fresh, dayFull, look]);
+  if (box.dataset.k !== key || !box.firstElementChild) {
+    box.dataset.k = key;
+    box.innerHTML = bandHtml(kind, city.ko, total, look, { fresh, dayFull });
+    box.firstElementChild.addEventListener('click', () => { openWin().catch(() => {}); });
+  }
   box.hidden = false;
   if (fresh.length) { try { sfx.twinkle(); } catch { /* 소리 없이 */ } }
 }
@@ -302,7 +315,7 @@ async function openWin() {
   let rec = null;
   try { rec = await getDaily(todayKey()); } catch { rec = null; }
   const why = fireWhy(rec, enLive());
-  const d = makeDlg('', windowHtml(kind, city.ko, S.tot ? S.tot[kind] : 0, why, S.look, { fresh: S.fresh }), `신코치의 ${WX_KO[kind]} 퍼즐`);
+  const d = makeDlg('', windowHtml(kind, city.ko, S.tot ? S.tot[kind] : 0, why, meLook(), { fresh: S.fresh }), `신코치의 ${WX_KO[kind]} 퍼즐`);
   S.fresh = [];
   d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.wx-x')) d.close(); });
 }
@@ -343,9 +356,8 @@ function showReward() {
     const wx = wxOf((saved || getProfileSnapshot()).wx);
     for (const k of WX_KINDS) acked[k] = Math.max(acked[k] || 0, wx.seen[k]); // 다른 창이 이미 본 것
     const r = pendingNow(wx)[0];
-    if (!r || dlg || !homeFree()) return 'none';
+    if (!r || dlg || !homeFree()) return;
     await present(r);
-    return 'shown';
   };
   const locks = typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function' ? navigator.locks : null;
   const job = locks ? locks.request('shincoach.wxReward', { ifAvailable: true }, (lock) => (lock ? run() : 'busy')) : run();
@@ -373,19 +385,17 @@ function present(r) {
       acked[r.kind] = Math.max(acked[r.kind] || 0, r.set);
       flushAcks().then(() => resolve(), () => resolve());
     });
-    const next = () => d.close();
     d.addEventListener('click', async (e) => {
       const b = e.target.closest('button[data-act]');
       if (!b) return;
-      if (b.dataset.act === 'later' || b.dataset.act === 'close') { next(); return; }
+      if (b.dataset.act !== 'wear') { d.close(); return; } // 나중에 · 닫기
       b.disabled = true;
       const res = await houseDo((p) => outfitRule(p, wxOutfitId(r.kind, r.set), Date.now()));
       if (res && res.ok) {
         worn = true;
         msg.textContent = '👕 입었어요!';
         msg.hidden = false;
-        S.look = meLook();
-        setTimeout(next, 900);
+        setTimeout(() => d.close(), 900);
         return;
       }
       msg.textContent = res && res.why === 'made' ? '🧑 캐릭터를 만들면 옷장에서 입을 수 있어요' : '지금은 못 입었어요 — 👕 옷장에서 입어 봐요';

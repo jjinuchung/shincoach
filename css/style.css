@@ -3903,7 +3903,7 @@ span.bd-mart, span.bd-fart { display: flex; align-items: center; justify-content
 .closet-groups { display: grid; gap: 10px; min-width: 0; }
 .closet-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .closet-opt { display: grid; justify-items: center; align-content: start; gap: 2px; width: 74px; padding: 4px 2px 6px; border: 2px solid var(--border); border-radius: 12px; background: #fff; font: inherit; color: inherit; }
-.closet-opt svg, .closet-opt-art { display: block; width: 52px; height: 64px; }
+.closet-opt-art { display: block; width: 52px; height: 64px; }
 .closet-opt.is-on { border-color: var(--primary); background: #eef2ff; }
 .closet-opt.is-none { align-content: center; }
 .closet-x { font-size: 1.3rem; line-height: 64px; }
@@ -6447,7 +6447,8 @@ span.fg-mart, span.fg-fart { display: flex; align-items: center; justify-content
 /* ❄️ 겨울 — 차가운 하늘빛 바탕 · 눈 · 위쪽 띠와 카드 위에 쌓인 눈 */
 [data-season="winter"] #view-home { background: linear-gradient(180deg, #c9e0f6 0%, #e3effb 32%, #f3f8fe 100%); }
 [data-season="winter"] #view-home > .topbar { background: linear-gradient(180deg, #ffffff 55%, #eef5fd 100%); }
-[data-season="winter"] .season-fall .sf { border-radius: 50%; background: radial-gradient(circle at 40% 38%, #fff 0 45%, rgba(255, 255, 255, 0.75) 62%, rgba(255, 255, 255, 0) 72%); }
+:root { --sf-snow: radial-gradient(circle at 40% 38%, #fff 0 45%, rgba(255, 255, 255, 0.75) 62%, rgba(255, 255, 255, 0) 72%); } /* 눈 점 — 겨울 눈 · ❄️ 눈 오는 날(v462)이 함께 쓴다 */
+[data-season="winter"] .season-fall .sf { border-radius: 50%; background: var(--sf-snow); }
 [data-season="winter"] .season-fall .sf.is-flake { background: none; width: calc(20px * var(--s)); height: calc(20px * var(--s)); }
 [data-season="winter"] .season-fall .sf.is-flake svg { display: block; width: 100%; height: 100%; }
 [data-season="winter"] .season-fall .sf:not(.is-flake) { box-shadow: 0 0 0 1.5px rgba(125, 170, 225, 0.55), 0 1px 3px rgba(70, 110, 160, 0.25); }
@@ -6503,6 +6504,10 @@ span.fg-mart, span.fg-fart { display: flex; align-items: center; justify-content
 [data-season="autumn"] .season-fall .sf:nth-child(3n) { background: linear-gradient(135deg, #facc15, #e0a01a); }
 [data-season="autumn"] .season-fall .sf:nth-child(3n + 1) { background: linear-gradient(135deg, #ef6b3a, #b4361a); }
 
+/* 🏡 집·🏝️ 섬·🎣 낚시터가 홈을 덮고 있는 동안은 꾸밈 움직임을 멈춘다(2 GB 태블릿 — 게임 판 is-gaming과 같은 뜻 · 집은 반투명이라 홈이 비친다) ·
+   :has를 모르는 옛 Chrome은 이 규칙을 건너뛴다(움직임이 그대로일 뿐) */
+body:has(> #house:not([hidden]), > #il-isle:not([hidden]), > #lk-lake:not([hidden])) #view-home .season-fall .sf,
+body:has(> #house:not([hidden]), > #il-isle:not([hidden]), > #lk-lake:not([hidden])) #view-home .season-lights i { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   /* 멈춘 그림 — --y는 단위 없는 높이(5~95) · --d는 시간(s)이라 길이 식에 못 쓴다(Codex 300 P3) */
   .season-fall .sf { animation: none; transform: translate3d(0, calc(var(--y) * 1vh + 40px), 0); }
@@ -6514,22 +6519,21 @@ span.fg-mart, span.fg-fart { display: flex; align-items: center; justify-content
    아이 화면엔 셈 글자 없음 — 퍼즐 덮개 아홉 칸이 걷힌다 · color-mix 없이 날씨마다 색을 바로 적는다(태블릿 Chrome 판) */
 .wx-snow { --wx-a: #2f6cc0; --wx-a2: #1f4f93; --wx-b: #dcefff; --wx-soft: #e6f1fc; --wx-ink: #17406f; --wx-cover: linear-gradient(160deg, #f4f9ff, #cfe2f7); }
 .wx-rain { --wx-a: #3d6f93; --wx-a2: #2a5070; --wx-b: #dfe9f1; --wx-soft: #e8eff5; --wx-ink: #1d3c52; --wx-cover: linear-gradient(160deg, #eef3f7, #b9cad8); }
-.home-wx { margin: 0 auto 12px; }
 .wx-home { border-color: var(--wx-a); }
 .wx-home-art { width: 74px; padding: 6px; background: linear-gradient(var(--wx-b), var(--wx-a)); }
 .wx-home .lk-home-title { color: var(--wx-ink); }
 .wx-home .lk-home-body { align-content: center; }
 .wx-pz { position: relative; width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 3px solid var(--wx-a); background: var(--wx-b); }
 .wx-pz.is-mini { border-width: 2px; border-radius: 8px; }
-.wx-pz-pic, .wx-pz-pic svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wx-pz-pic, .wx-pz-pic img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .wx-pz-tiles { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); }
 .wx-tile { position: relative; background: var(--wx-cover); outline: 1px solid rgba(255, 255, 255, 0.85); outline-offset: -0.5px; transition: opacity 0.6s ease; }
 .wx-tile::after { content: ''; position: absolute; inset: 26%; opacity: 0.38;
   background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M8 8h8a4 4 0 1 1 8 0h8v8a4 4 0 1 0 0 8v8h-8a4 4 0 1 1-8 0H8v-8a4 4 0 1 0 0-8z' fill='none' stroke='%2317406f' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .wx-tile.is-got { opacity: 0; }
-.wx-tile.is-new { opacity: 0; animation: wx-pop 1.6s ease-out 1; }
+.wx-tile.is-new { opacity: 0; box-shadow: inset 0 0 0 4px #ffd23f; animation: wx-pop 1.6s ease-out 1; } /* 노란 테두리는 그대로 두고 투명도만 움직인다(그림자 움직임은 매 프레임 다시 칠함) */
 .wx-pz.is-mini .wx-tile::after { display: none; }
-@keyframes wx-pop { 0% { opacity: 1; box-shadow: inset 0 0 0 4px #ffd23f; } 45% { opacity: 0.9; box-shadow: inset 0 0 0 4px #ffd23f; } 100% { opacity: 0; box-shadow: inset 0 0 0 0 #ffd23f; } }
+@keyframes wx-pop { 0% { opacity: 1; } 45% { opacity: 0.9; } 100% { opacity: 0; } }
 .wx-dlg { width: min(94vw, 760px); background: transparent; box-shadow: none; overflow: visible; }
 .wx-dlg.is-reward { width: min(92vw, 400px); }
 .wx-win { background: var(--card); color: var(--text); border-radius: 20px; overflow: hidden; box-shadow: 0 18px 50px rgba(20, 40, 70, 0.28); border: 3px solid var(--wx-a); }
@@ -6561,7 +6565,7 @@ span.fg-mart, span.fg-fart { display: flex; align-items: center; justify-content
 @media (max-width: 620px) { .wx-win-body { grid-template-columns: minmax(0, 1fr); } }
 /* 🌦️ 이벤트 날엔 계절 꾸미기의 떨어지는 것이 그날 날씨를 따른다(<html data-wx> — wxview.js) · 덧칸·위치는 season.js 그대로 */
 [data-wx="snow"][data-season] .season-fall .sf:not(.is-flake) { top: -40px; bottom: auto; width: calc(15px * var(--s)); height: calc(15px * var(--s)); border-radius: 50%; opacity: 1;
-  background: radial-gradient(circle at 40% 38%, #fff 0 45%, rgba(255, 255, 255, 0.75) 62%, rgba(255, 255, 255, 0) 72%); box-shadow: 0 0 0 1.5px rgba(125, 170, 225, 0.55); animation-name: sf-fall; }
+  background: var(--sf-snow); box-shadow: 0 0 0 1.5px rgba(125, 170, 225, 0.55); animation-name: sf-fall; }
 [data-wx="rain"][data-season] .season-fall .sf { top: -40px; bottom: auto; width: 3px; height: calc(20px * var(--s)); border-radius: 2px; opacity: 0.85; box-shadow: none;
   background: linear-gradient(rgba(120, 160, 210, 0), rgba(70, 120, 185, 0.85)); animation: sf-rain calc(0.8s + var(--s) * 0.5s) linear var(--dl) infinite; }
 [data-wx="rain"][data-season] .season-fall .sf svg { display: none; }

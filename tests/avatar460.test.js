@@ -62,13 +62,13 @@ test('📷 사진 속 캐릭터는 <img> 한 장(그림 안 이름이 갇힌다)
 
 test('👕 옷장 — 고르기 단추·가게 칸의 작은 그림은 <img>(imgOf) · 큰 거울만 SVG · 크기 규칙은 img에도', () => {
   const v = src('js/avatarview.js');
-  assert.match(v, /const imgOf = \(look, cls\) => `<img class="\$\{cls\}" src="data:image\/svg\+xml;charset=utf-8,\$\{encodeURIComponent\(avatarSvg\(look, \{ uid: 'i', shadow: false \}\)\)\}" alt="" draggable="false">`;/);
+  assert.match(v, /const imgOf = \(look, cls\) => `<img class="\$\{cls\}" src="\$\{avatarSrc\(look, \{ uid: 'i', shadow: false \}\)\}" alt="" draggable="false">`;/);
   assert.ok(v.includes("imgOf({ ...look, [key]: val }, 'closet-opt-art')"), '고르기 단추');
   assert.ok(v.includes("imgOf({ ...look, [w.slot]: id }, 'closet-shop-art')"), '가게 칸');
   assert.ok(v.includes("svgOf(look, { title: `${tagOf(name)}의 모습` })"), '거울은 SVG');
   assert.equal((v.match(/svgOf\(/g) || []).length, 1, '작은 그림에 SVG가 다시 쓰이지 않는다');
   const css = src('css/style.css');
-  assert.ok(css.includes('.closet-opt svg, .closet-opt-art { display: block; width: 52px; height: 64px; }'));
+  assert.ok(css.includes('.closet-opt-art { display: block; width: 52px; height: 64px; }'));
   assert.ok(css.includes('.closet-shop-art { display: block; width: 64px; height: 80px; }'));
 });
 
@@ -108,4 +108,24 @@ test('🎨 판 v460 이상 · sw 판 같음', () => {
   const apv = ver(/APP_VERSION = 'v(\d+)'/, 'js/version.js');
   assert.ok(apv >= 460, `앱 판 ${apv}`);
   assert.equal(ver(/CACHE_VERSION = 'v(\d+)'/, 'sw.js'), apv);
+});
+
+test('🖼️ 그림 주소 한 곳(avatarSrc · /simplify) — 내용은 avatarSvg 그대로 · 같은 모습은 담아 둔 주소 · 무늬가 바뀌면 다시 · 닫으면 비움 · 옷장·사진·낚시터가 함께 씀', async () => {
+  const art = await import('../js/avatarart.js');
+  const look = { skin: 's2', hair: 'short', hairColor: 'black', eyes: 'dot', top: 'a_top_red', hat: 'a_hat_trainer' };
+  art.setHatMarks([]);
+  const a = art.avatarSrc(look, { uid: 'i', shadow: false });
+  assert.equal(a, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(art.avatarSvg(look, { uid: 'i', shadow: false }))}`);
+  assert.equal(art.avatarSrc({ ...look }, { uid: 'i', shadow: false }), a, '같은 모습 → 같은 주소');
+  assert.notEqual(art.avatarSrc(look, { uid: 'i' }), a, '그림자 있고 없음은 다른 주소');
+  art.setHatMarks([{ id: 'kanto', shapes: [{ t: 'circle', cx: 14, cy: 8, r: 3, fill: '#ffffff' }] }]);
+  const b = art.avatarSrc(look, { uid: 'i', shadow: false });
+  assert.equal(b, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(art.avatarSvg(look, { uid: 'i', shadow: false }))}`, '무늬를 넣으면 다시 만든다');
+  assert.notEqual(b, a, '무늬가 들어간 그림');
+  art.setHatMarks([]);
+  for (let i = 0; i < 120; i++) art.avatarSrc({ ...look, top: i % 2 ? 'a_top_red' : 'a_top_blue', skin: ['s1', 's2', 's3', 's4'][i % 4] }, { uid: `u${i}` });
+  art.clearAvatarSrc();
+  for (const f of ['js/avatarview.js', 'js/playart.js', 'js/fishview.js']) assert.ok(src(f).includes('avatarSrc('), f);
+  for (const f of ['js/avatarview.js', 'js/playart.js', 'js/fishview.js']) assert.ok(!src(f).includes('encodeURIComponent(avatarSvg'), `${f} — 주소를 따로 만들지 않음`);
+  assert.match(src('js/houseview.js'), /\$\('house-body'\)\.innerHTML = '';\n {2}clearAvatarSrc\(\);/, '집을 닫으면 비움');
 });

@@ -9,20 +9,20 @@ import { lookOf, wearById, skinById, hairColorById } from './avatar.js';
 const LINE = '#3a2620';
 const INK = '#2a1a14';
 
+/** 색 칸마다 f를 거쳐 다시 묶는다 — '#rrggbb'가 아니면 그대로 */
+function recolor(hex, f) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const g = (v) => Math.max(0, Math.min(255, Math.round(f(v))));
+  return `#${((g((n >> 16) & 255) << 16) | (g((n >> 8) & 255) << 8) | g(n & 255)).toString(16).padStart(6, '0')}`;
+}
+/** 어둡게 */
 export function shade(hex, k) {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return hex;
-  const n = parseInt(m[1], 16);
-  const f = (v) => Math.max(0, Math.min(255, Math.round(v * (1 - k))));
-  return `#${((f((n >> 16) & 255) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, '0')}`;
+  return recolor(hex, (v) => v * (1 - k));
 }
-export function tint(hex, k) {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return hex;
-  const n = parseInt(m[1], 16);
-  const f = (v) => Math.max(0, Math.min(255, Math.round(v + (255 - v) * k)));
-  return `#${((f((n >> 16) & 255) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, '0')}`;
-}
+/** 밝게 */
+const tint = (hex, k) => recolor(hex, (v) => v + (255 - v) * k);
 // ───────────────────── 🧢 지우 모자 무늬 (v293) ─────────────────────
 // 애니의 공식 모자 무늬는 공개 저장소에 그림으로 두지 않는다 → 비공개 저장소에서 📤 열쇠로 받아 이 기기에만(hatmarks.js가 setHatMarks로 넣는다).
 // 무늬가 없으면 모자는 앞판까지만 그린다. 받은 것은 그림에 들어가므로 허용한 도형·숫자·색만 통과(hatMarksOf) — 글자·주소·스크립트가 섞일 수 없다.
@@ -63,9 +63,11 @@ export function hatMarksOf(list) {
   }
   return out;
 }
+let marksGen = 0;
 /** 무늬를 넣는다(hatmarks.js) — 고쳐 읽은 수를 돌려준다 */
 export function setHatMarks(list) {
   HAT_MARKS = hatMarksOf(list);
+  marksGen += 1; // 담아 둔 그림 주소(avatarSrc)는 무늬가 바뀌면 다시 만든다
   return Object.keys(HAT_MARKS).length;
 }
 /** 지금 그 무늬를 가졌나 (그림 시안·시험) */
@@ -273,13 +275,13 @@ function legs(c, bottom, shoes) {
 function shoeSvg(c, w) {
   const a = w.art;
   const col = a.color;
-  if (a.kind === 'furboot' || a.kind === 'boots' || w.id === 'a_shoe_boots') { // 🌧️ 날씨 장화(kind 'boots' · v462)도 장화 꼴
+  if (a.kind === 'furboot' || a.kind === 'boots') { // 장화 · 🌧️ 날씨 장화 · ❄️ 털부츠
     const fur = a.kind === 'furboot'
       ? part(c, 'M35.6 96.4 Q37 94 39 94.6 Q41 93.2 43 94.6 Q45 93.2 47 94.6 Q49.2 94 50.6 96.4 L50.6 99.8 Q48.8 101.4 47 100.2 Q45 101.6 43 100.2 Q41 101.6 39 100.2 Q37 101.6 35.6 99.8 Z', a.ink, { sh: 'M44 90 H52 V103 H44 Z', shK: 0.08 })
       : part(c, 'M36.8 95.6 H49.8 V99.4 H36.8 Z', a.ink);
     return part(c, BOOT, col, { sh: 'M45 90 H52 V120 H45 Z', hi: 'M36.2 112 Q36.4 110.6 38.4 110.2 L39.6 110.4 Q37.8 111.4 37.6 113.4 Z', hiK: 0.45, extra: `<path d="${SOLE}" fill="${shade(col, 0.3)}"/>` }) + fur;
   }
-  const sole = w.id === 'a_shoe_run' ? a.ink : '#efebe4';
+  const sole = a.sole || '#efebe4';
   const stripe = a.ink ? `<path d="M36.4 113.2 Q41.6 110.2 47.8 111.6" fill="none" stroke="${a.ink}" stroke-width="2.1" stroke-linecap="round"/>` : '';
   return part(c, SHOE, col, { sh: 'M45 104 H52 V120 H45 Z', shK: 0.14, hi: 'M35.2 113.6 Q35.8 112.2 38.2 111.8 Q36.6 113 36.4 114.6 Z', hiK: 0.5, extra: stripe, top: `<path d="${SOLE}" fill="${sole}"/><path d="M31 115.6 H52" stroke="${shade(sole, 0.2)}" stroke-width="0.8"/>` })
     + ln(c, 'M40.6 107.8 L45.6 107.6 M40.4 110 L45.8 109.8', shade(col, 0.35), 0.8);
@@ -299,7 +301,7 @@ function topPattern(a) {
 }
 function torso(c, top) {
   const a = top.art;
-  const extra = a.pattern === 'puffer' ? '' : topPattern(a);
+  const extra = topPattern(a); // 패딩·비옷은 무늬 없음(아래에 따로)
   let out = part(c, TORSO, a.color, { sh: TORSO_SH, extra });
   out += ln(c, 'M43.6 74.4 Q45.2 77.6 44.4 81.4', shade(a.color, 0.3), 0.8);
   if (a.pattern === 'vest') {
@@ -371,8 +373,10 @@ function bagBack(c, w) {
 function bagFront(c, w) {
   if (!w) return '';
   const k = w.art.ink;
-  const strap = (x1, x2) => `<path d="M${x1} 56.2 Q${x1 + 1.2} 64 ${x2} 74.6" fill="none" stroke="${LINE}" stroke-width="4.8" stroke-linecap="round"/>`
-    + `<path d="M${x1} 56.2 Q${x1 + 1.2} 64 ${x2} 74.6" fill="none" stroke="${k}" stroke-width="3.2" stroke-linecap="round"/>`;
+  const strap = (x1, x2) => {
+    const d = `M${x1} 56.2 Q${x1 + 1.2} 64 ${x2} 74.6`;
+    return `<path d="${d}" fill="none" stroke="${LINE}" stroke-width="4.8" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${k}" stroke-width="3.2" stroke-linecap="round"/>`;
+  };
   const buckle = (x) => `<rect x="${x - 1.9}" y="66" width="3.8" height="2.6" rx="0.8" fill="#e9d8a6" stroke="${LINE}" stroke-width="0.7"/>`;
   return strap(40.4, 41.2) + strap(59.6, 58.8) + buckle(41.2) + buckle(58.8);
 }
@@ -392,7 +396,7 @@ function hat(c, w) {
   const a = w.art;
   const col = a.color;
   const k = a.ink;
-  if (w.id === 'a_hat_cap' || a.kind === 'ash') {
+  if (a.kind === 'cap' || a.kind === 'ash') {
     const bill = part(c, BILL, a.bill || shade(col, 0.12), { sh: 'M44 28.4 Q66 27 92 29 V34 H44 Z', shK: 0.18 })
       + (a.billEdge ? `<path d="M88.6 27.6 Q89.6 30.2 81 30.8 Q63.6 29.4 48 30" fill="none" stroke="${a.billEdge}" stroke-width="1.7" stroke-linecap="round"/>` : '');
     let face2 = '';
@@ -410,11 +414,10 @@ function hat(c, w) {
     const btn = `<circle cx="50" cy="4.9" r="2.2" fill="${a.button || k || shade(col, 0.2)}" stroke="${LINE}" stroke-width="0.9"/>`;
     return bill + part(c, CROWN, col, { sh: CROWN_SH, hi: 'M31 16 C34 10.4 40 7.2 46 6.6 C40.4 9 35.8 12.6 33 17.6 Z', hiK: 0.3 }) + face2 + btn;
   }
-  if (w.id === 'a_hat_beanie' || a.kind === 'earflap') {
+  if (a.kind === 'beanie' || a.kind === 'earflap') {
     const dome = 'M24.4 28 C24.4 10.6 36 3.4 50 3.4 C64 3.4 75.6 10.6 75.6 28 Q50 25.6 24.4 28 Z';
-    const flaps = a.kind === 'earflap'
-      ? (() => { const f = () => part(c, 'M25.2 25.6 Q24.2 36.8 27.2 43.2 Q30.6 44.6 32.8 41.8 L33.2 27.2 Z', col, { sh: 'M29.6 20 H36 V48 H30 Z', shK: 0.15 }) + `<circle cx="29.6" cy="44.6" r="1.6" fill="${k}"/>`; return f() + mirror(f()); })()
-      : '';
+    const flap = () => part(c, 'M25.2 25.6 Q24.2 36.8 27.2 43.2 Q30.6 44.6 32.8 41.8 L33.2 27.2 Z', col, { sh: 'M29.6 20 H36 V48 H30 Z', shK: 0.15 }) + `<circle cx="29.6" cy="44.6" r="1.6" fill="${k}"/>`;
+    const flaps = a.kind === 'earflap' ? flap() + mirror(flap()) : '';
     const ribs = [32, 38, 44, 50, 56, 62, 68].map((x) => `<path d="M${x} ${x === 50 ? 5 : 8} Q${x + (x - 50) * 0.12} 16 ${x + (x - 50) * 0.1} 24" fill="none" stroke="${shade(col, 0.14)}" stroke-width="0.9"/>`).join('');
     const band = a.kind === 'earflap'
       ? part(c, 'M23.6 23.4 Q50 20.2 76.4 23.4 L76.6 29.2 Q50 26.2 23.4 29.2 Z', k, { extra: [30, 38, 46, 54, 62, 70].map((x) => `<path d="M${x} 23.6 l1.4 2.4 l-1.4 2.4 l-1.4 -2.4 Z" fill="${col}"/>`).join('') })
@@ -423,16 +426,16 @@ function hat(c, w) {
     const pom = part(c, 'M45.6 5.4 a4.4 4.4 0 1 0 8.8 0 a4.4 4.4 0 1 0 -8.8 0 Z', a.pom || k, { sh: 'M50.6 0 H56 V12 H50.6 Q52.4 5.4 50.6 0 Z', shK: 0.12, sw: 1.2 });
     return flaps + part(c, dome, col, { sh: CROWN_SH, extra: ribs }) + band + pom;
   }
-  if (w.id === 'a_hat_straw') {
+  if (a.kind === 'straw') {
     return part(c, 'M14 25.4 a36 7.4 0 1 0 72 0 a36 7.4 0 1 0 -72 0 Z', col, { sh: 'M14 25.4 H86 V34 H14 Z', shK: 0.15 })
       + part(c, 'M31.4 25 C31.4 11 39.4 5 50 5 C60.6 5 68.6 11 68.6 25 Q50 27 31.4 25 Z', col, { sh: 'M58 0 H72 V30 H60 Q64 14 58 0 Z', extra: `<path d="M28 18.6 H72 V24 H28 Z" fill="${k}"/>` })
       + ln(c, 'M20 27.6 Q50 33 80 27.6', shade(col, 0.25), 0.8);
   }
-  if (w.id === 'a_hat_fish' || a.kind === 'bucket') { // 🌧️ 비옷 모자(kind 'bucket' · v462)도 낚시 모자 꼴
+  if (a.kind === 'bucket') { // 낚시 모자 · 🌧️ 비옷 모자
     return part(c, 'M17 25.8 Q50 16.4 83 25.8 Q87 32.4 50 31.8 Q13 32.4 17 25.8 Z', shade(col, 0.08), { sh: 'M14 28.6 Q50 31 88 28.6 V36 H14 Z', shK: 0.15 })
       + part(c, 'M29.6 25.4 C30 11.4 39 5.6 50 5.6 C61 5.6 70 11.4 70.4 25.4 Q50 23.2 29.6 25.4 Z', col, { sh: 'M59 0 H74 V30 H61 Q65 14 59 0 Z', extra: `<path d="M28 18.4 H72 V23.6 H28 Z" fill="${k}"/>` });
   }
-  if (w.id === 'a_crown') {
+  if (a.kind === 'crown') {
     const cr = 'M30 22.4 L32.6 5.4 L41.2 13.4 L50 1.8 L58.8 13.4 L67.4 5.4 L70 22.4 Q50 20.4 30 22.4 Z';
     return part(c, cr, col, { sh: 'M56 0 H74 V26 H58 Q60 12 56 0 Z', shK: 0.16, hi: 'M33.4 19 L34.6 10 L36.4 12 L35.6 19.4 Z', hiK: 0.5 })
       + `<circle cx="50" cy="16.4" r="2.6" fill="${k}" stroke="${LINE}" stroke-width="0.8"/><circle cx="39" cy="17.6" r="1.8" fill="#3b82f6"/><circle cx="61" cy="17.6" r="1.8" fill="#22a06b"/>`
@@ -466,4 +469,24 @@ export function avatarSvg(look, opts = {}) {
     + ears(c, skin) + face(c, skin) + brows(c, hc) + eyes(c, L.eyes) + noseMouth(c, skin, L.eyes) + hairFront(c, L.hair, hc, skin) + hat(c, ht);
   return `<svg${cls} viewBox="0 0 100 124" xmlns="http://www.w3.org/2000/svg" role="img"${opts.title ? '' : ' aria-hidden="true"'}>${title}`
     + (c.defs.length ? `<defs>${c.defs.join('')}</defs>` : '') + ground + `<g class="av-body">${body}</g></svg>`;
+}
+
+/**
+ * 캐릭터 그림을 <img> 주소(data:)로 — 👕 옷장 단추·📷 사진·🎣 낚시터처럼 같은 그림을 여러 장 그릴 때 (그림 하나 요소 130~230개 → <img> 한 장) ·
+ * 최근 것은 담아 두고 다시 쓴다(옷장을 누를 때마다 단추 그림 수십 장을 처음부터 다시 만들지 않게) · 🏡 집을 닫으면 비운다(clearAvatarSrc)
+ */
+const SRC_MAX = 96;
+const srcCache = new Map();
+export function avatarSrc(look, opts = {}) {
+  const key = JSON.stringify([lookOf(look), opts.uid === undefined ? 'a' : String(opts.uid), opts.shadow !== false, marksGen]);
+  let src = srcCache.get(key);
+  if (src) srcCache.delete(key); // 최근 쓴 것을 맨 뒤로
+  else src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(avatarSvg(look, { uid: opts.uid, shadow: opts.shadow }))}`;
+  srcCache.set(key, src);
+  if (srcCache.size > SRC_MAX) srcCache.delete(srcCache.keys().next().value);
+  return src;
+}
+/** 담아 둔 그림 주소를 비운다 */
+export function clearAvatarSrc() {
+  srcCache.clear();
 }
