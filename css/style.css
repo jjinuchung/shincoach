@@ -3525,6 +3525,7 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .house-mart-item.is-short { opacity: 0.6; }
 .house-mart-e { font-size: 1.7rem; line-height: 1.15; }
 .house-mart-img { width: 2.2rem; height: 2.2rem; object-fit: contain; } /* 🧂 양념 그림 (v465) */
+.house-mart-bag { width: 2.4rem; height: 3rem; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(80, 40, 0, 0.25)); } /* 🍜 라면 봉지 (v467 — 받아 둔 그림) */
 .house-mart-item.is-have { background: #f1faf3; border-color: #b7e4c7; }
 .house-mart-item.is-have .house-mart-p { color: #2b8a3e; }
 .house-mart-n { font-size: 0.78rem; font-weight: 700; }
@@ -3815,6 +3816,27 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .ck-eatpic.is-b2 .ck-pic { -webkit-mask-image: radial-gradient(circle at 80% 22%, transparent 17%, #000 17.5%), radial-gradient(circle at 18% 70%, transparent 20%, #000 20.5%); mask-image: radial-gradient(circle at 80% 22%, transparent 17%, #000 17.5%), radial-gradient(circle at 18% 70%, transparent 20%, #000 20.5%); -webkit-mask-composite: source-in; mask-composite: intersect; }
 .ck-eatg { margin: 0; font-weight: 800; color: #7a5a32; }
 /* 요리 그림 — 그릇 모양 + 위에 올린 그림 (글자 크기 1em에 맞춰 커진다) */
+/* 🎣 낚은 물고기 · 🍜 라면 (v467) — 물고기는 낚시터 그림(가로로 긴 그림) · 라면은 받아 둔 봉지 그림(세로로 긴 그림) */
+.ck-fimg.is-fish { width: 56px; height: 30px; filter: drop-shadow(0 2px 2px rgba(0, 40, 60, 0.2)); }
+.ck-fimg.is-bag { width: 30px; height: 38px; filter: drop-shadow(0 2px 2px rgba(80, 40, 0, 0.25)); }
+.ck-ghost img.is-fish { width: 96px; height: 52px; }
+.ck-pc.is-pic .ck-fimg { width: 94%; height: 70%; }
+.ck-pc.is-pic .ck-fimg.is-bag { width: 64%; height: 86%; }
+.ck-pc.is-gut::after { content: ''; position: absolute; left: 30%; right: 32%; top: 55%; height: 4px; border-radius: 2px; background: #c92a2a; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.8); transform: rotate(-4deg); } /* 손질 끝 — 칼집 한 줄 */
+.ck-sf .is-pic { display: inline-grid; place-items: center; }
+.ck-sf .is-pic .ck-fimg { width: 1.7em; height: 0.95em; }
+.ck-sf .is-pic .ck-fimg.is-bag { width: 0.8em; height: 1.05em; }
+.ck-pic img.ck-sub { top: auto; left: auto; right: -6%; bottom: -4%; width: 50%; height: 26%; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25)); }
+.ck-pic img.ck-sub.is-bag { right: auto; left: -4%; width: 28%; height: 38%; } /* 봉지는 왼쪽 아래 — 오른쪽 아래는 넣은 재료(🥚·🧀) 자리 */
+.ck-pic.is-bagbig img { filter: drop-shadow(0 3px 3px rgba(80, 40, 0, 0.22)); }
+.ck-bc.is-yet .ck-pic.is-bagbig img { filter: grayscale(1) opacity(0.45); }
+.ck-bks.is-fishbook, .ck-bks.is-ramenbook { grid-column: 1 / -1; }
+.ck-fr { display: grid; gap: 4px; padding: 6px 0; border-top: 1px dashed #f0e0c6; }
+.ck-fr:first-of-type { border-top: 0; }
+.ck-fh { display: flex; align-items: center; gap: 6px; font-size: 0.95rem; }
+.ck-fh .ck-fimg.is-fish { width: 64px; height: 32px; }
+.ck-bkg.is-fish { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.ck-bks.is-ramenbook .ck-bkg { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 /* 좁은 화면 — 재료 줄을 위 한 줄로(옆으로 굴러감 · 아래로 끌면 도마로) · 파트너는 말 줄로만 */
 @media (max-width: 760px) {
   .ck-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

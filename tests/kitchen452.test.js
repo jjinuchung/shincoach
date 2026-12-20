@@ -116,7 +116,7 @@ test('🔪 손질 — 쓱 두 번 자를 재료 열하나 · 🥚 톡 · 나머�
 
 test('🧊 재료 — 가진 음식(넣은 것 + 바구니)만 · 기본 재료는 늘 · 줄지 않는다(요리해도 가방 그대로)', () => {
   const items = { [E]: 1, [M]: 0, food_apple: 2, f_bed: 1 };
-  assert.deepEqual(usableIngs(items), { foods: ['food_apple', E], base: ['base_rice', 'base_bread'], seas: ['base_salt', 'base_honey'] }, '마트 차례 · 0개·가구는 뺀다 · 🧂 소금·🍯 꿀은 v465부터 양념 줄');
+  assert.deepEqual(usableIngs(items), { foods: ['food_apple', E], base: ['base_rice', 'base_bread'], seas: ['base_salt', 'base_honey'], fish: [], ramen: [] }, '마트 차례 · 0개·가구는 뺀다 · 🧂 소금·🍯 꿀은 v465부터 양념 줄');
   assert.equal(canUse(items, E), true);
   assert.equal(canUse(items, M), false);
   assert.equal(canUse({}, 'base_salt'), true);
@@ -317,7 +317,7 @@ test('🖐️ 주방 화면 — 닫으면 안을 비운다 · Esc · 초점 가�
   assert.match(cv, /if \(!kitchenPlaced\(getProfileSnapshot\(\)\)\) \{ closeCook\(\); return; \}/);
   // 요리책을 적는 길은 하나(cookDone) — 표에 있고 아직 없는 요리일 때만
   assert.equal((cv.match(/cookDone\(/g) || []).length, 1);
-  assert.match(fn(cv, 'async function finish('), /const rid = dish\.kind === 'mess' \? MESS_ID : dish\.recipe \? dish\.recipe\.id : '';[\s\S]*if \(rid && !cookOf\(getProfileSnapshot\(\)\.cook\)\.book\[rid\]\)/, '🌀 뒤죽박죽도 요리책에 (v465)');
+  assert.match(fn(cv, 'async function finish('), /const rid = dish\.book;[\s\S]*if \(rid && !cookOf\(getProfileSnapshot\(\)\.cook\)\.book\[rid\]\)/, '🌀 뒤죽박죽도 요리책에 (v465)');
   // 셈 글 없음 — 몇 개 · 남은 · n/m 같은 말을 쓰지 않는다
   const strings = cv.match(/'[^'\n]*'|`[^`]*`/g) || [];
   for (const s of strings) assert.doesNotMatch(s, /남았|남은|개 더|\d+\s*\/\s*\d+/, s);

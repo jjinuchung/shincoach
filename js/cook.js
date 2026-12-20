@@ -20,6 +20,14 @@
 //     실패 화면 없음 · 📖 요리책 맨 끝 숨은 칸 · 주면 「으음…? 그래도 고마워!」(✨ 없음 · 💗 하루 한 번은 그대로)
 //  ⑨ 🍱 보관 — 다 만든 요리를 「내 요리」에 12개까지 · 나중에 😋 먹기(보상 없음 — 먹는 재미만) · 🤝 그때 파트너에게 주기
 //  · 요리 그림은 img/cook/<요리 id>.webp (아버님 계정 Codex 그림 만들기 · 상표·글자 없음) — 나만의 요리는 도구마다 바탕 그림 + 넣은 재료 그림
+//
+// v467 (2026-12-20 아버님 「생선 재료는 진우가 낚은 물고기로 · 조림 같은 생선 요리」 「진짜 라면 봉지로 라면 재료」 → 기본안 「추천대로」 + 「라면 여덟 가지 더」)
+//  ⑩ 🎣 낚은 물고기 — 낚시 도감(profile.fishing.dex)에 한 번이라도 잡힌 종 = 재료 'fish_<종>'(줄지 않음 · 📸 사진만 찍는 어름치는 빼고) ·
+//     도마에서 쓱 한 번 긋기(손질) · 생선 요리 꼴 일곱(FISH_FORMS — 구이·버터구이·조림·매운탕·맑은 국 / 문어 무리는 맑은 국 대신 숙회 · 볶음) ·
+//     이름 = 「쏘가리 조림」 · 📖 요리책 열쇠 'fish:<종>:<꼴>' · 마트 🐟 생선(food_fish)은 그대로(낚시 안 한 날에도)
+//  ⑪ 🍜 라면 — 🥕 마트에서 산 라면 'ramen_<id>'(한 번 사면 계속 · 이름·봉지 그림은 비공개 목록 ramenlist.js) · 🍲 냄비에 라면 하나(+ 달걀·치즈 같은 재료는 이름 앞에) ·
+//     두 라면의 숨은 짝(두 라면을 섞어 끓이는 요리 — 목록에 적힌 것만) · 🥣 그릇에 라면 하나만 = 부숴 먹는 생라면 과자 · 🧊 얼리기·과일·디저트와는 🌀 뒤죽박죽 ·
+//     📖 열쇠 'ramen:<id>' · 'ramensnack' — 목록을 못 받은 기기에서도 가진 라면·요리책은 그대로(이름만 「라면」)
 // 저장: profile.cook = { book: { 요리 id | 'mess': 처음 만든 날 }, fav: { 포켓몬 id: 좋아하는 맛을 처음 안 날 }, fv: 2, day: 마지막으로 💗를 받은 날,
 //                        box: [{ t: 도구, ids: 재료+양념, at: 보관한 때(ms) }], rev: 보관함을 바꾼 횟수 }
 //  · 요리책·안 맛은 더하기만 — 병합은 합집합(날은 이른 쪽) · 💗 날은 큰 쪽(옛 백업으로 그날 💗를 또 받지 않게)
@@ -30,6 +38,8 @@ import { MON_TYPES } from './montypes.js';
 import { houseOf, KITCHEN_ID } from './house.js';
 import { playOf, bondOf, partnerOf, BOND_MAX } from './homeplay.js';
 import { dayNum } from './korean.js';
+import { SPECIES, speciesOf, softOf, kindEmoji, lakeOf } from './fishing.js';
+import { ramenKey, isRamenId, ramenId, ramenInfo, ramenList, pairOf, RAMEN_PRE } from './ramenlist.js';
 
 /**
  * 늘 있는 기본 재료 — 쌀·빵 · 🧂 소금·🍯 꿀 (사지 않는다 · 그림은 Emoji 12 이하)
@@ -146,6 +156,8 @@ const MIX = { bowl: '무침', pan: '볶음', pot: '국', ice: '얼음과자' };
 /** 🌀 뒤죽박죽 요리 (v465) — 요리책 열쇠 · 이름 */
 export const MESS_ID = 'mess';
 export const MESS_KO = '뒤죽박죽 요리';
+/** 🍜 생라면 과자 요리책 열쇠 (v467 — 🥣 그릇에 라면 하나만) */
+export const RAMEN_SNACK = 'ramensnack';
 /** 어울리지 않는 무리 — 디저트 + 고기·생선 · 얼리면 안 되는 것 · 굽거나 끓이면 녹는 것 */
 const DESSERT = new Set([F('cake'), F('icecream'), F('softcream'), F('pudding'), F('bingsu'), S('choco')]);
 const MEATFISH = new Set([F('chicken'), F('steak'), F('meat'), F('fish'), F('shrimp')]);
@@ -176,8 +188,52 @@ const BASE_BY = {};
 for (const b of BASE) BASE_BY[b.id] = b;
 const RECIPE_BY = {};
 for (const r of RECIPES) RECIPE_BY[r.id] = r;
-/** 요리책에 적을 수 있는 열쇠 — 표의 요리 + 🌀 뒤죽박죽(v465) */
-const BOOK_KEYS = [...RECIPES.map((r) => r.id), MESS_ID];
+/** 요리책에 적을 수 있는 열쇠 — 표의 요리 + 🌀 뒤죽박죽(v465) + 🍜 생라면 과자(v467) · 생선 요리·라면은 꼴로 본다(bookKeyOk) */
+const BOOK_KEYS = [...RECIPES.map((r) => r.id), MESS_ID, RAMEN_SNACK];
+const FISH_BOOK_RE = /^fish:([a-z]{1,20}):([a-z]{1,10})$/;
+const RAMEN_BOOK_RE = /^ramen:[a-z0-9]{1,20}$/;
+/** 라면 요리책 칸 수 끝 — 깨진 저장값이 끝없이 불어나지 않게 (목록 끝 RAMEN_MAX + 짝 PAIR_MAX보다 넉넉히) */
+const RAMEN_BOOK_MAX = 120;
+/** 요리책 열쇠가 맞나 (순수 · v467) — 표의 요리·뒤죽박죽·생라면 과자 · 'fish:<낚을 수 있는 종>:<그 종의 꼴>' · 'ramen:<id 꼴>'(목록과 상관없이) */
+export function bookKeyOk(k) {
+  if (typeof k !== 'string') return false;
+  if (BOOK_KEYS.includes(k)) return true;
+  const m = FISH_BOOK_RE.exec(k);
+  if (m) return !!fishKey(FISH_PRE + m[1]) && fishFormsOf(m[1]).includes(m[2]);
+  return RAMEN_BOOK_RE.test(k);
+}
+
+/** 🎣 낚은 물고기 재료 열쇠 머리 (v467) */
+export const FISH_PRE = 'fish_';
+/** 낚은 물고기 재료 → 종 열쇠 (아니면 '') — 📸 사진만 찍는 물고기(어름치 — 천연기념물)는 재료가 아니다 */
+export function fishKey(id) {
+  if (typeof id !== 'string' || !id.startsWith(FISH_PRE)) return '';
+  const k = id.slice(FISH_PRE.length);
+  const sp = speciesOf(k);
+  return sp && !sp.photo ? k : '';
+}
+export const isFishId = (id) => !!fishKey(id);
+/**
+ * 🎣 생선 요리 꼴 (v467 기본안 표) — 도구 · 맛 · 그림 img/cook/fish_<꼴>.webp
+ * 🍳 팬: 물고기 하나 = 구이(🧂 소금은 구이에 들어간다) · + 🧈 버터 = 버터구이 · 문어 무리 + 고추장 = 볶음
+ * 🍲 냄비: + 고추장·고춧가루 = 매운탕 · + 간장 = 조림 · 물고기만 = 맑은 국(문어 무리는 숙회)
+ */
+export const FISH_FORMS = {
+  grill: { ko: '구이', tool: 'pan', fl: 'salty' },
+  butter: { ko: '버터구이', tool: 'pan', fl: 'savory' },
+  braise: { ko: '조림', tool: 'pot', fl: 'salty' },
+  spicy: { ko: '매운탕', tool: 'pot', fl: 'spicy' },
+  clear: { ko: '맑은 국', tool: 'pot', fl: 'cool' },
+  sukhoe: { ko: '숙회', tool: 'pot', fl: 'cool' },
+  stir: { ko: '볶음', tool: 'pan', fl: 'spicy' },
+};
+/** 그 종이 될 수 있는 꼴 (요리책 칸 차례) — 물고기 다섯 · 문어 무리 여섯 */
+export function fishFormsOf(key) {
+  return softOf(key) ? ['grill', 'butter', 'braise', 'spicy', 'sukhoe', 'stir'] : ['grill', 'butter', 'braise', 'spicy', 'clear'];
+}
+/** 📖 요리책 열쇠 — 생선 요리 'fish:<종>:<꼴>' · 라면 'ramen:<id>' · 생라면 과자 (v467) */
+export const fishBookKey = (key, form) => `fish:${key}:${form}`;
+export const ramenBookKey = (key) => `ramen:${key}`;
 
 /** 양념 정의 { id, emoji, ko, act, fl, c, img, base } — 🧂 소금·🍯 꿀(늘 있음) 또는 마트 양념 · 모르면 null (v465) */
 export function seasonById(id) {
@@ -195,6 +251,10 @@ export function ingById(id) {
   if (own(BASE_BY, id)) { const b = BASE_BY[id]; return { id, emoji: b.emoji, ko: b.ko, base: true, sea: !!b.sea, img: b.img || '' }; }
   const f = foodById(id);
   if (f) return { id: f.id, emoji: f.emoji, ko: f.ko, base: false, sea: false, img: '' };
+  const fk = fishKey(id); // 🎣 낚은 물고기 (v467 — 그림은 낚시터 그림을 화면이 그린다)
+  if (fk) return { id, emoji: kindEmoji(fk), ko: speciesOf(fk).ko, base: false, sea: false, img: '', fish: fk };
+  const rk = ramenKey(id); // 🍜 라면 (v467 — 목록을 못 받았으면 이름만 「라면」 · 봉지 그림은 화면이 받아 둔 것으로)
+  if (rk) { const r = ramenInfo(rk); return { id, emoji: '🍜', ko: r ? r.ko : '라면', base: false, sea: false, img: '', ramen: rk }; }
   const s = spiceById(id);
   return s ? { id: s.id, emoji: s.emoji, ko: s.ko, base: false, sea: true, img: s.img } : null;
 }
@@ -202,22 +262,39 @@ export function ingById(id) {
 export function recipeById(id) {
   return typeof id === 'string' && own(RECIPE_BY, id) ? RECIPE_BY[id] : null;
 }
-/** 손질 — 'cut' 쓱 그어 두 번 · 'crack' 톡 깨기 · '' 바로 준비(양념도) */
+/** 손질 — 'cut' 쓱 그어 두 번 · 'gut' 쓱 한 번(🎣 낚은 물고기 배 가르기 · v467) · 'crack' 톡 깨기 · '' 바로 준비(양념·라면도) */
 export function prepOf(id) {
-  return CUT.has(id) ? 'cut' : CRACK.has(id) ? 'crack' : '';
+  return CUT.has(id) ? 'cut' : isFishId(id) ? 'gut' : CRACK.has(id) ? 'crack' : '';
 }
-/** 그 재료를 쓸 수 있나 — 기본 재료는 늘 · 음식은 가졌으면(넣은 것 + 바구니 — 줄지 않는다) · 양념은 샀으면(한 번 사면 계속) */
-export function canUse(items, id) {
+/** 그 종을 낚았나 — dex = 고쳐 읽은 낚시 도감(lakeOf(...).dex) */
+const caught = (dex, k) => isObj(dex) && own(dex, k) && isObj(dex[k]) && Number(dex[k].n) > 0;
+/**
+ * 그 재료를 쓸 수 있나 — 기본 재료는 늘 · 음식은 가졌으면(넣은 것 + 바구니 — 줄지 않는다) · 양념·라면은 샀으면(한 번 사면 계속) ·
+ * 🎣 낚은 물고기는 도감에 한 번이라도 잡혔으면(dex — 안 주면 못 씀 · v467)
+ */
+export function canUse(items, id, dex = null) {
   if (own(BASE_BY, id)) return true;
   if (foodById(id)) return foodOwned(items, id) > 0;
+  const fk = fishKey(id);
+  if (fk) return caught(dex, fk);
+  if (isRamenId(id)) return foodOwned(items, id) > 0;
   return !!spiceById(id) && foodOwned(items, id) > 0;
 }
-/** 재료 줄 — 가진 음식(마트 차례) · 늘 있는 밥·식빵 · 🧂 양념(소금·꿀 + 산 양념 — 마트 차례) */
-export function usableIngs(items) {
+/** 프로필의 낚시 도감 (고쳐 읽은 것) — 요리 재료로 낚은 물고기를 볼 때 */
+export const dexOf = (profile) => lakeOf(profile && profile.fishing).dex;
+/**
+ * 재료 줄 — 가진 음식(마트 차례) · 늘 있는 밥·식빵 · 🧂 양념(소금·꿀 + 산 양념 — 마트 차례) ·
+ * 🎣 낚은 물고기(도감 차례 · v467) · 🍜 가진 라면(목록 차례 → 목록에 없는 라면은 id 차례 · v467)
+ */
+export function usableIngs(items, dex = null) {
+  const mine = Object.keys(isObj(items) ? items : {}).filter((k) => isRamenId(k) && foodOwned(items, k) > 0);
+  const listed = ramenList().map((r) => ramenId(r.key)).filter((k) => mine.includes(k));
   return {
     foods: FOODS.filter((f) => foodOwned(items, f.id) > 0).map((f) => f.id),
     base: BASE.filter((b) => !b.sea).map((b) => b.id),
     seas: [...BASE.filter((b) => b.sea).map((b) => b.id), ...SPICES.filter((s) => foodOwned(items, s.id) > 0).map((s) => s.id)],
+    fish: SPECIES.filter((sp) => !sp.photo && caught(dex, sp.key)).map((sp) => `${FISH_PRE}${sp.key}`),
+    ramen: [...listed, ...mine.filter((k) => !listed.includes(k)).sort()],
   };
 }
 
@@ -237,12 +314,26 @@ function idsOk(ids) {
 }
 const keyOf = (ids) => [...ids].sort().join(',');
 
-/** 🌀 어울리지 않게 섞었나 (순수 · v465) — 디저트 + 고기·생선 · 🧊 얼음틀에 고기·생선·달걀·만두·피자 · 🍳🍲에 아이스크림·빙수 */
+/**
+ * 🌀 어울리지 않게 섞었나 (순수 · v465) — 디저트 + 고기·생선 · 🧊 얼음틀에 고기·생선·달걀·만두·피자 · 🍳🍲에 아이스크림·빙수
+ * v467: 🎣 낚은 물고기는 생선과 같다 · 🍜 라면은 얼리면 · 과일·디저트와 섞으면 뒤죽박죽
+ */
 export function isMess(tool, ids) {
   const has = (set) => ids.some((id) => set.has(id));
-  if (has(DESSERT) && has(MEATFISH)) return true;
-  if (tool === 'ice' && has(NOFREEZE)) return true;
+  const fish = ids.some(isFishId);
+  const ramen = ids.some(isRamenId);
+  if (has(DESSERT) && (has(MEATFISH) || fish)) return true;
+  if (ramen && (has(DESSERT) || has(FRUIT))) return true;
+  if (tool === 'ice' && (has(NOFREEZE) || fish || ramen)) return true;
   return (tool === 'pan' || tool === 'pot') && has(MELT);
+}
+/** 재료 맛 (나만의 요리 맛 셈) — 낚은 물고기는 짭짤 · 라면은 목록의 맛(모르면 짭짤) */
+function ingFlavor(id) {
+  if (own(ING_FLAVOR, id)) return ING_FLAVOR[id];
+  if (isFishId(id)) return 'salty';
+  const rk = ramenKey(id);
+  if (rk) { const r = ramenInfo(rk); return r ? r.fl : 'salty'; }
+  return 'savory';
 }
 
 /** 양념이 붙은 이름 · 맛 — extra = 표의 요리에 더 넣은 양념(넣은 차례) · 맛은 마지막에 넣은 양념 맛 */
@@ -285,7 +376,7 @@ export function mixDish(tool, ids) {
   const tally = {};
   const order = [];
   for (const id of main) {
-    const f = ING_FLAVOR[id] || 'savory';
+    const f = ingFlavor(id);
     if (!tally[f]) order.push(f);
     tally[f] = (tally[f] || 0) + 1;
   }
@@ -295,18 +386,90 @@ export function mixDish(tool, ids) {
 }
 
 /**
+ * 🎣 생선 요리 꼴 (순수 · v467) — 도마에 낚은 물고기 하나(🍳 팬은 🧈 버터 하나까지 함께) · 꼴에 쓰인 양념(used)은 이름 앞에 안 붙는다 · 아니면 null
+ * → { key: 종, form, used }
+ */
+export function fishForm(tool, main, seas) {
+  const fish = main.filter(isFishId);
+  if (fish.length !== 1) return null;
+  const others = main.filter((id) => !isFishId(id));
+  const key = fishKey(fish[0]);
+  const soft = !!softOf(key);
+  if (tool === 'pan') {
+    if (others.length === 1 && others[0] === F('butter')) return { key, form: 'butter', used: [] };
+    if (others.length) return null;
+    if (soft && seas.includes(S('gochujang'))) return { key, form: 'stir', used: [S('gochujang')] };
+    return { key, form: 'grill', used: seas.includes('base_salt') ? ['base_salt'] : [] };
+  }
+  if (tool !== 'pot' || others.length) return null;
+  const hot = seas.filter((x) => x === S('gochujang') || x === S('chili'));
+  if (hot.length) return { key, form: 'spicy', used: hot };
+  if (seas.includes(S('soy'))) return { key, form: 'braise', used: [S('soy')] };
+  return { key, form: soft ? 'sukhoe' : 'clear', used: [] };
+}
+
+/**
+ * 🍜 라면 요리 (순수 · v467) — 🍲 냄비에 라면 하나(+ 다른 재료 셋까지 — 앞 둘은 이름 앞에) · 라면 둘은 목록의 숨은 짝일 때만 ·
+ * 🥣 그릇에 라면 하나만 = 부숴 먹는 생라면 과자 · 아니면 null(나만의 요리로)
+ * → { book, ko, fl, bowl, key: 라면 id(짝이면 첫 라면), tops }
+ */
+export function ramenDish(tool, main) {
+  const rs = main.filter(isRamenId).map(ramenKey);
+  if (!rs.length) return null;
+  const others = main.filter((id) => !isRamenId(id));
+  const info = (k) => ramenInfo(k);
+  if (tool === 'bowl') {
+    if (rs.length !== 1 || others.length) return null;
+    const r = info(rs[0]);
+    return { book: RAMEN_SNACK, ko: `부숴 먹는 ${r ? r.ko : '라면'}`, fl: r ? r.fl : 'salty', bowl: 'raw', key: rs[0], tops: [] };
+  }
+  if (tool !== 'pot') return null;
+  let book;
+  let ko;
+  let fl;
+  let bowl;
+  if (rs.length === 1) {
+    const r = info(rs[0]);
+    book = ramenBookKey(rs[0]);
+    ko = r ? r.ko : '라면';
+    fl = r ? r.fl : 'salty';
+    bowl = r ? r.bowl : 'red';
+  } else if (rs.length === 2) {
+    const pr = pairOf(rs[0], rs[1]);
+    if (!pr) return null;
+    book = ramenBookKey(pr.key);
+    ko = pr.ko;
+    fl = pr.fl;
+    bowl = pr.bowl;
+  } else return null;
+  const pre = others.slice(0, 2).map((id) => ingById(id).ko).join(' ');
+  return { book, ko: pre ? `${pre} ${ko}` : ko, fl, bowl, key: rs[0], tops: others.slice(0, 3) };
+}
+
+/**
  * 만든 요리 (순수) — 꼴이 틀리면 null
- * → { kind: 'recipe' | 'mess' | 'mix', recipe: 요리 정의 | null, ko, fl, img: 그림 주소, extra: 위에 그려 줄 양념(넣은 차례), tops: 그림 위에 붙일 재료(나만의 요리 · 3개까지) }
+ * → { kind: 'recipe' | 'mess' | 'mix' | 'fish' | 'ramen', recipe: 요리 정의 | null, ko, fl, img: 그림 주소, extra: 위에 그려 줄 양념(넣은 차례), tops: 그림 위에 붙일 재료(3개까지),
+ *     book: 📖 요리책 열쇠(나만의 요리면 '') , fish?: 종(생선 요리 — 화면이 낚시터 그림을 작게 얹는다), ramen?: 라면 id(봉지 그림을 작게 얹는다) }
  */
 export function dishOf(tool, ids) {
   const list = idsOk(ids);
   if (!list || !own(TOOLS, tool)) return null;
-  if (isMess(tool, list)) return { kind: 'mess', recipe: null, ko: MESS_KO, fl: 'odd', img: dishImg(MESS_ID), extra: [], tops: [] };
-  const m = findRecipe(tool, list);
-  if (m) return { kind: 'recipe', recipe: m.recipe, ko: m.extra.length ? `${seaName(m.extra)} ${m.recipe.ko}` : m.recipe.ko, fl: seaFlavor(m.extra, m.recipe.fl), img: dishImg(m.recipe.id), extra: m.extra, tops: [] };
-  const x = mixDish(tool, list);
+  if (isMess(tool, list)) return { kind: 'mess', recipe: null, ko: MESS_KO, fl: 'odd', img: dishImg(MESS_ID), extra: [], tops: [], book: MESS_ID };
   const { main, seas } = splitIds(list);
-  return { kind: 'mix', recipe: null, ko: x.ko, fl: x.fl, img: dishImg(`mix_${tool}`), extra: seas, tops: main.slice(0, 3) };
+  const fd = fishForm(tool, main, seas);
+  if (fd) {
+    const extra = seas.filter((x) => !fd.used.includes(x));
+    const name = `${speciesOf(fd.key).ko} ${FISH_FORMS[fd.form].ko}`;
+    return { kind: 'fish', recipe: null, ko: extra.length ? `${seaName(extra)} ${name}` : name, fl: seaFlavor(extra, FISH_FORMS[fd.form].fl), img: dishImg(`fish_${fd.form}`), extra, tops: [], book: fishBookKey(fd.key, fd.form), fish: fd.key, form: fd.form };
+  }
+  const rd = ramenDish(tool, main);
+  if (rd) {
+    return { kind: 'ramen', recipe: null, ko: seas.length ? `${seaName(seas)} ${rd.ko}` : rd.ko, fl: seaFlavor(seas, rd.fl), img: dishImg(`ramen_${rd.bowl}`), extra: seas.slice(), tops: rd.tops, book: rd.book, ramen: rd.key };
+  }
+  const m = findRecipe(tool, list);
+  if (m) return { kind: 'recipe', recipe: m.recipe, ko: m.extra.length ? `${seaName(m.extra)} ${m.recipe.ko}` : m.recipe.ko, fl: seaFlavor(m.extra, m.recipe.fl), img: dishImg(m.recipe.id), extra: m.extra, tops: [], book: m.recipe.id };
+  const x = mixDish(tool, list);
+  return { kind: 'mix', recipe: null, ko: x.ko, fl: x.fl, img: dishImg(`mix_${tool}`), extra: seas, tops: main.slice(0, 3), book: '' };
 }
 
 /** 첫 타입 → 좋아하는 맛 (montypes 표 — 없으면 노말) */
@@ -350,7 +513,16 @@ function boxOf(raw) {
 export function cookOf(raw) {
   const out = { book: {}, fav: {}, fv: FAV_V, day: 0, box: [], rev: 0 };
   if (!isObj(raw)) return out;
-  if (isObj(raw.book)) for (const k of BOOK_KEYS) { const d = own(raw.book, k) ? dayOk(raw.book[k]) : 0; if (d) out.book[k] = d; }
+  if (isObj(raw.book)) {
+    // v467: 생선 요리·라면 열쇠도 꼴로 본다 · 라면 칸은 열쇠 차례로 RAMEN_BOOK_MAX까지(병합 차례에 따라 남는 것이 달라지지 않게)
+    let nr = 0;
+    for (const k of Object.keys(raw.book).filter(bookKeyOk).sort()) {
+      const d = dayOk(raw.book[k]);
+      if (!d) continue;
+      if (RAMEN_BOOK_RE.test(k)) { if (nr >= RAMEN_BOOK_MAX) continue; nr++; }
+      out.book[k] = d;
+    }
+  }
   if (isObj(raw.fav)) {
     // 열쇠는 0으로 시작하지 않는 번호만(「000025」 같은 깨진 열쇠가 같은 포켓몬으로 둘 생기지 않게) · 자르기 전에 번호 차례로(병합 차례에 따라 남는 것이 달라지지 않게 — Codex 274차)
     // 🌶️ (v465) fv가 2가 아닌 기록은 불꽃 타입이 「짭짤」이던 때 안 것 — 지금 좋아하는 맛이 매콤인 포켓몬은 뺀다(매콤 요리를 처음 줄 때 다시 알려 준다)
@@ -388,17 +560,18 @@ export function kitchenPlaced(profile) {
 }
 
 /**
- * 🍳 요리 다 만듦 — 표에 있는 요리·🌀 뒤죽박죽이면 요리책에 적는다(처음이면 그날) · 나만의 요리는 적을 것 없음
- * why: 'nokitchen' 놓인 조리대가 없음(다른 화면에서 서랍에) · 'bad' 도구·재료 꼴이 틀림 · 'none' 없는 재료(다른 화면에서 🗑️ 버림)
- * → { ok, rid: 요리 id | 'mess' | '', isNew }
+ * 🍳 요리 다 만듦 — 표에 있는 요리·🌀 뒤죽박죽·🎣 생선 요리·🍜 라면이면 요리책에 적는다(처음이면 그날) · 나만의 요리는 적을 것 없음
+ * why: 'nokitchen' 놓인 조리대가 없음(다른 화면에서 서랍에) · 'bad' 도구·재료 꼴이 틀림 · 'none' 없는 재료(다른 화면에서 🗑️ 버림 · 낚은 적 없는 물고기)
+ * → { ok, rid: 요리책 열쇠 | '', isNew }
  */
 export function cookRule(profile, tool, ids, now) {
   if (!kitchenPlaced(profile)) return { ok: false, why: 'nokitchen' };
   const list = idsOk(ids);
   if (!list || !own(TOOLS, tool)) return { ok: false, why: 'bad' };
-  if (!list.every((id) => canUse(profile.items, id))) return { ok: false, why: 'none' };
+  const dex = dexOf(profile);
+  if (!list.every((id) => canUse(profile.items, id, dex))) return { ok: false, why: 'none' };
   const dish = dishOf(tool, list);
-  const rid = dish.kind === 'mess' ? MESS_ID : dish.recipe ? dish.recipe.id : '';
+  const rid = dish.book; // 표의 요리 · 🌀 · 🎣 생선 요리 · 🍜 라면 (v467) — 나만의 요리면 ''
   if (!rid) return { ok: true, rid: '', isNew: false };
   const c = cookOf(profile.cook);
   if (c.book[rid]) return { ok: true, rid, isNew: false };

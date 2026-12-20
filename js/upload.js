@@ -806,13 +806,15 @@ export const PRIVATE_HATMARKS = 'avatar/hatmarks.json';
 export const PRIVATE_BDAY = 'events/birthday.json';
 /** 🐸 기술 그림 목록 (v306 — battlefx.FX_PATH와 같은 경로) */
 export const PRIVATE_FX = 'fx/fx.json';
+/** 🍜 라면 목록 (v467 — ramenlist.RAMEN_PATH와 같은 경로 · 라면 이름·봉지 그림은 공개 저장소에 두지 않는다) */
+export const PRIVATE_RAMEN = 'cook/ramen.json';
 /** 🎬 영상 문장 문제 원고 (v350 — grammarvideo.VIDEO_PATH와 같은 경로) */
 export const PRIVATE_GRAMMAR_VIDEO = 'grammar/video.json';
 /** 📰 신문 기사 원고 넷 (v428 — news.NEWS_PATHS와 같은 경로 · 시험이 본다) */
 export const PRIVATE_NEWS = ['news/n1.json', 'news/n2.json', 'news/n3.json', 'news/n4.json'];
 /** 📝 영어 영상 시험 원고 셋 (v430 — entestsync.EN_TEST_PATHS와 같은 경로 · 시험이 본다) */
 export const PRIVATE_EN_TESTS = ['english/tests/t1.json', 'english/tests/t2.json', 'english/tests/t3.json'];
-const READ_NAMES = { [PRIVATE_FIXES]: '✍️ 교정', [PRIVATE_REPLIES]: '❓ 답장', [PRIVATE_KOR_REPLIES]: '📚 국어 답장', [PRIVATE_FAMILY]: '💌 메시지', [PRIVATE_HATMARKS]: '🧢 모자 무늬', [PRIVATE_FX]: '🐸 기술 그림', [PRIVATE_GRAMMAR_VIDEO]: '🎬 영상 문장 문제', [PRIVATE_LETTER_REPLIES]: '📮 편지 답장', [PRIVATE_BDAY]: '🎂 생일 파티',
+const READ_NAMES = { [PRIVATE_FIXES]: '✍️ 교정', [PRIVATE_REPLIES]: '❓ 답장', [PRIVATE_KOR_REPLIES]: '📚 국어 답장', [PRIVATE_FAMILY]: '💌 메시지', [PRIVATE_HATMARKS]: '🧢 모자 무늬', [PRIVATE_FX]: '🐸 기술 그림', [PRIVATE_RAMEN]: '🍜 라면', [PRIVATE_GRAMMAR_VIDEO]: '🎬 영상 문장 문제', [PRIVATE_LETTER_REPLIES]: '📮 편지 답장', [PRIVATE_BDAY]: '🎂 생일 파티',
   ...Object.fromEntries(PRIVATE_NEWS.map((p, k) => [p, `📰 신문 ${k + 1}`])),
   ...Object.fromEntries(PRIVATE_EN_TESTS.map((p, k) => [p, `📝 영상 시험 ${k + 1}`])) };
 /**
@@ -831,8 +833,8 @@ export function readSummary(state, fmt) {
     if (c && c.over) return `${name} ❌ ${fmt(r.at)} 답장이 너무 많아(${c.rows}줄) 하나도 안 받았어요 — Claude에게 오래된 줄을 지워 달라고 해 주세요`;
     const news = PRIVATE_NEWS.includes(p); // 📰 신문 기사 (v428)
     const entest = PRIVATE_EN_TESTS.includes(p); // 📝 영어 영상 시험 (v430)
-    const warn = c ? [c.bad ? `받지 않은 ${p === PRIVATE_HATMARKS ? '무늬' : p === PRIVATE_FX ? '그림' : p === PRIVATE_GRAMMAR_VIDEO || entest ? '문제' : news ? '기사' : '줄'} ${c.bad}` : '', c.none ? `맞는 글 없음 ${c.none}` : '', c.stale ? `판 다름 ${c.stale}` : ''].filter(Boolean).join(' · ') : '';
-    const ask = p === PRIVATE_FAMILY ? '메시지 확인해 줘' : p === PRIVATE_HATMARKS ? '모자 무늬 확인해 줘' : p === PRIVATE_FX ? '기술 그림 확인해 줘' : p === PRIVATE_GRAMMAR_VIDEO ? '영상 문장 문제 확인해 줘' : p === PRIVATE_LETTER_REPLIES ? '편지 답장 확인해 줘' : news ? '신문 확인해 줘' : entest ? '영상 시험 확인해 줘' : '국어 답장 확인해 줘';
+    const warn = c ? [c.bad ? `받지 않은 ${p === PRIVATE_HATMARKS ? '무늬' : p === PRIVATE_FX || p === PRIVATE_RAMEN ? '그림' : p === PRIVATE_GRAMMAR_VIDEO || entest ? '문제' : news ? '기사' : '줄'} ${c.bad}` : '', c.none ? `맞는 글 없음 ${c.none}` : '', c.stale ? `판 다름 ${c.stale}` : ''].filter(Boolean).join(' · ') : '';
+    const ask = p === PRIVATE_FAMILY ? '메시지 확인해 줘' : p === PRIVATE_HATMARKS ? '모자 무늬 확인해 줘' : p === PRIVATE_FX ? '기술 그림 확인해 줘' : p === PRIVATE_RAMEN ? '라면 목록 확인해 줘' : p === PRIVATE_GRAMMAR_VIDEO ? '영상 문장 문제 확인해 줘' : p === PRIVATE_LETTER_REPLIES ? '편지 답장 확인해 줘' : news ? '신문 확인해 줘' : entest ? '영상 시험 확인해 줘' : '국어 답장 확인해 줘';
     return warn ? `${name} ⚠️ ${fmt(r.at)} (${r.n}개 — ${warn} · Claude에게 "${ask}")` : `${name} ✅ ${fmt(r.at)} (${r.n}개)`;
   });
   return parts.length ? `📥 받기: ${parts.join(' · ')}` : '📥 받기: 아직 받아 본 적이 없어요 (앱을 열 때·수학을 열 때 저절로)';

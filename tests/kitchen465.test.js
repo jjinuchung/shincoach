@@ -150,7 +150,7 @@ test('🌀 뒤죽박죽 — 디저트 + 고기·생선 · 얼리면 안 되는 �
   assert.equal(isMess('ice', ['food_grape', 'food_apple']), false);
   assert.equal(isMess('pot', ['food_fish', 'food_strawberry']), false, '이상하지만 나만의 요리');
   const d = dishOf('ice', [E]);
-  assert.deepEqual(d, { kind: 'mess', recipe: null, ko: MESS_KO, fl: 'odd', img: dishImg(MESS_ID), extra: [], tops: [] });
+  assert.deepEqual(d, { kind: 'mess', recipe: null, ko: MESS_KO, fl: 'odd', img: dishImg(MESS_ID), extra: [], tops: [], book: MESS_ID });
   assert.equal(matchRecipe('ice', [E]), null);
   assert.equal(dishOf('pan', ['food_cake', 'food_fish', KET]).kind, 'mess', '양념을 넣어도');
   const p = home({ items: { food_cake: 1, food_fish: 1 } });
@@ -271,7 +271,9 @@ test('💾 xp 잇기 — 양념을 사서 오므라이스 · 보관 · 다시 �
 test('🖼️ 그림 — 표의 요리·뒤죽박죽·나만의 요리 바탕·양념 그림이 img/cook에 다 있다(남는 것 없음) · webp · 크기 작게 · 서비스워커가 미리 받는다', () => {
   const dir = new URL('../img/cook/', import.meta.url);
   const have = readdirSync(dir).filter((f) => !f.startsWith('.')).sort();
-  const want = [...RECIPES.map((r) => r.id), MESS_ID, ...TOOL_IDS.map((t) => `mix_${t}`), ...SPICES.map((s) => `sp_${s.id.slice(6)}`), 'sp_salt', 'sp_honey'].map((k) => `${k}.webp`).sort();
+  const want = [...RECIPES.map((r) => r.id), MESS_ID, ...TOOL_IDS.map((t) => `mix_${t}`), ...SPICES.map((s) => `sp_${s.id.slice(6)}`), 'sp_salt', 'sp_honey',
+    // 🎣 생선 요리 꼴 일곱 · 🍜 라면 그릇 꼴 일곱 + 생라면 과자 (v467)
+    ...['grill', 'butter', 'braise', 'spicy', 'clear', 'sukhoe', 'stir'].map((f) => `fish_${f}`), ...['red', 'white', 'jjajang', 'fried', 'bibim', 'udon', 'cream', 'raw'].map((b) => `ramen_${b}`)].map((k) => `${k}.webp`).sort();
   assert.deepEqual(have, want);
   for (const f of have) {
     const buf = readFileSync(new URL(f, dir));

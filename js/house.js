@@ -37,6 +37,7 @@
 //  · 🥕 사기는 🧊 냉장고를 가져야(서랍에 있어도) · 실마다 칸 수까지 · 넣기·꺼내기는 놓인 냉장고가 있어야(어느 층이든 · 안은 하나)
 
 import { foodById, spiceById, slotZone, fridgeCopy, foodTray, zoneOwned, foodOwned, CAP as FOOD_CAP } from './food.js'; // 🧊 음식 자료 (순수 — food.js는 아무것도 import하지 않는다)
+import { ramenKey, ramenInfo, RAMEN_PRICE } from './ramenlist.js'; // 🍜 라면 목록 (v467 — 순수 · 아무것도 import하지 않는다)
 
 /** 방 크기 — 바닥 W × H칸, 벽 WALL칸 */
 export const ROOM = { W: 8, H: 6, WALL: 8 };
@@ -756,6 +757,30 @@ export function spiceBuyRule(profile, id) {
   const c = spiceBuyCheck(profile, id);
   if (!c.ok) return c;
   profile.coins = (Number(profile.coins) || 0) - spiceById(id).price;
+  profile.items[id] = 1;
+  return { ok: true };
+}
+
+/**
+ * 🍜 라면 살 수 있나 (순수 · v467) — 양념과 같은 판정 · 한 번 사면 계속(하나만) · 🍳 조리대 찬장에
+ * why: 'unknown' 받아 둔 목록에 없는 라면(목록은 비공개 저장소 — ramenlist.js) · 'gift' · 'nokitchen' · 'have' · 'short'(shortCoins)
+ */
+export function ramenBuyCheck(profile, id) {
+  const k = ramenKey(id);
+  if (!k || !ramenInfo(k)) return { ok: false, why: 'unknown' };
+  if (!houseOf(profile).started) return { ok: false, why: 'gift' };
+  if (ownedOf(profile, KITCHEN_ID) < 1) return { ok: false, why: 'nokitchen' };
+  if (ownedOf(profile, id) > 0) return { ok: false, why: 'have' };
+  const shortCoins = Math.max(0, RAMEN_PRICE - (Number(profile && profile.coins) || 0));
+  if (shortCoins > 0) return { ok: false, why: 'short', shortCoins };
+  return { ok: true };
+}
+
+/** 🍜 라면 사기 (v467) — 💰만 · 가방에 하나 · 되팔지 않는다 · 안 되면 판정 그대로 */
+export function ramenBuyRule(profile, id) {
+  const c = ramenBuyCheck(profile, id);
+  if (!c.ok) return c;
+  profile.coins = (Number(profile.coins) || 0) - RAMEN_PRICE;
   profile.items[id] = 1;
   return { ok: true };
 }
