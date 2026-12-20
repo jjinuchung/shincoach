@@ -78,7 +78,7 @@ const codesOf = (c) => c.meta.flatMap((m) => [...m.matchAll(/\[(6국0\d-0\d)\]/g
 test('📚 새 글 12편 (v261): 연습 여덟 + ✨ 명작 넷 · 물음 마흔여섯 · 원고 검사 통과 · 단원 지도 · ✍️ 둘', () => {
   assert.deepEqual(checkContent(DATA), []);
   assert.deepEqual(IDS.slice(60, 72), NEW);
-  assert.equal(validCards(DATA).length, 226); // v265 신문 글 여섯 · v267 단원 채우기 여섯 · v281 새 글 열둘 · v282 포켓몬 글 여섯 · v291 호상놀이 글 넷 · v298 4학년 2학기 글 열둘 · v320 4학년 2학기 글 둘째 묶음 열둘 · v322 4학년 2학기 글 셋째 묶음 열둘 · v347 4학년 2학기 글 넷째 묶음 열둘 · v372 4학년 2학기 글 다섯째 묶음 열둘 · v380 4학년 2학기 글 여섯째 묶음 열둘 · v382 4학년 2학기 글 일곱째 묶음 열둘 · v389 4학년 2학기 글 여덟째 묶음 열둘 · v411 아홉째·열째 묶음 스물넷 더함
+  assert.equal(validCards(DATA).length, 256); // v265 신문 글 여섯 · v267 단원 채우기 여섯 · v281 새 글 열둘 · v282 포켓몬 글 여섯 · v291 호상놀이 글 넷 · v298 4학년 2학기 글 열둘 · v320 4학년 2학기 글 둘째 묶음 열둘 · v322 4학년 2학기 글 셋째 묶음 열둘 · v347 4학년 2학기 글 넷째 묶음 열둘 · v372 4학년 2학기 글 다섯째 묶음 열둘 · v380 4학년 2학기 글 여섯째 묶음 열둘 · v382 4학년 2학기 글 일곱째 묶음 열둘 · v389 4학년 2학기 글 여덟째 묶음 열둘 · v411 아홉째·열째 묶음 스물넷 · v466 🎧 듣기 카드 서른 더함
   assert.deepEqual(NEW.map((id) => [card(id).kind, card(id).genre]), [
     ['practice', '기사문'], ['practice', '주장하는 글'], ['practice', '제안하는 글 두 편'], ['practice', '설명하는 글'], ['practice', '설명하는 글'],
     ['practice', '동화'], ['practice', '생활문'], ['practice', '극본'], ['classic', '동시'], ['classic', '동시'], ['classic', '옛이야기'], ['classic', '옛 소설']]);

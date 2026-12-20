@@ -20,8 +20,8 @@ const CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 
 test('🎧 원고: 듣기 카드 여섯(K36 대화 · K37 안내 방송 · K38 발표 · K39 토의 · K40 전화 메시지 · K41 이야기) · 연습 카드 · 물음 셋씩 · 근거 잡기·문장 번호·낱말·쓰기 없음 · 수는 한글로 · 옮긴 말은 들은 글 그대로', () => {
   assert.deepEqual(checkContent(DATA), []);
-  assert.deepEqual(LISTEN.map((c) => [c.id, c.genre]), [['K36', '대화'], ['K37', '안내 방송'], ['K38', '발표'], ['K39', '토의'], ['K40', '전화 메시지'], ['K41', '이야기']]);
-  assert.deepEqual(LISTEN.map((c) => c.listen.who), [['민재', '소라'], [], [], ['사회자', '하은', '지호', '서아'], [], []]);
+  assert.deepEqual(LISTEN.slice(0, 6).map((c) => [c.id, c.genre]), [['K36', '대화'], ['K37', '안내 방송'], ['K38', '발표'], ['K39', '토의'], ['K40', '전화 메시지'], ['K41', '이야기']]);
+  assert.deepEqual(LISTEN.slice(0, 6).map((c) => c.listen.who), [['민재', '소라'], [], [], ['사회자', '하은', '지호', '서아'], [], []]);
   for (const c of LISTEN) {
     assert.ok(isListen(c) && c.kind === 'practice' && !c.pre && !c.words && !c.write && !c.stanzas, c.id);
     assert.equal(c.qs.length, 3, c.id);
@@ -57,7 +57,7 @@ test('🎧 원고: 듣기 카드 여섯(K36 대화 · K37 안내 방송 · K38 �
     '[6국02-05]': '[6국02-05] 긍정적인 읽기 동기를 형성하고 적극적으로 읽기에 참여하는 태도를 기른다.',
   };
   const want = { K36: ['[6국01-01]'], K37: ['[4국01-01]'], K38: ['[6국01-05]', '[6국01-03]'], K39: ['[6국01-06]'], K40: ['[6국01-01]', '[4국01-01]'], K41: ['[6국05-03]', '[6국02-05]'] };
-  for (const c of LISTEN) {
+  for (const c of LISTEN.slice(0, 6)) { // 처음 여섯(v245) — 새 서른의 성취기준은 kornew466
     const meta = c.meta.join(' · ');
     for (const code of want[c.id]) assert.ok(meta.includes(STD[code]), `${c.id} ${code}`);
     assert.deepEqual([...meta.matchAll(/\[\d국\d\d-\d\d\]/g)].map((m) => m[0]).sort(), [...want[c.id]].sort(), `${c.id} 성취기준은 이것만`);
@@ -66,12 +66,12 @@ test('🎧 원고: 듣기 카드 여섯(K36 대화 · K37 안내 방송 · K38 �
 
 test('🎧 단원 지도: 5-1 1단원(K36·K40) · 3단원(K38) · 5단원(K39) · 5-2 독서(K41 오디오북처럼) · 1단원(K41) · 5단원(K39) — K37(3~4학년 성취기준)은 단원 지도 밖', () => {
   const of = (id) => UNITS.units.find((u) => u.id === id).cards;
-  assert.deepEqual(of('5-1-1'), ['K1', 'K4', 'K36', 'K40', 'K86', 'K219', 'K220']); // v281 K86 문자 대화
-  assert.deepEqual(of('5-1-3'), ['K13', 'K21', 'K38', 'K81', 'K88', 'K98', 'K215']); // v267 K81 발표 준비 모둠 대화 · v281 K88 발표 준비 메모 · v282 K98 개굴닌자 소개 발표 준비
-  assert.deepEqual(of('5-1-5'), ['K15', 'K23', 'K39', 'K63', 'K73', 'K99', 'K225', 'K226']); // v261 K63 두 관점의 글 · v265 K73 성수동·인사동(문제 해결에 쓰기) · v282 K99 쉬는 시간 카드 토의
+  assert.deepEqual(of('5-1-1'), ['K1', 'K4', 'K36', 'K40', 'K86', 'K219', 'K220', 'K227', 'K229', 'K237', 'K246', 'K248', 'K253']); // v281 K86 문자 대화 · v466 🎧 듣기 여섯(K238은 단원 지도 밖 — Codex 310차)
+  assert.deepEqual(of('5-1-3'), ['K13', 'K21', 'K38', 'K81', 'K88', 'K98', 'K215', 'K230', 'K240', 'K250']); // v267 K81 발표 준비 모둠 대화 · v281 K88 발표 준비 메모 · v282 K98 개굴닌자 소개 발표 준비
+  assert.deepEqual(of('5-1-5'), ['K15', 'K23', 'K39', 'K63', 'K73', 'K99', 'K225', 'K226', 'K231', 'K241']); // v261 K63 두 관점의 글 · v265 K73 성수동·인사동(문제 해결에 쓰기) · v282 K99 쉬는 시간 카드 토의
   assert.deepEqual(of('5-2-독서'), ['K16', 'K24', 'K41', 'K84', 'K90', 'K102']); // v267 K84 여러 가지 모습의 책 · v281 K90 만화 과학책과 글책 · v282 K102 개구리 책
   assert.deepEqual(of('5-2-1'), ['K7', 'K19', 'K31', 'K41', 'K48', 'K53', 'K71', 'K72']); // v254 「토끼전」 독서 모임 · 「흥부와 놀부」 · v261 옛이야기 둘
-  assert.deepEqual(of('5-2-5'), ['K5', 'K15', 'K23', 'K39', 'K92']); // v281 K92 청소 구역 토의
+  assert.deepEqual(of('5-2-5'), ['K5', 'K15', 'K23', 'K39', 'K92', 'K231', 'K241']); // v281 K92 청소 구역 토의
   assert.ok(!UNITS.units.some((u) => u.cards.includes('K37')));
 });
 

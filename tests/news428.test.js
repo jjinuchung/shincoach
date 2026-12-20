@@ -201,7 +201,8 @@ test('📦 bnews — 처음 받은 날 두 편 · 날마다 두 편 · b411b와 
   // b411b(12/10~12/15)와 같이 열리는 동안은 하루 넷
   const n = (t) => visibleCards(ALL, S, t).length;
   for (let d = 13; d <= 15; d++) assert.equal(n(day(12, d)) - n(day(12, d - 1)), 4, `12/${d} — 국어 새 글 둘 + 신문 둘`);
-  assert.equal(n(day(12, 17)) - n(day(12, 16)), 2, 'b411b가 다 열린 뒤엔 신문 둘만');
+  assert.equal(n(day(12, 17)) - n(day(12, 16)), 4, 'b411b가 다 열린 뒤엔 신문 둘 + 🎧 듣기 둘(v466 bl466a — kordrip466)');
+  assert.equal(n(day(12, 31)) - n(day(12, 30)), 2, '🎧 듣기 셋째 묶음까지 다 열린 뒤(12/30)엔 신문 둘만');
   assert.deepEqual(freshIds(S, day(12, 13)).filter(isNewsId), ['K703', 'K705'], '🌱 오늘 새 기사');
   assert.equal(seenNews(day(1, 31, 2027)).length, 102, '51일째');
   assert.equal(seenNews(day(2, 1, 2027)).length, 104, '52일째에 모두');

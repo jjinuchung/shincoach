@@ -18,7 +18,7 @@ const day = (m, d, y = 2026) => `${y}-${String(m).padStart(2, '0')}-${String(d).
 const S = { b320: day(10, 23), b322: day(10, 24), b347: day(10, 26), b372: day(10, 31), b380: day(11, 2), b382: day(11, 3), b389: day(11, 10), b411a: day(11, 20), b411b: day(11, 20) }; // 태블릿이 v411을 11/20에 받는다고 치면
 
 test('📦 아홉째 b411a·열째 b411b — 열둘씩 K203~K214 · K215~K226 · b389 → b411a → b411b로 이어서 · 아홉 묶음에 겹치는 글 없음', () => {
-  assert.deepEqual(DRIP.bundles.map((b) => b.key), ['b320', 'b322', 'b347', 'b372', 'b380', 'b382', 'b389', 'b411a', 'b411b', 'bnews'], '저장 열쇠는 바꾸지 않는다');
+  assert.deepEqual(DRIP.bundles.map((b) => b.key), ['b320', 'b322', 'b347', 'b372', 'b380', 'b382', 'b389', 'b411a', 'b411b', 'bl466a', 'bl466b', 'bl466c', 'bnews'], '저장 열쇠는 바꾸지 않는다');
   assert.equal(DRIP.bundles.find((b) => b.key === 'b411a').after, 'b389');
   assert.equal(DRIP.bundles.find((b) => b.key === 'b411b').after, 'b411a');
   assert.deepEqual(I, Array.from({ length: 12 }, (_, i) => `K${203 + i}`), '아홉째 — 기본안 차례 그대로');
@@ -28,7 +28,7 @@ test('📦 아홉째 b411a·열째 b411b — 열둘씩 K203~K214 · K215~K226 ·
 });
 
 test('🔗 이어서 열림 — b389 12/3에 다 열림 → b411a는 12/4부터 · 12/9에 모두 → b411b는 12/10부터 · 12/15에 모두 · 날마다 두 편', () => {
-  assert.deepEqual(startsOf(S, day(11, 20)), { b320: day(10, 23), b322: day(10, 29), b347: day(11, 4), b372: day(11, 10), b380: day(11, 16), b382: day(11, 22), b389: day(11, 28), b411a: day(12, 4), b411b: day(12, 10) });
+  assert.deepEqual(startsOf(S, day(11, 20)), { b320: day(10, 23), b322: day(10, 29), b347: day(11, 4), b372: day(11, 10), b380: day(11, 16), b382: day(11, 22), b389: day(11, 28), b411a: day(12, 4), b411b: day(12, 10), bl466a: day(12, 16), bl466b: day(12, 21), bl466c: day(12, 26) });
   assert.deepEqual(seenI(S, day(12, 3)), [], '12/3 — 아직 b389 마지막 날');
   assert.deepEqual(seenI(S, day(12, 4)), ['K203', 'K204'], '12/4 — 🐾 양포켓몬 · ✨ 산울림');
   assert.deepEqual(seenI(S, day(12, 9)), I, '12/9 — 아홉째 모두');
@@ -46,9 +46,9 @@ test('📅 b389를 다 연 지 오래 뒤에 받으면 받은 날부터 · 아�
   assert.equal(startsOf(late, day(12, 20)).b411a, day(12, 20), '앞 묶음이 오래전에 다 열렸으면 받은 날부터');
   assert.equal(startsOf(late, day(12, 20)).b411b, day(12, 26), '열째는 아홉째가 다 열린 다음 날');
   const all = Object.fromEntries(DRIP.bundles.map((b) => [b.key, day(11, 1)]));
-  assert.deepEqual(startsOf(all, day(11, 1)), { b320: day(11, 1), b322: day(11, 7), b347: day(11, 13), b372: day(11, 19), b380: day(11, 25), b382: day(12, 1), b389: day(12, 7), b411a: day(12, 13), b411b: day(12, 19), bnews: day(11, 1) }, '📰 bnews는 따로(after 없음 — 적힌 날 그대로, v428)');
+  assert.deepEqual(startsOf(all, day(11, 1)), { b320: day(11, 1), b322: day(11, 7), b347: day(11, 13), b372: day(11, 19), b380: day(11, 25), b382: day(12, 1), b389: day(12, 7), b411a: day(12, 13), b411b: day(12, 19), bl466a: day(12, 25), bl466b: day(12, 30), bl466c: day(1, 4, 2027), bnews: day(11, 1) }, '📰 bnews는 따로(after 없음 — 적힌 날 그대로, v428)');
   assert.deepEqual(seenJ(all, day(12, 24)), J.slice(0, 12), '12/24 — 열째까지 모두(하루 두 편씩 이어져)');
-  assert.deepEqual(startsOf({}, day(11, 1)), { b322: day(11, 7), b347: day(11, 13), b372: day(11, 19), b380: day(11, 25), b382: day(12, 1), b389: day(12, 7), b411a: day(12, 13), b411b: day(12, 19) });
+  assert.deepEqual(startsOf({}, day(11, 1)), { b322: day(11, 7), b347: day(11, 13), b372: day(11, 19), b380: day(11, 25), b382: day(12, 1), b389: day(12, 7), b411a: day(12, 13), b411b: day(12, 19), bl466a: day(12, 25), bl466b: day(12, 30), bl466c: day(1, 4, 2027) });
   assert.deepEqual(seenI({}, 'nope'), [], '날이 깨지면 b411a는 열지 않음');
   assert.deepEqual(seenJ({}, 'nope'), [], '날이 깨지면 b411b는 열지 않음');
 });
@@ -66,20 +66,21 @@ test('🌱 오늘 새로 열린 글 · 📦 내일 새 글 — b389 마지막 �
   assert.deepEqual(freshIds(S, day(12, 9)), ['K213', 'K214']);
   assert.deepEqual(freshIds(S, day(12, 10)), ['K215', 'K216']);
   assert.deepEqual(freshIds(S, day(12, 15)), ['K225', 'K226']);
-  assert.deepEqual(freshIds(S, day(12, 16)), []);
+  assert.deepEqual(freshIds(S, day(12, 16)), ['K227', 'K228'], 'v466 — 12/16은 bl466a 첫날(kordrip466)');
   assert.equal(opensTomorrow(ALL, S, day(12, 3)), true, '12/3 → 12/4 b411a 첫날');
   assert.equal(opensTomorrow(ALL, S, day(12, 9)), true, '12/9 → 12/10 b411b 첫날');
   assert.equal(opensTomorrow(ALL, S, day(12, 14)), true);
-  assert.equal(opensTomorrow(ALL, S, day(12, 15)), false, '12/15 모두 열림');
+  assert.equal(opensTomorrow(ALL, S, day(12, 15)), true, 'v466 — 12/15 → 12/16 bl466a 첫날(kordrip466)');
   assert.equal(opensTomorrow(ALL, S, day(1, 2, 2027)), false, '해가 바뀌어도 그대로');
 });
 
 test('🚩 시작 날 · 🔀 두 기기 병합 — b411a·b411b도 이른 날 · 이어 셀 때는 앞 묶음 다음 날보다 일찍 열리지 않는다', () => {
   const before = { b320: day(10, 23), b322: day(10, 24), b347: day(10, 26), b372: day(10, 31), b380: day(11, 2), b382: day(11, 3), b389: day(11, 10) };
-  assert.deepEqual(withFirst(before, day(11, 20)), { ...S, bnews: day(11, 20) }, '새 묶음 둘은 처음 받은 날을 적는다 (📰 bnews도 — v428)');
+  assert.deepEqual(withFirst(before, day(11, 20)), { ...S, bl466a: day(11, 20), bl466b: day(11, 20), bl466c: day(11, 20), bnews: day(11, 20) }, // v466 🎧 듣기 세 묶음도
+    '새 묶음 둘은 처음 받은 날을 적는다 (📰 bnews도 — v428)');
   assert.deepEqual(mergeDrip({ b411a: day(11, 22), b411b: day(11, 22) }, { b411a: day(11, 20), b411b: day(11, 21) }), { b411a: day(11, 20), b411b: day(11, 21) });
   const M = mergeDrip(S, { b320: day(10, 20) });
-  assert.deepEqual(startsOf(M, day(11, 20)), { b320: day(10, 20), b322: day(10, 26), b347: day(11, 1), b372: day(11, 7), b380: day(11, 13), b382: day(11, 19), b389: day(11, 25), b411a: day(12, 1), b411b: day(12, 7) }, 'b320이 당겨지면 뒤 묶음도 따라잡는다');
+  assert.deepEqual(startsOf(M, day(11, 20)), { b320: day(10, 20), b322: day(10, 26), b347: day(11, 1), b372: day(11, 7), b380: day(11, 13), b382: day(11, 19), b389: day(11, 25), b411a: day(12, 1), b411b: day(12, 7), bl466a: day(12, 13), bl466b: day(12, 18), bl466c: day(12, 23) }, 'b320이 당겨지면 뒤 묶음도 따라잡는다');
   assert.deepEqual(seenI(M, day(11, 30)), []);
   assert.deepEqual(seenI(M, day(12, 1)), ['K203', 'K204']);
   assert.deepEqual(seenJ(M, day(12, 7)), ['K215', 'K216']);

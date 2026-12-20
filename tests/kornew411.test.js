@@ -39,8 +39,8 @@ const LINK = {
 
 test('📘 아홉째·열째 묶음 스물넷 (v411): 연습 열여덟 + ✨ 명작 여섯 · 물음 일흔둘(셋씩) · 원고 검사 통과 · 7~12줄 · 정답 자리 고르게 · 근거 풀이는 근거 줄만', () => {
   assert.deepEqual(checkContent(DATA), []);
-  assert.deepEqual(IDS.slice(202), NEW);
-  assert.equal(validCards(DATA).length, 226);
+  assert.deepEqual(IDS.slice(202, 226), NEW); // v466 🎧 듣기 서른이 뒤에 이어짐
+  assert.equal(validCards(DATA).length, 256); // · v466 🎧 듣기 카드 서른 더함
   assert.deepEqual(NEW.filter((id) => card(id).kind === 'classic'), ['K204', 'K206', 'K207', 'K214', 'K216', 'K217']);
   const at = [0, 0, 0, 0];
   for (const id of NEW) {
@@ -83,9 +83,9 @@ test('📘 단원 (v411): 아홉째는 4-2, 열째는 5-1 단원 하나씩 · �
   }
   // 글이 적던 단원부터 — 4-2 다섯 단원은 아홉 편 → 열한 편 · 5-1 다섯 단원은 대여섯 편 → 일곱~여덟 편
   const n = (id) => UNITS.find((u) => u.id === id).cards.length;
-  for (const id of ['4-2-독서', '4-2-1', '4-2-2', '4-2-3', '4-2-매체']) assert.equal(n(id), 11, id);
-  for (const id of ['5-1-독서', '5-1-1', '5-1-매체']) assert.equal(n(id), 7, id);
-  for (const id of ['5-1-2', '5-1-5']) assert.equal(n(id), 8, id);
+  for (const id of ['4-2-독서', '4-2-1', '4-2-2', '4-2-3', '4-2-매체']) assert.equal(n(id), { '4-2-3': 12, '4-2-매체': 14 }[id] || 11, id); // v466 🎧 듣기 — 4-2-3에 하나 · 매체에 셋
+  for (const id of ['5-1-독서', '5-1-1', '5-1-매체']) assert.equal(n(id), { '5-1-독서': 10, '5-1-1': 13 }[id] || 7, id); // v466 🎧 듣기 — 독서 셋 · 1단원 여섯
+  for (const id of ['5-1-2', '5-1-5']) assert.equal(n(id), { '5-1-5': 10 }[id] || 8, id); // v466 🎧 듣기 — 5단원 둘
 });
 
 test('📦 묶음 (v411): 아홉째 = K203~K214 · 열째 = K215~K226 · 첫날은 🐾 포켓몬 글과 ✨ 명작 시 · ✍️ 생각 쓰기는 묶음마다 둘이고 다른 날', () => {

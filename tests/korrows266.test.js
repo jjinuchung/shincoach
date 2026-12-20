@@ -18,8 +18,8 @@ test('📄 문장마다 줄 (v266): 토의 둘·독서 모임 기록은 layout r
   assert.deepEqual(['K15', 'K23', 'K48', 'K61', 'K68', 'K73'].map((id) => rowsLayout(card(id))), [true, true, true, true, true, true]);
   // 🎧 — who가 있는 대화·토의만 (안내 방송·발표·음성 메시지·이야기는 문단 그대로)
   const listens = DATA.cards.filter(isListen);
-  assert.deepEqual(listens.filter(rowsLayout).map((c) => c.id), ['K36', 'K39']);
-  assert.deepEqual(listens.filter((c) => !rowsLayout(c)).map((c) => c.id), ['K37', 'K38', 'K40', 'K41']);
+  assert.deepEqual(listens.filter(rowsLayout).map((c) => c.id), ['K36', 'K39', 'K227', 'K231', 'K233', 'K237', 'K241', 'K243', 'K246', 'K248', 'K251', 'K254']); // v466 🎧 대화·토의 듣기 카드도
+  assert.deepEqual(listens.filter((c) => !rowsLayout(c)).map((c) => c.id), ['K37', 'K38', 'K40', 'K41', 'K228', 'K229', 'K230', 'K232', 'K234', 'K235', 'K236', 'K238', 'K239', 'K240', 'K242', 'K244', 'K245', 'K247', 'K249', 'K250', 'K252', 'K253', 'K255', 'K256']); // v466 🎧 한 사람 듣기 카드
   for (const c of listens) assert.ok(!Object.hasOwn(c, 'layout'), `${c.id} 듣기 카드에는 layout 칸이 없다`);
   // 이어 쓴 문단 그대로인 글 — 이야기·설명·생활문(따옴표 대화가 섞여도 한 사람이 쓴 글)
   for (const id of ['K1', 'K2', 'K45', 'K47', 'K13', 'K43', 'K78']) assert.equal(rowsLayout(card(id)), false, id);
