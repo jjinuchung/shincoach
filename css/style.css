@@ -3787,6 +3787,7 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .ck-tops b { font-weight: 400; }
 .ck-ba .ck-tops { font-size: 13px; }
 .ck-da .ck-tops { font-size: 24px; }
+.ck-eatpic .ck-tops { font-size: 22px; } /* 😋 먹는 그림의 넣은 재료 표 (v470) */
 .ck-fimg { width: 34px; height: 34px; object-fit: contain; }
 .ck-fi.is-sea { background: #fff5f0; border-color: #f3d2c2; }
 .ck-ghost img { width: 56px; height: 56px; object-fit: contain; }
@@ -3830,8 +3831,30 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .ck-eatpic .ck-pic { height: 100%; margin: 0 auto; }
 .ck-eatpic:active { transform: scale(0.97); }
 .ck-eatpic:focus-visible { outline: 3px solid #4dabf7; outline-offset: 4px; border-radius: 16px; }
-.ck-eatpic.is-b1 .ck-pic { -webkit-mask-image: radial-gradient(circle at 80% 22%, transparent 17%, #000 17.5%); mask-image: radial-gradient(circle at 80% 22%, transparent 17%, #000 17.5%); }
-.ck-eatpic.is-b2 .ck-pic { -webkit-mask-image: radial-gradient(circle at 80% 22%, transparent 17%, #000 17.5%), radial-gradient(circle at 18% 70%, transparent 20%, #000 20.5%); mask-image: radial-gradient(circle at 80% 22%, transparent 17%, #000 17.5%), radial-gradient(circle at 18% 70%, transparent 20%, #000 20.5%); -webkit-mask-composite: source-in; mask-composite: intersect; }
+/* 😋 먹기 (v470) — 아래 다 먹은 그림(.ck-eate) · 위 요리(.ck-eatf — 가림으로 한 입씩 · JS가 그림 틀마다 새 가림) · 🍴🥄🥢 도구 · 부스러기 · 김 · 「잘 먹었습니다!」 */
+.ck-eatpic { overflow: visible; }
+.ck-eatpic.is-clean { cursor: default; }
+.ck-eatf { position: absolute; inset: 0; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.ck-eatfx { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.ck-ut { position: absolute; width: 13%; height: 45%; transform: translate(-50%, -100%); pointer-events: none; }
+.ck-ut .ck-utsvg { display: block; width: 100%; height: 100%; overflow: visible; transform: rotate(-24deg); transform-origin: 50% 100%; filter: drop-shadow(1px 2px 2px rgba(60, 40, 20, 0.3)); }
+.ck-ut .ck-ld { opacity: 0; transition: opacity 0.12s; }
+.ck-ut.is-load .ck-ld { opacity: 1; }
+.ck-ut.is-slurp .ck-ldp, .ck-ut.is-pick .ck-ldn { display: none; } /* 🥢 면은 늘어진 가닥 · 집어 먹는 요리는 한 조각 */
+.ck-bit { position: absolute; width: 2.6%; aspect-ratio: 1; margin: -1.3% 0 0 -1.3%; border-radius: 35%; pointer-events: none; box-shadow: inset -1px -1px 0 rgba(0, 0, 0, 0.18); }
+.ck-bit.is-drop { width: 2.2%; border-radius: 50%; }
+.ck-bit.is-bub { width: 2%; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.95); background: rgba(255, 255, 255, 0.25); box-shadow: none; }
+.ck-pic .ck-straw { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.ck-steam { position: absolute; left: 30%; top: -8%; width: 40%; height: 44%; pointer-events: none; transition: opacity 0.4s; }
+.ck-steam i { position: absolute; bottom: 0; width: 24%; height: 75%; border-radius: 50%; background: radial-gradient(ellipse at 50% 60%, rgba(255, 255, 255, 0.95), rgba(206, 214, 226, 0.6) 45%, rgba(255, 255, 255, 0) 72%); filter: blur(3px); opacity: 0; animation: ck-steam 2.6s ease-out 3 both; } /* 세 번 피어오르고 멈춤 — 한 입마다 다시 */
+.ck-steam i:nth-child(1) { left: 6%; }
+.ck-steam i:nth-child(2) { left: 38%; animation-delay: 0.85s; }
+.ck-steam i:nth-child(3) { left: 70%; animation-delay: 1.7s; }
+@keyframes ck-steam { 0% { opacity: 0; transform: translateY(25%) scale(0.7, 0.8); } 35% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(-55%) scale(1.35, 1.2); } }
+.ck-eatok { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 3; }
+.ck-eatok b { padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 2px 8px rgba(80, 40, 0, 0.22); color: #7a4a12; font-weight: 900; font-size: clamp(16px, 4.2vw, 22px); white-space: nowrap; animation: ck-pop 0.35s ease-out both; }
+.ck-eatpic.is-clean .ck-tops, .ck-eatpic.is-clean .ck-sub { opacity: 0; transition: opacity 0.4s; }
+@media (prefers-reduced-motion: reduce) { .ck-steam { display: none; } .ck-eatok b { animation: none; } }
 .ck-eatg { margin: 0; font-weight: 800; color: #7a5a32; }
 /* 요리 그림 — 그릇 모양 + 위에 올린 그림 (글자 크기 1em에 맞춰 커진다) */
 /* 🎣 낚은 물고기 · 🍜 라면 (v467) — 물고기는 낚시터 그림(가로로 긴 그림) · 라면은 받아 둔 봉지 그림(세로로 긴 그림) */

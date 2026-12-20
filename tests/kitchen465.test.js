@@ -271,9 +271,12 @@ test('💾 xp 잇기 — 양념을 사서 오므라이스 · 보관 · 다시 �
 test('🖼️ 그림 — 표의 요리·뒤죽박죽·나만의 요리 바탕·양념 그림이 img/cook에 다 있다(남는 것 없음) · webp · 크기 작게 · 서비스워커가 미리 받는다', () => {
   const dir = new URL('../img/cook/', import.meta.url);
   const have = readdirSync(dir).filter((f) => !f.startsWith('.')).sort();
-  const want = [...RECIPES.map((r) => r.id), MESS_ID, ...TOOL_IDS.map((t) => `mix_${t}`), ...SPICES.map((s) => `sp_${s.id.slice(6)}`), 'sp_salt', 'sp_honey',
+  let want = [...RECIPES.map((r) => r.id), MESS_ID, ...TOOL_IDS.map((t) => `mix_${t}`), ...SPICES.map((s) => `sp_${s.id.slice(6)}`), 'sp_salt', 'sp_honey',
     // 🎣 생선 요리 꼴 일곱 · 🍜 라면 그릇 꼴 일곱 + 생라면 과자 (v467)
-    ...['grill', 'butter', 'braise', 'spicy', 'clear', 'sukhoe', 'stir'].map((f) => `fish_${f}`), ...['red', 'white', 'jjajang', 'fried', 'bibim', 'udon', 'cream', 'raw'].map((b) => `ramen_${b}`)].map((k) => `${k}.webp`).sort();
+    ...['grill', 'butter', 'braise', 'spicy', 'clear', 'sukhoe', 'stir'].map((f) => `fish_${f}`), ...['red', 'white', 'jjajang', 'fried', 'bibim', 'udon', 'cream', 'raw'].map((b) => `ramen_${b}`)];
+  // 😋 다 먹은 그림 — 양념 그림 말고 요리 그림마다 하나 (v470)
+  want.push(...want.filter((k) => !k.startsWith('sp_')).map((k) => `${k}_e`));
+  want = want.map((k) => `${k}.webp`).sort();
   assert.deepEqual(have, want);
   for (const f of have) {
     const buf = readFileSync(new URL(f, dir));
@@ -314,7 +317,7 @@ test('🖐️ 화면 조각 — 넣은 양념 그림(짜기 줄 · 뿌리기 점
   assert.deepEqual(hintIng(recipeById('omurice'), { [E]: 1, [KET]: 1 }), { id: RICE, shop: false });
   assert.equal(doneLine(dishOf('ice', [E])), '앗, 뒤죽박죽 요리가 됐어요! 어울리지 않는 재료끼리 섞였나 봐요');
   assert.ok(COOK_WHY.full && COOK_WHY.gone);
-  assert.deepEqual([SHAKE_PX, SQUEEZE_MS, BITES], [260, 700, 3]);
+  assert.deepEqual([SHAKE_PX, SQUEEZE_MS, BITES], [260, 700, 4], '😋 v470부터 네 입(꼴·자국은 cookeat.js)');
   assert.equal(ingById(KET).sea, true);
   assert.equal(ingById(E).sea, false);
 });
@@ -328,8 +331,8 @@ test('🔗 잇기 — 주방(양념 접시 · 🍱 내 요리 · 보관하기 ·
   assert.match(fn(cv, 'async function cook('), /const ids = \[\.\.\.main, \.\.\.seas\];/);
   assert.match(fn(cv, 'async function cook('), /if \(sp\.act === 'shake'\) \{[^\n]*await waitShake\(\); \} else \{[^\n]*await waitPress\(SQUEEZE_MS\); \}/);
   assert.match(fn(cv, 'function doneButtons('), /data-do="keep">🍱 보관하기/);
-  assert.match(fn(cv, 'async function onBoxTap('), /if \(ui\.eat\.bites < BITES\)/);
-  assert.match(fn(cv, 'async function onBoxTap('), /r = await cookEat\(at\);/);
+  assert.match(fn(cv, 'async function onBoxTap('), /if \(ea\.anim \|\| ea\.bites >= BITES\) return;/, '😋 v470 — 한 입 그림 중·다 먹은 뒤엔 그대로');
+  assert.match(fn(cv, 'async function onBoxTap('), /\[r\] = await Promise\.all\(\[Promise\.resolve\(\)\.then\(\(\) => cookEat\(at\)\)\.catch\(\(\) => null\), anim\]\);/);
   assert.match(fn(cv, 'async function onBoxTap('), /r = await cookGiveBox\(at\);/);
   assert.match(fn(cv, 'function waitPress('), /if \(!ui\.open \|\| ui\.seq !== seq \|\| ui\.gest !== g \|\| t0 === null\) return;/, '그림 틀은 제 차례·제 손놀이만');
   assert.match(fn(cv, 'function showGive('), /r\.mess \? '으음…\? 그래도 고마워!'/);
@@ -362,7 +365,7 @@ test('🔗 잇기 — 주방(양념 접시 · 🍱 내 요리 · 보관하기 ·
   const { martWhy } = { martWhy: null };
   void martWhy;
   const css = src('css/style.css');
-  for (const c of ['.ck-pic', '.ck-top', '.ck-seas', '.ck-ss', '.ck-spx', '.ck-box', '.ck-kg', '.ck-eatpic.is-b2 .ck-pic', '.ck-boxbtn', '.house-mart-img']) assert.ok(css.includes(`\n${c} {`), c);
+  for (const c of ['.ck-pic', '.ck-top', '.ck-seas', '.ck-ss', '.ck-spx', '.ck-box', '.ck-kg', '.ck-eatf', '.ck-boxbtn', '.house-mart-img']) assert.ok(css.includes(`\n${c} {`), c);
   assert.match(css, /\.ck-pic\.is-sil img \{ filter: brightness\(0\) opacity\(0\.16\); \}/);
   const ver = (t, re) => Number((re.exec(t) || [])[1]);
   assert.ok(ver(src('sw.js'), /const CACHE_VERSION = 'v(\d+)';/) >= 465);

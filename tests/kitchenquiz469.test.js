@@ -240,8 +240,9 @@ test('🔗 잇기 — 도구를 누르면 손놀이 앞에 주문서 · 🎵 주
   assert.match(read('js/db.js'), /'cookN', 'cookQ', 'cookOk', 'cookSlot', 'cookMathQ', 'cookMathOk', 'cookEnQ', 'cookEnOk', 'cookKorQ', 'cookKorOk', 'cookNsQ', 'cookNsOk',\n  'cookMathAt', 'cookEnAt', 'cookKorAt', 'cookNsAt',/);
   const sw = read('sw.js');
   for (const f of ['cookq', 'cookquiz']) assert.match(sw, new RegExp(`^  '\\./js/${f}\\.js',`, 'm'), f);
-  assert.match(sw, /CACHE_VERSION = 'v469'/);
-  assert.match(read('js/version.js'), /APP_VERSION = 'v469'/);
+  const ver = (v) => Number(String(v || '').slice(1));
+  assert.ok(ver((/CACHE_VERSION = '(v\d+)'/.exec(sw) || [])[1]) >= 469, '판 v469부터');
+  assert.ok(ver((/APP_VERSION = '(v\d+)'/.exec(read('js/version.js')) || [])[1]) >= 469);
   assert.doesNotMatch(read('js/cookq.js'), /^import /m, 'cookq는 아무것도 import하지 않는다');
 });
 

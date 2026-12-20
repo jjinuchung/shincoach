@@ -203,6 +203,28 @@ export const sfx = {
     burst(c, 'lowpass', 2200, 0.4, 0.22);
     tone(c, { freq: 240, freqEnd: 90, type: 'sine', dur: 0.2, gain: 0.1 });
   },
+  // ── 😋 먹기 (v470 — 한 입마다 꼴에 맞는 소리) ──
+  /** 냠냠 씹기 — 낮게 거른 짧은 잡음 셋 */
+  munch() {
+    const c = ac(); if (!c) return;
+    [0, 0.11, 0.21].forEach((at, i) => burst(c, 'lowpass', 760 - i * 130, 0.075, 0.52 - i * 0.1, at));
+  },
+  /** 바삭·아삭 — 높게 거른 아주 짧은 잡음 넷 */
+  crunch() {
+    const c = ac(); if (!c) return;
+    [0, 0.05, 0.11, 0.18].forEach((at, i) => burst(c, 'bandpass', 2600 + (i % 2) * 900, 0.04, 0.44 - i * 0.07, at));
+  },
+  /** 후루룩 — 거름틀을 올리며 잡음을 잘게 끊어 */
+  slurp() {
+    const c = ac(); if (!c) return;
+    for (let i = 0; i < 7; i++) burst(c, 'bandpass', 700 + i * 260, 0.055, 0.24 + i * 0.03, i * 0.05);
+  },
+  /** 쪼옥 빨대 — 바람 잡음 + 작은 뽀글 셋 */
+  sip() {
+    const c = ac(); if (!c) return;
+    burst(c, 'bandpass', 1500, 0.24, 0.15);
+    [0.05, 0.12, 0.19].forEach((at, i) => tone(c, { freq: 340 + i * 70, freqEnd: 520 + i * 60, at, dur: 0.05, gain: 0.12 }));
+  },
   /** 🎒 대여행 기술 소리 (v375) — kind는 효과 꼴(jrscene.fxKindOf(타입).k) · 모르는 꼴은 노말 */
   move(kind) {
     const c = ac(); if (!c) return;

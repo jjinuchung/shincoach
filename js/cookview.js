@@ -8,6 +8,7 @@
 // v467: 🎣 내가 낚은 물고기(낚시터 그림 그대로 · 쓱 한 번 손질) · 🍜 라면(받아 둔 진짜 봉지 그림) · 📖 「🎣 생선 요리」·「🍜 라면」 쪽
 // v468: 🎵 주방 음악 — 창이 열린 동안 「보글보글 주방」(cookbgm.js) · 손놀이 중엔 다음 마디부터 신나게 · 위 🎵 단추로 끄고 켬
 // v469: 📝 요리 중 학습 문제 — 도구를 누르면 손놀이 앞에 📋 주문서(cookquiz.js · 그날 첫 요리 + 두 판에 한 번 · 하루 10문제) · 맞히면 ✨ 정성 가득
+// v470: 😋 먹기 — 아래 다 먹은 그림 · 위 요리가 한 입씩(남은 음식 가장자리부터 · 국물은 낮아지고 · 마실 것은 빨대로) · 🍴🥄🥢 도구 · 부스러기·국물·거품 · 김 · 먹는 소리 · 「잘 먹었습니다!」
 // 규칙·자료는 cook.js(순수), 저장은 xp.cookDone·cookGive(저장된 프로필로 한 트랜잭션) — 이 파일은 그리고 잇기만.
 // 그림판은 처음 열 때 만들어 body에 붙인다(냉장고 fridgeview와 같은 꼴 · 🏠 집 창 위) · 닫으면 안을 비운다(v451에서 배운 것 — 숨은 채 남지 않게)
 // 움직임은 끝나면 멈춘다 — 불·거품만 요리하는 동안 돌고 무대를 비우면 사라진다
@@ -17,6 +18,7 @@ import { bagUrl, syncRamen } from './ramen.js'; // 🍜 받아 둔 봉지 그림
 import { cookMusicStart, cookMusicStop, toggleCookMusic, cookMusicOn, cookMusicAllowed, cookMusicWake } from './cookbgm.js'; // 🎵 주방 음악 (v468)
 import { cookQuizOpen, cookQuizClose, cookQuizTurn } from './cookquiz.js'; // 📝 요리 중 학습 문제 (v469)
 import { STAR_KO } from './cookq.js';
+import { BITES, EAT_MS, EAT_WORD, EAT_GUIDE, EAT_DONE, EAT_TINT, UTENSIL, UTENSIL_SVG, STRAW_SVG, GRID_N, imgKey, eatImg, eatStyle, isHot, eatSound, eatSeed, eatPlan, eatSpot, eatMaskCss, foodGrid } from './cookeat.js'; // 😋 먹기 — 꼴·자국·도구 (v470)
 import { drawFish } from './fishart.js'; // 🎣 낚시터 물고기 그림 (v467 — 같은 그림을 도마·요리 위에)
 import { softOf, speciesOf } from './fishing.js';
 import { cookDone, cookGive, cookKeep, cookEat, cookGiveBox, getProfileSnapshot, getPartner, onProfileReload, profileLoading } from './xp.js';
@@ -30,8 +32,8 @@ export const STIR_TURNS = { pot: 1.5, bowl: 2 };
 /** 🧂 양념 손놀이 — 흔들기는 손가락이 움직인 길이(px) · 짜기는 꾹 누르는 시간(ms) (v465) */
 export const SHAKE_PX = 260;
 export const SQUEEZE_MS = 700;
-/** 😋 먹기 — 톡톡 몇 번에 다 먹나 (v465) */
-export const BITES = 3;
+/** 😋 먹기 — 톡톡 몇 번에 다 먹나 (v465 셋 → v470 넷 · 꼴·자국은 cookeat.js) */
+export { BITES };
 /** 파트너 말풍선이 떠 있는 시간(ms) */
 const SAY_MS = 2200;
 /** 쓱 긋기로 치는 길이 — 칸 너비의 몫(가로) · 높이의 몫(세로) · 손가락이 이만큼 안 움직이면 누르기 */
@@ -52,7 +54,7 @@ export const STIR_PATH_X = 3;
 const STIR_EPS = 1e-6;
 
 // phase: 'board' 도마 | 'cook' 손놀이 | 'done' 다 만듦 · board = [{ id, st }] (st: whole · half · piece · cracked · ready) · seas = 양념 접시 [id] (v465)
-// eat = 😋 먹는 중 { at, bites } (v465 — 🍱 내 요리 안) · quiz = 📋 주문서를 보는 중 · star = 이번 판 문제를 맞힘(✨ 정성 가득 · v469)
+// eat = 😋 먹는 중 { at, bites, key: 요리 그림 열쇠, style: 먹는 꼴, seed, plan: 먹는 길(첫 입에 정해 그대로), anim: 한 입 그림 중 } (v465 · v470 — 🍱 내 요리 안) · quiz = 📋 주문서를 보는 중 · star = 이번 판 문제를 맞힘(✨ 정성 가득 · v469)
 // seq: 열 때·요리마다 올림(닫은 뒤 늦게 끝난 일은 버린다) · gest = 무대 손놀이 하나 · drag = 재료 끌기 · stroke = 도마 긋기 · raf = 🧊 꾹 누르기 그림 틀(닫을 때 끊는다)
 const ui = { box: null, open: false, wired: false, seq: 0, phase: 'board', board: [], seas: [], tool: '', ids: [], dish: null, busy: false, lastFocus: null, onClose: null, sayT: 0, gest: null, drag: null, stroke: null, raf: 0, eat: null, boxFromDone: false, quiz: false, star: false };
 
@@ -133,6 +135,27 @@ export function dishPicHtml(dish, sil = false) {
   const sub = sil ? '' : subPic({ fish: d.fish, ramen: d.ramen });
   return `<span class="ck-pic${sil ? ' is-sil' : ''}">${src ? `<img src="${src}" alt="" draggable="false" decoding="async">` : ''}${sil ? '' : toppingSvg(d.extra)}`
     + `${tops.length ? `<span class="ck-tops">${tops.map((e) => `<b>${esc(e)}</b>`).join('')}</span>` : ''}${sub ? `<img class="ck-sub ${d.fish ? 'is-fish' : 'is-bag'}" src="${esc(sub)}" alt="" draggable="false" decoding="async">` : ''}</span>`;
+}
+/**
+ * 😋 먹는 요리 그림 (순수 — 글자 · v470) — 아래 다 먹은 그림(같은 그릇) · 위 요리 그림 + 넣은 양념(가림으로 한 입씩 — step = 먹은 입) ·
+ * 🥤 빨대 · 김(뜨거운 요리 — 먹을수록 옅게) · 넣은 재료·봉지 표는 가림 밖 · 도구·부스러기 자리(.ck-eatfx)
+ */
+export function eatPicHtml(dish, step = 0, plan = null) {
+  const d = dish && typeof dish === 'object' ? dish : {};
+  const src = picOk(d.img) ? d.img : '';
+  const key = imgKey(src);
+  const style = eatStyle(key);
+  const under = key ? eatImg(key) : '';
+  const m = eatMaskCss(style, step, plan);
+  const css = `${m.image ? `-webkit-mask-image:${m.image};mask-image:${m.image};` : ''}opacity:${m.op}`;
+  const tops = (Array.isArray(d.tops) ? d.tops : []).slice(0, 3).map((id) => ing(id).emoji).filter(Boolean);
+  const sub = subPic({ fish: d.fish, ramen: d.ramen });
+  const left = Math.max(0, BITES - (Number(step) || 0)) / BITES;
+  return `<span class="ck-pic ck-eatp is-${style}">${picOk(under) ? `<img class="ck-eate" src="${under}" alt="" draggable="false" decoding="async">` : ''}`
+    + `<span class="ck-eatf" style="${esc(css)}">${src ? `<img src="${src}" alt="" draggable="false" decoding="async">` : ''}${toppingSvg(d.extra)}</span>`
+    + `${style === 'sip' ? STRAW_SVG : ''}${isHot(key) && left > 0 ? `<span class="ck-steam" style="opacity:${left.toFixed(2)}" aria-hidden="true"><i></i><i></i><i></i></span>` : ''}`
+    + `${tops.length ? `<span class="ck-tops">${tops.map((e) => `<b>${esc(e)}</b>`).join('')}</span>` : ''}${sub ? `<img class="ck-sub ${d.fish ? 'is-fish' : 'is-bag'}" src="${esc(sub)}" alt="" draggable="false" decoding="async">` : ''}`
+    + '<span class="ck-eatfx" aria-hidden="true"></span></span>';
 }
 /** 🎣 물고기 그림 자리 (낚시 도감 artFit과 같은 셈 · v467) — 뱀장어·갈치는 길게 · 🐙 문어는 작게 조금 위로 · 🦑 오징어 무리는 조금 작게 */
 function fishFit(key, w, h) {
@@ -1009,8 +1032,10 @@ function drawBox() {
     const e = c.box.find((x) => x.at === ui.eat.at);
     const dish = e && dishOf(e.t, e.ids);
     if (!dish) { ui.eat = null; drawBox(); return; }
-    $q('.ck-box').innerHTML = `${head}<div class="ck-eat"><button type="button" class="ck-eatpic is-b${ui.eat.bites}" data-do="bite" aria-label="${esc(dish.ko)} 한 입 먹기">${dishPicHtml(dish)}</button>`
-      + `<p class="ck-dn">${esc(dish.ko)}</p><p class="ck-eatg">😋 요리를 톡톡 눌러 먹어요</p><button type="button" class="btn" data-do="stop">그만 먹기</button></div>`;
+    const st = eatStyle(imgKey(dish.img));
+    $q('.ck-box').innerHTML = `${head}<div class="ck-eat is-${st}"><button type="button" class="ck-eatpic" data-do="bite" aria-label="${esc(dish.ko)} 한 입 먹기">${eatPicHtml(dish, ui.eat.bites, ui.eat.plan)}</button>`
+      + `<p class="ck-dn">${esc(dish.ko)}</p><p class="ck-eatg">${esc(EAT_GUIDE[st])}</p><button type="button" class="btn" data-do="stop">그만 먹기</button></div>`;
+    for (const im of ui.box.querySelectorAll('.ck-eate')) im.addEventListener('error', () => im.remove(), { once: true }); // 다 먹은 그림을 못 받으면 옛 판처럼 빈 곳으로
     return;
   }
   const cards = c.box.slice().reverse().map((e) => {
@@ -1054,31 +1079,220 @@ function focusBox(at) {
   const b = at ? ui.box.querySelector(`.ck-box [data-do="eat"][data-at="${at}"]`) : null;
   if (b) { try { b.focus({ preventScroll: true }); } catch { /* 옛 브라우저 */ } } else focusOn('.ck-box [data-do="close"]');
 }
+// ── 😋 한 입 그림 (v470) ──
+const reduceMo = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+const eatGrids = new Map();
+const eatGen = new WeakMap();
+/** 음식 자리 — 요리 그림과 다 먹은 그림을 48칸으로 견준다(한 번 읽으면 담아 둔다 · 못 읽으면 null — 다음에 다시) */
+async function eatGridOf(key) {
+  if (eatGrids.has(key)) return eatGrids.get(key);
+  let g = null;
+  try {
+    const load = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+    const [a, b] = await Promise.all([load(dishImg(key)), load(eatImg(key))]);
+    if (a && b) {
+      const px = (im) => {
+        const cv = document.createElement('canvas');
+        cv.width = GRID_N;
+        cv.height = GRID_N;
+        const c = cv.getContext('2d', { willReadFrequently: true });
+        c.drawImage(im, 0, 0, GRID_N, GRID_N);
+        return c.getImageData(0, 0, GRID_N, GRID_N).data;
+      };
+      g = foodGrid(px(a), px(b));
+    }
+  } catch { g = null; }
+  if (g) eatGrids.set(key, g);
+  return g;
+}
+/** 먹는 길을 미리 — 첫 입 전에 그림을 견줘 두면 가장자리부터 · 첫 입까지 못 견줬으면 정해 둔 자리로(한 판 안에서 길이 바뀌지 않게) */
+async function eatPrep(e) {
+  const g = e.key ? await eatGridOf(e.key) : null;
+  if (ui.eat === e && !e.plan && e.bites === 0) e.plan = eatPlan(e.style, e.seed, g);
+}
+/** 그림에서 한 점 색(부스러기·국물·떠 간 음식) — 못 읽으면 꼴마다 색 */
+function spotColor(img, x, y, style) {
+  try {
+    if (img && img.complete && img.naturalWidth) {
+      const cv = document.createElement('canvas');
+      cv.width = 1;
+      cv.height = 1;
+      const c = cv.getContext('2d', { willReadFrequently: true });
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      const s = Math.max(2, w * 0.03);
+      c.drawImage(img, (w * x) / 100 - s / 2, (h * y) / 100 - s / 2, s, s, 0, 0, 1, 1);
+      const p = c.getImageData(0, 0, 1, 1).data;
+      if (p[3] > 140) return `rgb(${p[0]}, ${p[1]}, ${p[2]})`;
+    }
+  } catch { /* 못 읽으면 꼴마다 색 */ }
+  return EAT_TINT[style] || EAT_TINT.fork;
+}
+function setEatMask(food, style, t, plan) {
+  const m = eatMaskCss(style, t, plan);
+  const v = m.image || 'none';
+  food.style.setProperty('-webkit-mask-image', v);
+  food.style.setProperty('mask-image', v);
+  food.style.opacity = String(m.op);
+}
+/** 자국이 자란다(from → to 입) — 그림 틀마다 가림을 새로 · 숨은 탭에서 그림 틀이 멈춰도 끝은 맞게 */
+function growMask(food, style, from, to, plan, ms) {
+  const gen = (eatGen.get(food) || 0) + 1; // 새 그림이 시작되면 옛 그림은 가림을 바꾸지 않는다
+  eatGen.set(food, gen);
+  const mine = () => eatGen.get(food) === gen;
+  return new Promise((res) => {
+    let done = false;
+    const end = () => { if (done) return; done = true; if (food.isConnected && mine()) setEatMask(food, style, to, plan); res(); };
+    if (ms <= 0) { end(); return; }
+    const t0 = performance.now();
+    const tick = (now) => {
+      if (done) return;
+      const f = (now - t0) / ms;
+      if (!food.isConnected || !mine() || f >= 1) { end(); return; }
+      setEatMask(food, style, from + (to - from) * (1 - (1 - f) * (1 - f)), plan);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    setTimeout(end, ms + 250);
+  });
+}
+/** 🍴🥄🥢 도구 — 옆에서 와서(come) 콕 담그고 떠서 위로(lift) · 떠 간 음식은 그 자리 색 */
+function utensilGo(fx, style, tool, x, y, color) {
+  const u = document.createElement('span');
+  u.className = `ck-ut is-${style}`;
+  u.style.left = `${x}%`;
+  u.style.top = `${y}%`;
+  u.style.setProperty('--ld', color);
+  u.innerHTML = UTENSIL_SVG[tool];
+  fx.appendChild(u);
+  setTimeout(() => u.remove(), EAT_MS.come + EAT_MS.lift + 400);
+  const B = 'translate(-50%, -100%)';
+  try {
+    u.animate([{ transform: `${B} translate(60%, 45%)`, opacity: 0 }, { transform: B, opacity: 1 }], { duration: EAT_MS.come, easing: 'ease-out', fill: 'forwards' });
+    setTimeout(() => {
+      if (!u.isConnected) return;
+      u.classList.add('is-load');
+      u.animate([{ transform: B, opacity: 1 }, { transform: `${B} translate(0, 6%)`, opacity: 1, offset: 0.22 }, { transform: `${B} translate(-8%, -55%)`, opacity: 1, offset: 0.72 }, { transform: `${B} translate(-12%, -85%)`, opacity: 0 }],
+        { duration: EAT_MS.lift, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => u.remove();
+    }, EAT_MS.come);
+  } catch { u.remove(); }
+}
+/** 부스러기(접시·손·숟가락 요리) · 국물 방울(국·면) · 거품(🥤) — 끝나면 사라진다 */
+function eatBits(fx, style, x, y, color, W) {
+  const kind = style === 'sip' ? 'bub' : style === 'soup' || style === 'slurp' ? 'drop' : 'crumb';
+  const n = kind === 'crumb' ? 6 : kind === 'drop' ? 3 : 4;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i');
+    p.className = `ck-bit is-${kind}`;
+    p.style.left = `${x}%`;
+    p.style.top = `${y}%`;
+    if (kind !== 'bub') p.style.background = color;
+    fx.appendChild(p);
+    setTimeout(() => p.remove(), 1500);
+    const dx = (Math.random() * 2 - 1) * W * (kind === 'bub' ? 0.03 : 0.11);
+    let frames;
+    if (kind === 'bub') {
+      const up = W * (0.06 + Math.random() * 0.1);
+      frames = [{ transform: `translate(0, ${W * 0.12}px) scale(0.5)`, opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { transform: `translate(${dx}px, ${-up}px) scale(1)`, opacity: 0 }];
+    } else {
+      const up = W * (kind === 'drop' ? 0.07 : 0.04) * (0.6 + Math.random());
+      const fall = W * (0.05 + Math.random() * 0.08);
+      const rot = (Math.random() * 2 - 1) * 200;
+      frames = [{ transform: 'translate(0, 0) rotate(0deg)', opacity: 1 }, { transform: `translate(${dx * 0.45}px, ${-up}px) rotate(${rot / 2}deg)`, opacity: 1, offset: 0.35 }, { transform: `translate(${dx}px, ${fall}px) rotate(${rot}deg)`, opacity: 0 }];
+    }
+    try { p.animate(frames, { duration: 600 + Math.random() * 300, easing: 'cubic-bezier(.25,.6,.45,1)', fill: 'forwards' }).onfinish = () => p.remove(); } catch { p.remove(); }
+  }
+}
+/** 김을 한 입마다 다시(세 번 피어오르고 멈춘다 — 계속 도는 움직임은 요리 무대에서만) · 먹을수록 옅게 · 다 먹으면 없앤다 */
+function steamAgain(pic, step) {
+  const s = pic.querySelector('.ck-steam');
+  if (!s) return;
+  if (step >= BITES) { s.remove(); return; }
+  const n = s.cloneNode(true);
+  n.style.opacity = ((BITES - step) / BITES).toFixed(2);
+  s.replaceWith(n);
+}
+/** 😋 한 입 — 도구가 와서 떠 가고 · 자국이 자라고 · 부스러기 · 소리 → 끝나면 풀리는 약속 (도구 없는 꼴은 그림이 살짝 흔들린다) */
+function eatBite(btn, e, step) {
+  const pic = btn.querySelector('.ck-eatp');
+  const food = btn.querySelector('.ck-eatf');
+  const fx = btn.querySelector('.ck-eatfx');
+  if (!pic || !food || !fx) return Promise.resolve();
+  const still = reduceMo();
+  const [x, y] = eatSpot(e.style, step, e.plan);
+  const color = spotColor(food.querySelector('img'), x, y, e.style);
+  const tool = still ? '' : UTENSIL[e.style];
+  if (tool) utensilGo(fx, e.style, tool, x, y, color);
+  else if (!still) { try { pic.animate([{ transform: 'none' }, { transform: 'scale(0.97) rotate(-1.2deg)' }, { transform: 'none' }], { duration: 240, easing: 'ease-out' }); } catch { /* 옛 브라우저 */ } }
+  return new Promise((res) => {
+    setTimeout(() => {
+      if (!food.isConnected) { res(); return; }
+      sound(eatSound(e.key));
+      if (!still) eatBits(fx, e.style, x, y, color, pic.getBoundingClientRect().width);
+      steamAgain(pic, step);
+      growMask(food, e.style, step - 1, step, e.plan, still ? 0 : step >= BITES ? EAT_MS.last : EAT_MS.grow).then(res);
+    }, tool ? EAT_MS.come : 0);
+  });
+}
+/** 다 먹은 그릇 — 반짝 + 「잘 먹었습니다!」 */
+function eatClean(btn) {
+  btn.classList.add('is-clean');
+  btn.setAttribute('aria-disabled', 'true');
+  const pic = btn.querySelector('.ck-eatp');
+  if (pic) pic.insertAdjacentHTML('beforeend', `<span class="ck-sparkle" aria-hidden="true"><i>✨</i><i>✨</i><i>✨</i></span><span class="ck-eatok"><b>${esc(EAT_DONE)}</b></span>`);
+}
+
 async function onBoxTap(e) {
   const b = e.target.closest('button');
   if (!b || ui.busy) return;
   const act = b.dataset.do;
   if (act === 'close') { closeBox('왼쪽에서 재료를 골라 도마에 올려요.'); return; }
   if (act === 'stop') { const at = ui.eat && ui.eat.at; ui.eat = null; say('조금 남겨 뒀어요 — 다음에 또 먹어요.'); drawBox(); focusBox(at); return; }
-  if (act === 'eat') { ui.eat = { at: Number(b.dataset.at), bites: 0 }; drawBox(); say('😋 요리를 톡톡 눌러 먹어요.'); focusOn('.ck-eatpic'); return; }
-  if (act === 'bite' && ui.eat) {
-    ui.eat.bites += 1;
-    sound('plop');
-    if (ui.eat.bites < BITES) { b.className = `ck-eatpic is-b${ui.eat.bites}`; say('냠!'); return; }
-    // 다 먹음 — 저장된 보관함에서 뺀다(한 트랜잭션 · 다른 화면에서 먼저 먹었으면 'gone')
-    const at = ui.eat.at;
-    const seq = ui.seq;
-    const c = cookOf(getProfileSnapshot().cook);
-    const en = c.box.find((x) => x.at === at);
+  if (act === 'eat') {
+    const at = Number(b.dataset.at);
+    const en = cookOf(getProfileSnapshot().cook).box.find((x) => x.at === at);
     const dish = en && dishOf(en.t, en.ids);
+    const key = dish ? imgKey(dish.img) : '';
+    const ea = { at, bites: 0, key, style: eatStyle(key), seed: eatSeed(at), plan: null, anim: false };
+    ui.eat = ea;
+    drawBox();
+    say('😋 요리를 톡톡 눌러 먹어요.');
+    focusOn('.ck-eatpic');
+    eatPrep(ea);
+    return;
+  }
+  if (act === 'bite' && ui.eat) {
+    const ea = ui.eat;
+    if (ea.anim || ea.bites >= BITES) return; // 한 입 그림이 끝날 때까지 · 다 먹은 뒤엔 그대로
+    if (!ea.plan) ea.plan = eatPlan(ea.style, ea.seed, null); // 그림을 아직 못 견줬으면 정해 둔 자리로 — 이 판은 끝까지 이 길
+    ea.bites += 1;
+    ea.anim = true;
+    const step = ea.bites;
+    const anim = eatBite(b, ea, step);
+    say(EAT_WORD[ea.style] || '냠!');
+    if (step < BITES) {
+      await Promise.all([anim, wait(reduceMo() ? 120 : EAT_MS.lock)]); // 앞 입 그림이 끝나야 다음 입 (Codex 323 P2 — 늦은 타이머가 새 자국을 덮지 않게)
+      if (ui.eat === ea) ea.anim = false;
+      return;
+    }
+    // 다 먹음 — 저장된 보관함에서 뺀다(한 트랜잭션 · 다른 화면에서 먼저 먹었으면 'gone') · 마지막 한 입 그림과 함께 기다린다
+    const at = ea.at;
+    const seq = ui.seq;
+    const en = cookOf(getProfileSnapshot().cook).box.find((x) => x.at === at);
+    const dish = en && dishOf(en.t, en.ids);
+    const stopBtn = $q('.ck-eat [data-do="stop"]');
+    if (stopBtn) stopBtn.hidden = true; // 다 먹은 뒤엔 「그만 먹기」가 없다
     ui.busy = true;
     let r = null;
-    try { r = await cookEat(at); } catch { r = null; } finally { if (ui.seq === seq) ui.busy = false; }
-    if (!ui.open || ui.seq !== seq) return;
-    ui.eat = null;
-    if (!r || !r.ok) { say(COOK_WHY[r && r.why] || COOK_WHY.save); drawBox(); focusBox(at); return; }
+    try { [r] = await Promise.all([Promise.resolve().then(() => cookEat(at)).catch(() => null), anim]); } catch { r = null; } finally { if (ui.seq === seq) ui.busy = false; }
+    if (!ui.open || ui.seq !== seq || ui.eat !== ea) return;
+    if (!r || !r.ok) { ui.eat = null; say(COOK_WHY[r && r.why] || COOK_WHY.save); drawBox(); focusBox(at); return; }
+    eatClean(b);
     sound('success');
-    say(dish && dish.kind === 'mess' ? '으… 그래도 뒤죽박죽 요리를 다 먹었어요!' : `냠냠, 맛있다! ${dish ? `${dish.ko}${eul(dish.ko)} ` : ''}다 먹었어요.`);
+    say(dish && dish.kind === 'mess' ? `${EAT_DONE} 으… 그래도 뒤죽박죽 요리를 다 먹었어요!` : `${EAT_DONE} 냠냠, ${dish ? `${dish.ko}${eul(dish.ko)} ` : ''}다 먹었어요.`);
+    await wait(EAT_MS.clean); // 빈 그릇을 잠깐 보여 주고 목록으로
+    if (!ui.open || ui.seq !== seq || ui.eat !== ea) return;
+    ui.eat = null;
     drawBox();
     focusBox(null);
     return;

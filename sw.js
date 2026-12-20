@@ -1,7 +1,7 @@
 // 서비스워커: 앱 셸(HTML/CSS/JS/아이콘)을 버전별로 통째로 캐시 → 오프라인 실행 + 홈 화면 설치
 // ★ 코드를 수정해 배포할 때마다 CACHE_VERSION을 올릴 것 (안 올리면 기기에 예전 코드가 남음)
 // 전략: 앱 셸은 cache-first (한 버전의 파일이 항상 함께 제공되어 새 HTML + 옛 JS 섞임 방지)
-const CACHE_VERSION = 'v469';
+const CACHE_VERSION = 'v470';
 const CACHE_PREFIX = 'shincoach-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const APP_SHELL = [
@@ -67,6 +67,7 @@ const APP_SHELL = [
   './js/cookbgm.js', // 🍳🎵 주방 음악 틀고 멈추기 (v468)
   './js/cookq.js', // 📝 요리 중 학습 문제 규칙 (v469)
   './js/cookquiz.js', // 📝 요리 중 학습 문제 📋 주문서 (v469)
+  './js/cookeat.js', // 😋 먹기 — 꼴·자국·도구 (v470)
   './js/minigame.js', // 🎮 게임기 미니 게임 — 판 규칙 · 게임기 화면 · 🕳️ 디그다 잡기 (v307)
   './js/gameview.js',
   './js/gamedig.js',
@@ -241,6 +242,71 @@ const APP_SHELL = [
   './img/cook/mix_pan.webp',
   './img/cook/mix_pot.webp',
   './img/cook/mix_ice.webp',
+  // 😋 다 먹은 그림 (v470 — 같은 그릇·같은 자리 · 아이스바는 막대만)
+  './img/cook/bananamilk_e.webp',
+  './img/cook/bibimbap_e.webp',
+  './img/cook/boiledegg_e.webp',
+  './img/cook/broccoli_e.webp',
+  './img/cook/bulgogi_e.webp',
+  './img/cook/cheesetoast_e.webp',
+  './img/cook/chickenjorim_e.webp',
+  './img/cook/chocobanana_e.webp',
+  './img/cook/chocomilk_e.webp',
+  './img/cook/curryrice_e.webp',
+  './img/cook/eggjjim_e.webp',
+  './img/cook/eggrice_e.webp',
+  './img/cook/fish_braise_e.webp',
+  './img/cook/fish_butter_e.webp',
+  './img/cook/fish_clear_e.webp',
+  './img/cook/fish_grill_e.webp',
+  './img/cook/fish_spicy_e.webp',
+  './img/cook/fish_stir_e.webp',
+  './img/cook/fish_sukhoe_e.webp',
+  './img/cook/frenchtoast_e.webp',
+  './img/cook/friedegg_e.webp',
+  './img/cook/fruitsalad_e.webp',
+  './img/cook/garlicbread_e.webp',
+  './img/cook/garlicshrimp_e.webp',
+  './img/cook/grapejelly_e.webp',
+  './img/cook/grillfish_e.webp',
+  './img/cook/gunmandu_e.webp',
+  './img/cook/hotpizza_e.webp',
+  './img/cook/hwachae_e.webp',
+  './img/cook/lemonade_e.webp',
+  './img/cook/manduguk_e.webp',
+  './img/cook/melonbar_e.webp',
+  './img/cook/mess_e.webp',
+  './img/cook/milkbingsu_e.webp',
+  './img/cook/mintbar_e.webp',
+  './img/cook/mix_bowl_e.webp',
+  './img/cook/mix_ice_e.webp',
+  './img/cook/mix_pan_e.webp',
+  './img/cook/mix_pot_e.webp',
+  './img/cook/omelet_e.webp',
+  './img/cook/omurice_e.webp',
+  './img/cook/orangeade_e.webp',
+  './img/cook/orangebar_e.webp',
+  './img/cook/pancake_e.webp',
+  './img/cook/pizzatoast_e.webp',
+  './img/cook/ramen_bibim_e.webp',
+  './img/cook/ramen_cream_e.webp',
+  './img/cook/ramen_fried_e.webp',
+  './img/cook/ramen_jjajang_e.webp',
+  './img/cook/ramen_raw_e.webp',
+  './img/cook/ramen_red_e.webp',
+  './img/cook/ramen_udon_e.webp',
+  './img/cook/ramen_white_e.webp',
+  './img/cook/shake_e.webp',
+  './img/cook/shrimpbutter_e.webp',
+  './img/cook/soyeggrice_e.webp',
+  './img/cook/spicychicken_e.webp',
+  './img/cook/steak_e.webp',
+  './img/cook/strawbar_e.webp',
+  './img/cook/strawmilk_e.webp',
+  './img/cook/teriyaki_e.webp',
+  './img/cook/tomegg_e.webp',
+  './img/cook/vegsalad_e.webp',
+  './img/cook/yakionigiri_e.webp',
   './img/cook/sp_salt.webp',
   './img/cook/sp_honey.webp',
   './img/cook/sp_garlic.webp',
