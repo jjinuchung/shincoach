@@ -3682,6 +3682,24 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 /* 요리하는 무대 — 도구·도마 자리를 덮는다 */
 .ck-stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 6; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; padding: 12px; border-radius: 22px; background: radial-gradient(circle at 50% 55%, #fff3dc, #f3d9ae); touch-action: none; }
 .ck-stage[hidden] { display: none; }
+/* 📝 📋 주문서 (v469) — 손놀이 무대 위 한 문제 · 카드 모양은 낚시터·섬 문제 카드(lk-*)와 같다 */
+.ck-stage.is-quiz { display: grid; grid-template-rows: minmax(0, 1fr); align-items: center; overflow: auto; touch-action: pan-y; } /* 긴 문제는 손가락으로 굴린다 (Codex 318 P2 — 무대는 손놀이 때문에 touch-action: none) */
+.ck-qwrap { width: min(560px, 100%); max-height: 100%; }
+.ck-quiz { display: grid; gap: 10px; padding: 14px 16px; border-radius: 18px; background: #fffdf8; border: 3px solid #f0d9b5; box-shadow: 0 8px 20px rgba(80, 40, 0, 0.18); text-align: left; }
+.ck-quiz .lk-stage { font-weight: 800; color: #7a4a12; }
+.ck-qsay { margin: 0; font-size: 0.9rem; font-weight: 700; color: #8a6a3a; }
+.ck-qgo { justify-self: center; }
+/* ✨ 정성 가득 — 완성 카드 그림 둘레 반짝 (보상 없음 · 보는 재미) */
+.ck-dc.is-star { border: 3px solid #ffd43b; }
+.ck-dnew.is-star { color: #b7791f; }
+.ck-da { position: relative; }
+.ck-sparkle { position: absolute; inset: 0; pointer-events: none; }
+.ck-sparkle i { position: absolute; font-style: normal; font-size: 26px; animation: ck-twinkle 1.4s ease-in-out 3 both; } /* 세 번 반짝이고 멈춤(계속 도는 움직임은 요리 무대에서만) */
+.ck-sparkle i:nth-child(1) { left: 14%; top: 8%; }
+.ck-sparkle i:nth-child(2) { right: 12%; top: 22%; animation-delay: 0.45s; }
+.ck-sparkle i:nth-child(3) { left: 26%; bottom: 6%; animation-delay: 0.9s; }
+@keyframes ck-twinkle { 0% { opacity: 0.2; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0.9; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ck-sparkle i { animation: none; opacity: 0.9; } }
 .ck-sw { justify-self: start; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; }
 .ck-sw .ck-en { font-size: 1.2rem; padding: 4px 14px; }
 .ck-sv { position: relative; align-self: center; width: min(440px, 92%); aspect-ratio: 22 / 15; container-type: inline-size; }

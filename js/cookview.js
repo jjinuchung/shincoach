@@ -6,12 +6,17 @@
 // v465: 🧂 양념 접시(두 가지 · 요리가 다 익은 뒤 흔들어 뿌리기·꾹 짜기) · 요리 그림 img/cook/*.webp(위에 넣은 양념을 그려 준다) ·
 //       🌀 뒤죽박죽 요리 · 🍱 보관하기 → 위 [🍱 내 요리]에서 😋 먹기(톡톡 세 번) · 🤝 주기
 // v467: 🎣 내가 낚은 물고기(낚시터 그림 그대로 · 쓱 한 번 손질) · 🍜 라면(받아 둔 진짜 봉지 그림) · 📖 「🎣 생선 요리」·「🍜 라면」 쪽
+// v468: 🎵 주방 음악 — 창이 열린 동안 「보글보글 주방」(cookbgm.js) · 손놀이 중엔 다음 마디부터 신나게 · 위 🎵 단추로 끄고 켬
+// v469: 📝 요리 중 학습 문제 — 도구를 누르면 손놀이 앞에 📋 주문서(cookquiz.js · 그날 첫 요리 + 두 판에 한 번 · 하루 10문제) · 맞히면 ✨ 정성 가득
 // 규칙·자료는 cook.js(순수), 저장은 xp.cookDone·cookGive(저장된 프로필로 한 트랜잭션) — 이 파일은 그리고 잇기만.
 // 그림판은 처음 열 때 만들어 body에 붙인다(냉장고 fridgeview와 같은 꼴 · 🏠 집 창 위) · 닫으면 안을 비운다(v451에서 배운 것 — 숨은 채 남지 않게)
 // 움직임은 끝나면 멈춘다 — 불·거품만 요리하는 동안 돌고 무대를 비우면 사라진다
 import { BOARD_MAX, SEASON_MAX, BOX_MAX, FLAVORS, TOOLS, TOOL_IDS, CHOP_EN, RECIPES, ICE_COLOR, MESS_ID, MESS_KO, ingById, recipeById, prepOf, usableIngs, canUse, dishOf, dishImg, favFlavor, flavorOf, hintIng, cookOf, kitchenPlaced, seasonById, isSeason, splitIds, FISH_FORMS, fishFormsOf, fishBookKey, ramenBookKey, RAMEN_SNACK, dexOf, FISH_PRE } from './cook.js';
 import { ramenList, pairList, ramenInfo, ramenId, ramenSig } from './ramenlist.js'; // 🍜 받아 둔 라면 목록 (v467)
 import { bagUrl, syncRamen } from './ramen.js'; // 🍜 받아 둔 봉지 그림 (v467)
+import { cookMusicStart, cookMusicStop, toggleCookMusic, cookMusicOn, cookMusicAllowed, cookMusicWake } from './cookbgm.js'; // 🎵 주방 음악 (v468)
+import { cookQuizOpen, cookQuizClose, cookQuizTurn } from './cookquiz.js'; // 📝 요리 중 학습 문제 (v469)
+import { STAR_KO } from './cookq.js';
 import { drawFish } from './fishart.js'; // 🎣 낚시터 물고기 그림 (v467 — 같은 그림을 도마·요리 위에)
 import { softOf, speciesOf } from './fishing.js';
 import { cookDone, cookGive, cookKeep, cookEat, cookGiveBox, getProfileSnapshot, getPartner, onProfileReload, profileLoading } from './xp.js';
@@ -47,9 +52,9 @@ export const STIR_PATH_X = 3;
 const STIR_EPS = 1e-6;
 
 // phase: 'board' 도마 | 'cook' 손놀이 | 'done' 다 만듦 · board = [{ id, st }] (st: whole · half · piece · cracked · ready) · seas = 양념 접시 [id] (v465)
-// eat = 😋 먹는 중 { at, bites } (v465 — 🍱 내 요리 안)
+// eat = 😋 먹는 중 { at, bites } (v465 — 🍱 내 요리 안) · quiz = 📋 주문서를 보는 중 · star = 이번 판 문제를 맞힘(✨ 정성 가득 · v469)
 // seq: 열 때·요리마다 올림(닫은 뒤 늦게 끝난 일은 버린다) · gest = 무대 손놀이 하나 · drag = 재료 끌기 · stroke = 도마 긋기 · raf = 🧊 꾹 누르기 그림 틀(닫을 때 끊는다)
-const ui = { box: null, open: false, wired: false, seq: 0, phase: 'board', board: [], seas: [], tool: '', ids: [], dish: null, busy: false, lastFocus: null, onClose: null, sayT: 0, gest: null, drag: null, stroke: null, raf: 0, eat: null, boxFromDone: false };
+const ui = { box: null, open: false, wired: false, seq: 0, phase: 'board', board: [], seas: [], tool: '', ids: [], dish: null, busy: false, lastFocus: null, onClose: null, sayT: 0, gest: null, drag: null, stroke: null, raf: 0, eat: null, boxFromDone: false, quiz: false, star: false };
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function el(tag, cls, text) {
@@ -248,6 +253,7 @@ function ensureBox() {
     box.setAttribute('aria-label', '주방');
     box.innerHTML = '<div class="ck-card"><div class="ck-head"><span class="ck-title">🍳 주방</span>'
       + '<button type="button" class="btn ck-boxbtn">🍱 내 요리</button><button type="button" class="btn ck-bookbtn">📖 요리책</button>'
+      + '<button type="button" class="btn btn-icon ck-music" aria-pressed="true" aria-label="음악 끄기">🎵</button>'
       + '<button type="button" class="btn btn-icon ck-x" aria-label="닫기">✕</button></div>'
       + '<div class="ck-body"><div class="ck-strip" aria-label="재료"></div>'
       + `<div class="ck-main"><div class="ck-tools"></div><div class="ck-board"><span class="ck-en">${CHOP_EN}</span><span class="ck-bl">🔪 도마</span>`
@@ -260,6 +266,10 @@ function ensureBox() {
   }
   ui.box = box;
   $q('.ck-x').addEventListener('click', () => closeCook());
+  $q('.ck-music').addEventListener('click', () => { toggleCookMusic(); drawMusic(); });
+  // 🎵 주방을 누를 때마다 소리 장치를 깨운다(앱을 내렸다 돌아와 잠든 채여도 · Codex 316 P2) — 붙잡기 단계라 손놀이가 막아도 먼저
+  box.addEventListener('pointerdown', () => cookMusicWake(), true);
+  box.addEventListener('keydown', () => cookMusicWake(), true);
   $q('.ck-bookbtn').addEventListener('click', () => openBook());
   $q('.ck-boxbtn').addEventListener('click', () => openBox());
   wireStrip();
@@ -313,6 +323,18 @@ function focusOn(sel) {
   if (n) { try { n.focus({ preventScroll: true }); } catch { /* 옛 브라우저 */ } }
 }
 
+/** 🎵 단추 모양 (v468) — ⚙ 이벤트 배경음악을 끄면 단추도 숨긴다(섬·게임기와 같음) */
+function drawMusic() {
+  const b = $q('.ck-music');
+  const on = cookMusicOn();
+  b.hidden = !cookMusicAllowed();
+  b.textContent = on ? '🎵' : '🔇';
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', on ? '음악 끄기' : '음악 켜기');
+}
+/** 🎵 지금 장면 — 손놀이(굽기·끓이기·섞기·얼리기와 양념 넣기) 중이면 'cook' · 나머지(고르기·📋 주문서·완성·요리책·내 요리)는 'prep' */
+const musicProbe = () => (ui.open ? { scene: ui.phase === 'cook' && !ui.quiz ? 'cook' : 'prep' } : null); // 📋 주문서를 보는 동안은 고르기 장면 (v469)
+
 /** 🍳 주방 열기 — opts.onClose = 닫을 때 (집 화면이 초점을 돌려받는다) */
 export function openCook(opts = {}) {
   ensureBox();
@@ -332,6 +354,9 @@ export function openCook(opts = {}) {
   drawTools();
   drawBoard();
   drawPal();
+  cookQuizOpen(); // 📝 (v469) — 문제 원천을 뒤에서 불러 둔다
+  cookMusicStart(musicProbe); // 🎵 (v468) — [🍳 요리하기]를 누른 손길 안에서 소리 장치를 깨운다 · ⚙ 설정도 여기서 다시 읽는다
+  drawMusic(); // 그 다음에 단추(⚙ 배경음악을 껐으면 숨김)
   say('왼쪽 재료를 누르거나 도마로 끌어다 놓아요.');
   focusOn('.ck-x');
   // 🍜 라면 목록·봉지 받기 (v467 — 10분에 한 번까지) · 새로 받았으면 재료 줄만 다시(도마·초점은 그대로)
@@ -355,6 +380,10 @@ export function openCook(opts = {}) {
 export function closeCook() {
   if (!ui.open) return;
   ui.open = false;
+  cookMusicStop(); // 🎵 (v468)
+  cookQuizClose(); // 📝 (v469)
+  ui.quiz = false;
+  ui.star = false;
   ui.seq += 1;
   ui.busy = false;
   ui.gest = null;
@@ -617,7 +646,7 @@ function onTool(t) {
   const i = ui.board.findIndex((x) => !ready(x));
   if (i >= 0) {
     const it = ui.board[i];
-    say(prepOf(it.id) === 'crack' ? '🥚 달걀을 먼저 톡 눌러 깨요!' : `${named(it.id)}${eul(ing(it.id).ko)} 먼저 쓱 그어 잘라요!`);
+    say(prepOf(it.id) === 'crack' ? '🥚 달걀을 먼저 톡 눌러 깨요!' : prepOf(it.id) === 'gut' ? `${named(it.id)}${eul(ing(it.id).ko)} 먼저 쓱 그어 손질해요!` : `${named(it.id)}${eul(ing(it.id).ko)} 먼저 쓱 그어 잘라요!`);
     const n = $q(`.ck-slot[data-i="${i}"] .ck-it`);
     if (n) { n.classList.remove('is-wig'); void n.offsetWidth; n.classList.add('is-wig'); }
     return;
@@ -775,6 +804,24 @@ async function cook(tool) {
   ui.tool = tool;
   ui.ids = ids;
   $q('.ck-tools').classList.remove('is-ready');
+  const alive = () => ui.open && ui.seq === seq && ui.phase === 'cook';
+  // 📝 📋 주문서 (v469) — 차례면 손놀이 앞에 한 문제(틀려도 요리는 그대로 · 맞히면 ✨ 정성 가득) · 차례가 아니면 바로 손놀이
+  ui.star = false;
+  let quizAsked = false;
+  say(''); // 「준비 끝! 도구를 골라요」가 주문서 아래에 남지 않게
+  {
+    const st0 = $q('.ck-stage');
+    st0.className = 'ck-stage is-quiz';
+    st0.innerHTML = '<div class="ck-qwrap"></div>';
+    st0.hidden = false;
+    ui.quiz = true;
+    let r = { asked: false, ok: false };
+    try { r = await cookQuizTurn($q('.ck-qwrap'), alive); } catch { r = { asked: false, ok: false }; }
+    if (!alive()) return; // 늦게 끝난 옛 판이 새로 연 주방의 주문서 표시를 끄지 않게 (Codex 318 P3 — 닫을 때 closeCook이 끈다)
+    ui.quiz = false;
+    ui.star = !!(r.asked && r.ok);
+    quizAsked = !!r.asked;
+  }
   const T = TOOLS[tool];
   const extra = tool === 'pot' ? '<span class="ck-bub" style="left:30%"></span><span class="ck-bub" style="left:52%;animation-delay:.3s"></span><span class="ck-bub" style="left:68%;animation-delay:.6s"></span>'
     : tool === 'pan' ? '<span class="ck-sz" style="left:16%;top:16%">지글</span><span class="ck-sz" style="right:22%;top:8%;animation-delay:.35s">지글</span>' : '';
@@ -787,9 +834,9 @@ async function cook(tool) {
     + '<p class="ck-guide" aria-live="polite"></p><div class="ck-bar"><i></i></div><span class="ck-spoon" hidden>🥄</span>';
   st.hidden = false;
   say('');
+  if (quizAsked) { st.setAttribute('tabindex', '-1'); st.setAttribute('aria-label', '요리 무대'); try { st.focus({ preventScroll: true }); } catch { /* 옛 브라우저 */ } } // 주문서 단추가 사라진 뒤 초점은 무대로 (Codex 318 P3)
   const sv = $q('.ck-sv');
   const sf = $q('.ck-sf');
-  const alive = () => ui.open && ui.seq === seq && ui.phase === 'cook';
   if (tool === 'pan') {
     sv.classList.add('is-hot'); guide('지글지글… 기다려요'); await fill(COOK_MS.sizzle); if (!alive()) return;
     sv.classList.add('is-askup'); guide('위로 쓱! 뒤집어요'); setBar(0); await waitSwipe(-1); if (!alive()) return;
@@ -848,12 +895,13 @@ async function finish(seq, tool, ids) {
   const fl = flavorOf(dish.fl);
   const note = dish.kind === 'mess' ? `<p class="ck-dnew is-mess">${isNew ? '📖 요리책 숨은 칸에 실렸어요!' : '앗, 뒤죽박죽!'}</p>`
     : isNew ? '<p class="ck-dnew">📖 요리책에 새로 실렸어요!</p>' : dish.kind === 'mix' ? '<p class="ck-dnew is-mix">새로운 맛! 나만의 요리예요</p>' : '';
+  const star = ui.star; // ✨ 정성 가득 (v469 — 주문서를 맞힌 판 · 보상은 없음)
   const d = $q('.ck-done');
-  d.innerHTML = `<div class="ck-dc${dish.kind === 'mess' ? ' is-mess' : ''}"><div class="ck-da">${dishPicHtml(dish)}</div><p class="ck-dn">${esc(dish.ko)}</p>${note}`
+  d.innerHTML = `<div class="ck-dc${dish.kind === 'mess' ? ' is-mess' : ''}${star ? ' is-star' : ''}"><div class="ck-da">${dishPicHtml(dish)}${star ? '<span class="ck-sparkle" aria-hidden="true"><i>✨</i><i>✨</i><i>✨</i></span>' : ''}</div><p class="ck-dn">${esc(dish.ko)}</p>${star ? `<p class="ck-dnew is-star">${STAR_KO} 요리!</p>` : ''}${note}`
     + `<p class="ck-dfl">${fl.emoji} ${fl.ko}</p><div class="ck-db">${doneButtons()}</div></div>`;
   d.hidden = false;
   sound(dish.kind === 'mess' ? 'boom' : isNew ? 'ding' : 'success');
-  say(why || doneLine(dish));
+  say(why || (star && dish.kind !== 'mess' ? `${STAR_KO} ${doneLine(dish)}` : doneLine(dish)));
   focusOn(pid ? '[data-do="give"]' : '[data-do="keep"]');
 }
 
