@@ -1047,7 +1047,7 @@ export function guestHere() {
 export function gameEnd(roomId, u, gameId, score, sec = 0, land = null) {
   return houseDo((p) => gameEndRule(p, roomId, u, gameId, score, Date.now(), sec, land));
 }
-/** 🌀 쏙쏙 땅마다 진행 { 땅 id: 0 · 1 끝까지 · 2 🏅 } (v440 — 게임 카드 🆕 · 이번 판 땅 고르기용 · 지금 프로필) */
+/** 🌀 쏙쏙 땅마다 진행 { 땅 id: 0 · 1 끝까지 · 2 🏅 · 3 🥈 · 4 🥇 } (v440 — 게임 카드 🆕 · 이번 판 땅 고르기용 · v464 이번 판 보스 단계 · 지금 프로필) */
 export function ssokLandsNow() {
   return ssokProgress(playOf(profile && profile.homePlay).best);
 }

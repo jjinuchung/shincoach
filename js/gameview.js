@@ -22,7 +22,7 @@ import { runSort, sortReady, SORT_FEW } from './gamesort.js'; // 🔀 타입 나
 import { runDiff } from './gamediff.js'; // 🔍 우리 집 다른 그림 찾기 (v345)
 import { runSimon, simonPick, SIMON_PADS, STAND_IN } from './gamesimon.js'; // 🧠 포켓몬 따라 하기 (v346)
 import { runSsok, SSOK_ART, ssokFriendPick, FRIEND_MAX } from './gamessok.js'; // 🌀 쏙쏙! 파트너 모험 (v373)
-import { ssokWorld, ssokPickLand, ssokTurn, ssokFresh, ssokDayDelta, ssokEndLine } from './ssokworld.js'; // 🌀 쏙쏙 여섯 땅 (v440 · 순수)
+import { ssokWorld, ssokPickLand, ssokTurn, ssokFresh, ssokDayDelta, ssokEndLine, ssokTier } from './ssokworld.js'; // 🌀 쏙쏙 여섯 땅 (v440 · 순수) · 🥈🥇 보스 단계(v464)
 import { MON_TYPES } from './montypes.js'; // 🔀 타입 (대여행 때 PokeAPI에서 받은 표 · 순수)
 import { PAINT_BASE, paintById } from './house.js'; // 🔍 진우 방 벽지·바닥 색 (순수)
 import { animUrl, ensureAnim } from './sprite.js';
@@ -294,12 +294,14 @@ export function recordText(g) {
  * 🌀 쏙쏙 준비 — 이번 판 🔒 우리 속 친구 셋을 고르고 그림을 미리 받는다(못 받으면 🐾 — 판은 그대로) · 도감과는 상관없다
  * 🌀 이번 판 땅 (v440 — 판을 쓰기 전) — 안 가 본 열린 땅 먼저 · 다 가 봤으면 날짜 + 오늘 쓴 게임 판 수로 돌아가며(새로 저장하지 않는다) ·
  *   친구는 그 땅 타입을 먼저(바다 = 물) · world는 run에 { ...prep }으로 실려 간다
+ * 🥈🥇 보스 단계 (v464) — 그 땅 진행으로(ssokTier — 🏅면 🥈 은 보스 · 🥈 뒤로는 🥇 금 보스) · tier도 run에 실려 간다
  */
 async function ssokPrep() {
-  const W = ssokWorld(ssokPickLand(ssokLandsNow(), ssokTurn(clockDay(), Number((todayDaily() || {}).gamePlays) || 0)));
+  const lands = ssokLandsNow();
+  const W = ssokWorld(ssokPickLand(lands, ssokTurn(clockDay(), Number((todayDaily() || {}).gamePlays) || 0)));
   const friends = ssokFriendPick(Math.random, FRIEND_MAX, W.friendIds);
   const art = await artFor([SSOK_ART.volt, SSOK_ART.bird, ...friends.map((f) => f.id)]);
-  return { art, friends: friends.map((f) => ({ ...f, art: art[f.id] || null })), world: W.id };
+  return { art, friends: friends.map((f) => ({ ...f, art: art[f.id] || null })), world: W.id, tier: ssokTier(lands[W.id]) };
 }
 
 /** 그림 미리 받기 — ART_WAIT_MS까지만 기다리고, 그때까지 받은 것만 쓴다 */
@@ -572,9 +574,9 @@ async function startRound(id) {
     else sum.why = (end && end.why) || 'save';
     if (id === 'ssok' && !(end && end.ok)) res.line = ''; // 🌀 저장 안 된 판(드묾 — 게임기를 다른 창에서 치움·저장 실패)엔 🏅·열림 줄을 안 보인다(최고 기록 줄과 같게)
     if (id === 'ssok' && end && end.ok) { // 🌀 쏙쏙 (v440) — 끝까지 한 판만 📤 하루 기록에(판을 쓴 날 · 진행이 저장된 판만) · 이 판으로 새로 열린 땅은 끝 화면 한 줄에
-      const dd = ssokDayDelta(res.land);
+      const dd = ssokDayDelta(res.land, t0, res.bout); // 🤖 보스 싸움 한 줄 — 판 시작 시각 · 단계·끝·싸운 초·남은 ❤️ (v464)
       if (dd) { try { const d = await applyDailyDelta(day, dd); if (d) adoptDaily(d); } catch { /* 📤 한 판만 빠진다 */ } }
-      if (end.land && end.land.opened) res.line = ssokEndLine(res.world, res.win, end.land.opened);
+      if (end.land && end.land.opened) res.line = ssokEndLine(res.world, res.win, end.land.opened, res.tier);
     }
     if (!live()) return;
     ui.busy = false;

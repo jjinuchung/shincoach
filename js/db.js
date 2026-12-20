@@ -593,7 +593,8 @@ const DAILY_FLAGS = ['goalRewarded', 'hpMissed', 'reviewGolden', 'essayDone'];
 // 🎣 fishMathKeys: 낚시터에서 낸 「이미 배운 수학」 문제 한 줄씩 '칸|맞음 0·1|시각' (v377 — 칸별 맞힘을 📤에 · 합집합이라 두 기기가 같은 줄을 두 번 세지 않는다)
 // 🔁 fishRedoKeys: 다시 풀기 한 줄씩 '칸|차례 1·2|맞음|시각' (v387 — 다음 낚시 날 몫·「거듭 틀린 칸」을 이것으로) · 🎚️ fishSteps: 그날 과목 단계 'english:1'·'top:english' (그날 처음 열 때 한 번 적음) ·
 //   🔁 fishRedoWait: 틀린 배운 칸 '칸|단계|문제 글 지문|시각' (Codex 190차 — 다시 열거나 다음 날에도 같은 단계·다른 문제로)
-// 🌀 ssokLands·ssokMedals: 그날 끝까지 한 땅 · 🏅 받은 땅 id (v440, ssokworld.ssokDayDelta — 📤 「다녀온 땅 · 🏅」 · 합집합이라 두 판·두 기기가 같은 땅을 두 번 적지 않는다)
+// 🌀 ssokLands·ssokMedals: 그날 끝까지 한 땅 · 🏅 받은 땅 id (v440, ssokworld.ssokDayDelta — 📤 「다녀온 땅 · 🏅」 · 합집합이라 두 판·두 기기가 같은 땅을 두 번 적지 않는다) ·
+//   ssokBouts: 🤖 보스 싸움 한 판마다 '땅@시작 시각:단계끝:초:남은 ❤️:처음 ❤️' (v464 · 시작 시각이 판마다 달라 합쳐도 같은 판은 한 번)
 // 🎮 gameRounds: 판마다 한 줄 '게임@시작 시각:e·q' (v444, gameday.gameDayDelta — 📤 「🎮 게임별」 · 시작 시각이 판마다 달라 두 기기를 합쳐도 같은 판은 한 번)
 const DAILY_LISTS = ['reviewStoneKeys', 'favExtraKeys', 'speakFirstKeys', ...SSOK_DAY_LISTS, ...GAME_DAY_LISTS, 'useSlots', 'essaySayKeys', 'fishMathKeys', 'fishRedoKeys', 'fishSteps', 'fishRedoWait', ...SUN_DAY_LISTS, ...ONE_DAY_LISTS, ...KOR_DAY_LISTS, ...PUZZLE_DAY_LISTS];
 

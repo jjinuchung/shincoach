@@ -6,7 +6,7 @@
 // 저장: profile.homePlay = { days: { 기기 id: 마지막으로 💗를 받은 날 번호 }, bond: { 포켓몬 id: 💗 }, best?: { 게임 id: 최고 점수 } }
 //  · 🎮 미니 게임(v307 — minigame.js)의 최고 기록은 best — 늘기만 한다(병합은 칸마다 큰 쪽) · 한 번도 안 했으면 칸이 없다
 //  · ⏱️ 다 맞추면 끝나는 게임(v339 🖼️ 그림 맞추기 — GAMES clock)의 최고 기록은 fast: { 게임 id: 가장 빠른 초 } — 줄기만 한다(병합은 칸마다 작은 쪽) · 끝까지 한 판만
-//  · 🌀 쏙쏙 여섯 땅(v440 — ssokworld.js)의 진행도 best 안 열쇠로: 'ssok' + 땅 id(1 끝까지 · 2 🏅) · 'ssokv' 표지 — 새 칸(homePlay.ssok 같은)은
+//  · 🌀 쏙쏙 여섯 땅(v440 — ssokworld.js)의 진행도 best 안 열쇠로: 'ssok' + 땅 id(1 끝까지 · 2 🏅 · v464부터 3 🥈 · 4 🥇) · 'ssokv' 표지 — 새 칸(homePlay.ssok 같은)은
 //    playOf가 버려서 둘 데가 best뿐이다 · 늘기만 하고 병합은 큰 쪽이라 그대로 맞는다
 //  · 날은 트랜잭션 안의 시각으로 센다 · 지난 날보다 **뒤인 날**에만 준다(시계를 되돌려도 또 받지 않게 — 기록은 늘 큰 쪽)
 //  · 💗는 늘기만 한다 — 병합은 칸마다 큰 쪽(두 창·옛 백업을 합쳐도 늘어나지 않는다)
@@ -294,7 +294,7 @@ export function playRule(profile, roomId, u, now) {
  * 판은 시작할 때 이미 썼다(gameview — daily gamePlays) · 점수는 게임이 센 것(0 ~ SCORE_MAX로 자름 — 💰·스톤과 안 이어진다)
  * why: playRule과 같고 + 'game' 모르는 게임 · 최고 점수는 늘기만 한다(파트너가 없어도 적는다)
  * sec = ⏱️ 다 맞추는 데 걸린 초(v339 🖼️ 그림 맞추기 — 끝까지 한 판만 · 없으면 0) — 가장 빠른 시간은 줄기만 한다
- * land = 🌀 쏙쏙 땅 결과(v440 — { id, v: 1 끝까지 · 2 🏅 } · ✕로 판 도중 그만두면 null) — 쏙쏙 판만 진행을 적는다(같은 트랜잭션 · 저장된 프로필로 다시 셈)
+ * land = 🌀 쏙쏙 땅 결과(v440 — { id, v: 1 끝까지 · 2 🏅 · 3 🥈 · 4 🥇(v464 보스 단계) } · ✕로 판 도중 그만두면 null) — 쏙쏙 판만 진행을 적는다(같은 트랜잭션 · 저장된 프로필로 다시 셈)
  * → { ...playRule 결과, best, prevBest, newBest, fast, prevFast, newFast, land? }  (land = 쏙쏙 판이면 { id, prev, now, opened } | null)
  */
 export function gameEndRule(profile, roomId, u, gameId, score, now, sec = 0, land = null) {

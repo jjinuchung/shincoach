@@ -5140,8 +5140,25 @@ button.kor-pline:focus-visible, .kor-pline-chip:focus-visible { outline: 3px sol
 .gs-flame.is-on .gs-fl-slit, .gs-flame.is-dim .gs-fl-slit, .gs-flame.is-warm .gs-fl-slit { stroke: #ff922b; }
 .gs-flame.is-out .gs-fl-steam { opacity: 0; animation: gs-steam 0.7s ease-out; }
 @keyframes gs-steam { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-10%); } }
+/* 🥈🥇 강해진 보스 (v464) — 은빛·금빛 테두리(그림에만 · 💢 빨간 빛은 보스 칸에 따로) · 머리 위 메달(이기면 받는 것) · 쓰러지거나 날아가면 메달도 숨김 */
+.gs-boss.is-tier-2 svg { filter: drop-shadow(0 0 1.5px #f8f9fa) drop-shadow(0 0 4px #ced4da); }
+.gs-boss.is-tier-3 svg { filter: drop-shadow(0 0 1.5px #fff3bf) drop-shadow(0 0 5px #fab005); }
+.gs-boss.is-tier-2::before, .gs-boss.is-tier-3::before { position: absolute; right: 2%; top: -14%; font-size: 1.1rem; line-height: 1; }
+.gs-boss.is-tier-2::before { content: '🥈'; }
+.gs-boss.is-tier-3::before { content: '🥇'; }
+.gs-boss.is-down::before, .gs-boss.is-flee::before { visibility: hidden; }
+/* 🛸 노림 (v464) — 보스가 빨갛게 빛나고, 노린 높이에 싸움터를 가로지르는 빨간 점선(보스 쪽 끝 🎯) → 0.5초 뒤 그 높이로 노림탄 · 노림탄은 돌지 않는다 */
+.gs-boss.is-aiming svg { filter: drop-shadow(0 0 2px #ff2d2d) drop-shadow(0 0 7px rgba(255, 45, 45, 0.9)); }
+.gs-aim-warn { position: absolute; border-top: 2px dashed #ff2d2d; pointer-events: none; animation: gs-aim 0.25s steps(2, jump-none) infinite; }
+.gs-aim-warn::after { content: '🎯'; position: absolute; right: 0; top: -0.62rem; font-size: 1rem; line-height: 1; }
+@keyframes gs-aim { from { opacity: 1; } to { opacity: 0.35; } }
+.gs-roller.is-aim > * { animation: none; }
+/* 맞은 번쩍임 — 은빛·금빛·노리는 빛 규칙이 .gs-boss.is-hit svg의 brightness를 덮어 은·금 보스는 맞아도 안 번쩍였다(🔍 Codex 306차 P3) → 빛과 함께 다시 적는다(노리는 빛이 맨 뒤) */
+.gs-boss.is-tier-2.is-hit svg { filter: brightness(1.6) drop-shadow(0 0 1.5px #f8f9fa) drop-shadow(0 0 4px #ced4da); }
+.gs-boss.is-tier-3.is-hit svg { filter: brightness(1.6) drop-shadow(0 0 1.5px #fff3bf) drop-shadow(0 0 5px #fab005); }
+.gs-boss.is-aiming.is-hit svg { filter: brightness(1.6) drop-shadow(0 0 2px #ff2d2d) drop-shadow(0 0 7px rgba(255, 45, 45, 0.9)); }
 @media (prefers-reduced-motion: reduce) {
-  .gs-me-ball svg, .gs-pal > *, .gs-me.is-puff .ga-me-in, .gs-wind path, .gs-drone svg, .gs-roller > *, .gs-shot svg, .gs-lost svg, .gs-mecha.is-pull svg, .gs-drone.is-pull svg, .gs-flame.is-out .gs-fl-steam, .gs-boss.is-angry::after, .gs-hearts.is-lost { animation: none; }
+  .gs-me-ball svg, .gs-pal > *, .gs-me.is-puff .ga-me-in, .gs-wind path, .gs-drone svg, .gs-roller > *, .gs-shot svg, .gs-lost svg, .gs-mecha.is-pull svg, .gs-drone.is-pull svg, .gs-flame.is-out .gs-fl-steam, .gs-boss.is-angry::after, .gs-hearts.is-lost, .gs-aim-warn { animation: none; }
   .gs-me.is-grace { animation: none; opacity: 0.55; } /* 깜빡이지 않고 흐리게만 */
 }
 

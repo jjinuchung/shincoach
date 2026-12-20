@@ -362,7 +362,7 @@ test('🔓 진행 (v440): 처음엔 풀밭만 · 옛 쏙쏙 기록이 있으면 
   assert.deepEqual([0, 1, 2, 3].map((n) => ssokPickLand(two, n)), ['fire', 'fire', 'fire', 'fire']);
   assert.equal(ssokPickLand(both, -1), 'grass');
   assert.equal(ssokPickLand(both, NaN), 'grass');
-  assert.deepEqual(ssokProgress({ ssokgrass: 7, ssoksea: '2' }), { grass: 2, sea: 0, fire: 0 });
+  assert.deepEqual(ssokProgress({ ssokgrass: 7, ssoksea: '2' }), { grass: 4, sea: 0, fire: 0 }, 'v464 — 끝은 4(🥇 금 보스를 이김)');
   assert.deepEqual(ssokProgress({ ssokgrass: 1.5, ssoksea: -1 }), { grass: 0, sea: 0, fire: 0 });
   assert.deepEqual(ssokOpen({ grass: 0, sea: 2 }), ['grass'], '앞 땅을 안 했으면 뒤 땅은 안 열림');
   assert.equal(ssokTurn('2026-11-26', 3), Math.floor(Date.UTC(2026, 10, 26) / 864e5) + 3);
@@ -384,7 +384,7 @@ test('🔓 진행 적기 ssokLandRule (v440): 옛 기록을 풀밭 열쇠로 옮
   assert.deepEqual(r.land, { id: 'grass', prev: 1, now: 2, opened: null });
   r = ssokLandRule(r.best, { id: 'grass', v: 1 });
   assert.ok(!r.changed && r.best.ssokgrass === 2, '늘기만 한다');
-  for (const bad of [{ id: 'moon', v: 2 }, { id: 'sea', v: 3 }, { id: 'sea', v: '2' }, 'sea', 7]) {
+  for (const bad of [{ id: 'moon', v: 2 }, { id: 'sea', v: 5 }, { id: 'sea', v: 0 }, { id: 'sea', v: 2.5 }, { id: 'sea', v: '2' }, 'sea', 7]) { // v464 — 3 🥈·4 🥇는 맞는 값(ssok464)
     const x = ssokLandRule({ [SSOK_MARK]: 1 }, bad);
     assert.deepEqual([x.changed, x.land, x.best], [false, null, { [SSOK_MARK]: 1 }], JSON.stringify(bad));
   }
@@ -501,7 +501,7 @@ test('📤 하루 칸 (v440): 끝까지 한 판·🏅 판(더하기·백업은 �
   assert.equal(ssokDayLine(e), '');
   assert.equal(ssokDayLine({ ssokPlays: '3', ssokLands: 'sea' }), '');
   assert.equal(ssokDayLine({ ssokPlays: 1, ssokLands: ['moon', 'sea'] }), '🌀 쏙쏙 1판(🏅 0) · 다녀온 땅 🌊');
-  assert.deepEqual([...SSOK_DAILY, ...SSOK_DAY_LISTS], ['ssokPlays', 'ssokWins', 'ssokLands', 'ssokMedals']);
+  assert.deepEqual([...SSOK_DAILY, ...SSOK_DAY_LISTS], ['ssokPlays', 'ssokWins', 'ssokLands', 'ssokMedals', 'ssokBouts'], 'v464 — 🤖 보스 싸움 한 줄(ssok464)');
   const days = [{ ...d, gamePlays: 4 }, { ...emptyDaily('2026-11-25'), gamePlays: 2 }];
   const txt = usageFiles(days, D, PLACES)[0].text;
   assert.ok(txt.includes('🎮 게임 4판 · 🌀 쏙쏙 3판(🏅 2) · 다녀온 땅 🌿🌊 · 🏅 🌊'), txt.split('\n').find((l) => l.startsWith('- 11-26')));
@@ -698,11 +698,11 @@ test('🔗 잇기 (v440): sw 목록 · 판 번호 · 게임기가 땅을 prep으
   assert.ok(swv >= 440 && swv === apv, `판 ${swv} · ${apv}`);
   const gv = read('js/gameview.js');
   assert.equal((gv.match(/await claimDailyCount\(/g) || []).length, 1);
-  assert.match(gv, /async function ssokPrep\(\) \{\n\s+const W = ssokWorld\(ssokPickLand\(ssokLandsNow\(\), ssokTurn\(clockDay\(\), Number\(\(todayDaily\(\) \|\| \{\}\)\.gamePlays\) \|\| 0\)\)\);\n\s+const friends = ssokFriendPick\(Math\.random, FRIEND_MAX, W\.friendIds\);/, '땅 고르기 = 날짜 + 오늘 판 수 · 친구는 그 땅 타입 먼저');
+  assert.match(gv, /async function ssokPrep\(\) \{\n\s+const lands = ssokLandsNow\(\);\n\s+const W = ssokWorld\(ssokPickLand\(lands, ssokTurn\(clockDay\(\), Number\(\(todayDaily\(\) \|\| \{\}\)\.gamePlays\) \|\| 0\)\)\);\n\s+const friends = ssokFriendPick\(Math\.random, FRIEND_MAX, W\.friendIds\);/, '땅 고르기 = 날짜 + 오늘 판 수 · 친구는 그 땅 타입 먼저 (v464 — 진행은 한 번 읽어 단계에도)');
   assert.match(gv, /else sum\.why = \(end && end\.why\) \|\| 'save';\n\s+if \(id === 'ssok' && !\(end && end\.ok\)\) res\.line = '';/, '저장 안 된 판엔 🏅·열림 줄 없음');
-  assert.ok(gv.includes("return { art, friends: friends.map((f) => ({ ...f, art: art[f.id] || null })), world: W.id };"));
+  assert.ok(gv.includes("return { art, friends: friends.map((f) => ({ ...f, art: art[f.id] || null })), world: W.id, tier: ssokTier(lands[W.id]) };"), 'v464 — 보스 단계도 prep으로');
   assert.match(gv, /if \(rec\.easy\) txt\.appendChild\(el\('span', 'gm-game-easy', rec\.easy\)\);[^\n]*\n\s+if \(g\.id === 'ssok'\) \{ const fresh = ssokFresh\(ssokLandsNow\(\)\); if \(fresh\) txt\.appendChild\(el\('span', 'gm-game-new', fresh\)\); \}/);
-  assert.match(gv, /if \(id === 'ssok' && end && end\.ok\) \{[^\n]*\n\s+const dd = ssokDayDelta\(res\.land\);\n\s+if \(dd\) \{ try \{ const d = await applyDailyDelta\(day, dd\); if \(d\) adoptDaily\(d\); \} catch \{[^\n]*\n\s+if \(end\.land && end\.land\.opened\) res\.line = ssokEndLine\(res\.world, res\.win, end\.land\.opened\);\n\s+\}\n\s+if \(!live\(\)\) return;/);
+  assert.match(gv, /if \(id === 'ssok' && end && end\.ok\) \{[^\n]*\n\s+const dd = ssokDayDelta\(res\.land, t0, res\.bout\);[^\n]*\n\s+if \(dd\) \{ try \{ const d = await applyDailyDelta\(day, dd\); if \(d\) adoptDaily\(d\); \} catch \{[^\n]*\n\s+if \(end\.land && end\.land\.opened\) res\.line = ssokEndLine\(res\.world, res\.win, end\.land\.opened, res\.tier\);\n\s+\}\n\s+if \(!live\(\)\) return;/, 'v464 — 보스 싸움 한 줄 · 단계 메달');
   assert.ok(read('js/xp.js').includes('return houseDo((p) => gameEndRule(p, roomId, u, gameId, score, Date.now(), sec, land));'));
   const css = read('css/style.css');
   assert.match(css, /\.gs-field\.is-w-sea \{ background-color: #a5d8ff; background-image: linear-gradient\(180deg, #3d8fe0 0%/);
