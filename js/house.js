@@ -36,7 +36,7 @@
 //  · 음식은 가방(profile.items['food_…']) · 넣은 자리는 house.fridge { 칸: 음식 } — houseOf가 fridgeCopy로 고쳐 함께 싣는다(집 규칙이 저장해도 안 사라지게)
 //  · 🥕 사기는 🧊 냉장고를 가져야(서랍에 있어도) · 실마다 칸 수까지 · 넣기·꺼내기는 놓인 냉장고가 있어야(어느 층이든 · 안은 하나)
 
-import { foodById, slotZone, fridgeCopy, foodTray, zoneOwned, foodOwned, CAP as FOOD_CAP } from './food.js'; // 🧊 음식 자료 (순수 — food.js는 아무것도 import하지 않는다)
+import { foodById, spiceById, slotZone, fridgeCopy, foodTray, zoneOwned, foodOwned, CAP as FOOD_CAP } from './food.js'; // 🧊 음식 자료 (순수 — food.js는 아무것도 import하지 않는다)
 
 /** 방 크기 — 바닥 W × H칸, 벽 WALL칸 */
 export const ROOM = { W: 8, H: 6, WALL: 8 };
@@ -732,5 +732,30 @@ export function foodDropRule(profile, id) {
   if (!(foodTray(profile.items, h.fridge || {})[id] > 0)) return { ok: false, why: 'none' };
   const left = foodOwned(profile.items, id) - 1;
   if (left > 0) profile.items[id] = left; else delete profile.items[id];
+  return { ok: true };
+}
+
+/**
+ * 🧂 양념 살 수 있나 (순수 · v465) — 마트 화면과 사기 규칙이 같은 판정을 쓴다 · 한 번 사면 계속(하나만)
+ * why: 'unknown' 파는 양념이 아님 · 'gift' 이사 선물 전 · 'nokitchen' 🍳 조리대가 없음(서랍에 있으면 됨 — 양념은 조리대 양념 선반에) ·
+ *      'have' 벌써 있음 · 'short' 코인이 모자람(shortCoins)
+ */
+export function spiceBuyCheck(profile, id) {
+  const s = spiceById(id);
+  if (!s) return { ok: false, why: 'unknown' };
+  if (!houseOf(profile).started) return { ok: false, why: 'gift' };
+  if (ownedOf(profile, KITCHEN_ID) < 1) return { ok: false, why: 'nokitchen' };
+  if (ownedOf(profile, id) > 0) return { ok: false, why: 'have' };
+  const shortCoins = Math.max(0, s.price - (Number(profile && profile.coins) || 0));
+  if (shortCoins > 0) return { ok: false, why: 'short', shortCoins };
+  return { ok: true };
+}
+
+/** 🧂 양념 사기 (v465) — 💰만 (저장된 가방으로 판정) · 가방에 하나 · 되팔지 않는다 · 안 되면 판정 그대로 */
+export function spiceBuyRule(profile, id) {
+  const c = spiceBuyCheck(profile, id);
+  if (!c.ok) return c;
+  profile.coins = (Number(profile.coins) || 0) - spiceById(id).price;
+  profile.items[id] = 1;
   return { ok: true };
 }

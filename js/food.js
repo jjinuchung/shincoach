@@ -29,6 +29,27 @@ export const FOODS = [
 export const ZONE_KO = { cold: '냉장실', frozen: '냉동실' };
 
 /**
+ * 🧂 양념 열 가지 (v465 · 2026-12-20 진우 「양념·소스도 넣고 싶다」 → 아버님 「추천대로」)
+ * 🥕 마트에서 💰로 산다 · **한 번 사면 계속**(줄지 않음 · 하나만 산다) · 냉장고 칸을 안 쓴다(🍳 조리대 양념 선반 — 조리대가 있어야 산다)
+ * id · 그림 글자(없으면 '' — 소스는 맞는 Emoji가 없어 화면엔 그림 파일 img/cook/sp_*.webp) · 이름 · 값 · act(shake 흔들어 뿌리기 | squeeze 꾹 짜기) · 맛 · 뿌린·짠 색
+ * 가진 양념 = profile.items['spice_…'] — 음식과 같은 가방(코인과 같은 쪽) · ITEMS 등록부(items.js)에는 넣지 않는다(음식과 같은 길)
+ */
+export const SPICES = [
+  ['garlic', '🧄', '마늘', 100, 'shake', 'savory', '#f1e3b8'], ['chili', '🌶️', '고춧가루', 100, 'shake', 'spicy', '#d9342b'],
+  ['mint', '🌿', '민트', 100, 'shake', 'cool', '#37b24d'], ['curry', '🍛', '카레 가루', 100, 'shake', 'salty', '#e8a317'],
+  ['ketchup', '', '케첩', 150, 'squeeze', 'sour', '#d62828'], ['mayo', '', '마요네즈', 150, 'squeeze', 'savory', '#fff1bf'],
+  ['soy', '', '간장', 150, 'squeeze', 'salty', '#4a2a14'], ['gochujang', '', '고추장', 150, 'squeeze', 'spicy', '#b42318'],
+  ['choco', '🍫', '초코 시럽', 150, 'squeeze', 'sweet', '#5b3418'], ['lemon', '🍋', '레몬즙', 150, 'squeeze', 'sour', '#ffe066'],
+].map(([id, emoji, ko, price, act, fl, c]) => ({ id: `spice_${id}`, emoji, ko, price, act, fl, c, img: `img/cook/sp_${id}.webp` }));
+
+const SPICE_BY = {};
+for (const s of SPICES) SPICE_BY[s.id] = s;
+/** 양념 정의 (없으면 null) */
+export function spiceById(id) {
+  return typeof id === 'string' && Object.prototype.hasOwnProperty.call(SPICE_BY, id) ? SPICE_BY[id] : null;
+}
+
+/**
  * 냉장고 안 칸 — 줄마다 [열쇠 머리, 칸 수(, 이름표)] · 칸 열쇠 = `${머리}:${차례}` (예: 'c:s1:0')
  * 냉장실: 선반 셋(4칸씩) · 채소·과일 칸(4) · 문 칸 셋(2칸씩) = 22 / 냉동실: 위 선반(4) · 서랍 둘(3칸씩) · 왼쪽·오른쪽 문 칸 둘씩(2칸씩) = 18
  */

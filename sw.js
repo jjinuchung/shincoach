@@ -1,7 +1,7 @@
 // 서비스워커: 앱 셸(HTML/CSS/JS/아이콘)을 버전별로 통째로 캐시 → 오프라인 실행 + 홈 화면 설치
 // ★ 코드를 수정해 배포할 때마다 CACHE_VERSION을 올릴 것 (안 올리면 기기에 예전 코드가 남음)
 // 전략: 앱 셸은 cache-first (한 버전의 파일이 항상 함께 제공되어 새 HTML + 옛 JS 섞임 방지)
-const CACHE_VERSION = 'v464';
+const CACHE_VERSION = 'v465';
 const CACHE_PREFIX = 'shincoach-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const APP_SHELL = [
@@ -170,6 +170,68 @@ const APP_SHELL = [
   './js/fridgeview.js', // 🧊 냉장고 화면 (v436)
   './js/cook.js', // 🍳 주방 요리 자료·규칙 (v452)
   './js/cookview.js', // 🍳 주방 화면 (v452)
+  // 🍳 요리 그림 (v465 — 아버님 계정 Codex 그림 만들기 · 상표·글자 없음 · 요리 320px · 양념 160px webp · 약 1.1 MB) — 주방을 끊긴 데서 열어도 보이게 미리 받는다
+  './img/cook/strawmilk.webp',
+  './img/cook/bananamilk.webp',
+  './img/cook/fruitsalad.webp',
+  './img/cook/vegsalad.webp',
+  './img/cook/hwachae.webp',
+  './img/cook/orangeade.webp',
+  './img/cook/shake.webp',
+  './img/cook/friedegg.webp',
+  './img/cook/omelet.webp',
+  './img/cook/tomegg.webp',
+  './img/cook/frenchtoast.webp',
+  './img/cook/cheesetoast.webp',
+  './img/cook/eggrice.webp',
+  './img/cook/yakionigiri.webp',
+  './img/cook/gunmandu.webp',
+  './img/cook/grillfish.webp',
+  './img/cook/steak.webp',
+  './img/cook/pancake.webp',
+  './img/cook/shrimpbutter.webp',
+  './img/cook/hotpizza.webp',
+  './img/cook/boiledegg.webp',
+  './img/cook/manduguk.webp',
+  './img/cook/eggjjim.webp',
+  './img/cook/chickenjorim.webp',
+  './img/cook/broccoli.webp',
+  './img/cook/grapejelly.webp',
+  './img/cook/strawbar.webp',
+  './img/cook/orangebar.webp',
+  './img/cook/melonbar.webp',
+  './img/cook/milkbingsu.webp',
+  './img/cook/chocomilk.webp',
+  './img/cook/lemonade.webp',
+  './img/cook/bibimbap.webp',
+  './img/cook/soyeggrice.webp',
+  './img/cook/omurice.webp',
+  './img/cook/teriyaki.webp',
+  './img/cook/spicychicken.webp',
+  './img/cook/bulgogi.webp',
+  './img/cook/garlicshrimp.webp',
+  './img/cook/garlicbread.webp',
+  './img/cook/pizzatoast.webp',
+  './img/cook/curryrice.webp',
+  './img/cook/chocobanana.webp',
+  './img/cook/mintbar.webp',
+  './img/cook/mess.webp',
+  './img/cook/mix_bowl.webp',
+  './img/cook/mix_pan.webp',
+  './img/cook/mix_pot.webp',
+  './img/cook/mix_ice.webp',
+  './img/cook/sp_salt.webp',
+  './img/cook/sp_honey.webp',
+  './img/cook/sp_garlic.webp',
+  './img/cook/sp_chili.webp',
+  './img/cook/sp_mint.webp',
+  './img/cook/sp_curry.webp',
+  './img/cook/sp_ketchup.webp',
+  './img/cook/sp_mayo.webp',
+  './img/cook/sp_soy.webp',
+  './img/cook/sp_gochujang.webp',
+  './img/cook/sp_choco.webp',
+  './img/cook/sp_lemon.webp',
   './js/bday.js', // 🎂 생일 파티 규칙 (v453)
   './js/bdayview.js', // 🎂 생일 파티 화면 (v453)
   './js/fire.js', // 🔥 연속 학습 하나로 — 규칙 (v455)

@@ -29,7 +29,7 @@ import { copyPlay, playRule, gameEndRule, bestOf, fastOf, recKey, playOf } from 
 import { ssokProgress } from './ssokworld.js'; // 🌀 쏙쏙 여섯 땅 진행 읽기 (v440 — 순수)
 import { copyPhotos, photosOf, takePhotoRule, hangRule } from './photo.js'; // 📸 액자 사진 (v384 · 순수)
 import { copyGuest, arriveRule, guestPlayRule, guestNow as guestNowOf } from './guest.js'; // 🐾 손님 포켓몬 (v385 · 순수)
-import { copyCook, cookRule, cookGiveRule } from './cook.js'; // 🍳 주방 요리 (v452 · 순수)
+import { copyCook, cookRule, cookGiveRule, cookKeepRule, cookEatRule, cookGiveBoxRule } from './cook.js'; // 🍳 주방 요리 (v452 · 🍱 보관 v465 · 순수)
 import { copyIsle, shellRule as isleShellRule, caveRule as isleCaveRule, doneRule as isleDoneRule, spotRule as isleSpotRule, pickRule as islePickRule, matesRule as isleMatesRule } from './isle.js'; // 🏝️ 섬 탐험 (v456 · 순수)
 import { copyWx } from './wx.js'; // ❄️🌧️ 날씨 이벤트 (v462 · 순수)
 import { copyBday, bdaySeenRule, bdayPickRule } from './bday.js'; // 🎂 생일 파티 (v453 · 순수)
@@ -1022,6 +1022,18 @@ export function cookDone(tool, ids) {
 /** 🤝 만든 요리를 파트너에게 (v452) — 💗는 그날 한 번 · 좋아하는 맛이면 ✨ */
 export function cookGive(tool, ids) {
   return houseDo((p) => cookGiveRule(p, tool, ids, Date.now()));
+}
+/** 🍱 다 만든 요리를 보관함에 (v465) — 12개까지 · 보관한 때는 트랜잭션 안에서 */
+export function cookKeep(tool, ids) {
+  return houseDo((p) => cookKeepRule(p, tool, ids, Date.now()));
+}
+/** 😋 보관한 요리 먹기 (v465) — 보상 없음 · at = 보관한 때(열쇠) */
+export function cookEat(at) {
+  return houseDo((p) => cookEatRule(p, at));
+}
+/** 🤝 보관한 요리를 지금 파트너에게 (v465) — 💗는 그날 한 번 · 좋아하는 맛이면 ✨ */
+export function cookGiveBox(at) {
+  return houseDo((p) => cookGiveBoxRule(p, at, Date.now()));
 }
 /** 🎂 생일 파티를 처음 봤다 (v453) — 본 때·보여 준 셋 · 🎈 생일 풍선 서랍에 하나 (한 트랜잭션) */
 export function bdaySeen(conf) {

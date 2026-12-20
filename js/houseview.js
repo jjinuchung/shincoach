@@ -18,8 +18,8 @@
 //   남은 시간 · ⏏️ 꺼내기(두 번 — 보상 없음) · 다 쉬면 캡슐을 눌러 ✨ 받기 · 깜짝 진화면 진우가 갈래를 고르거나 그대로 둔다. 규칙은 rest.js
 // 🔍 Codex 46차 #1: 다른 창에서 돌아와 프로필을 다시 읽으면(app.js visibilitychange) 열린 집을 새로 그린다 — 화면은 옛 2층 10 × 7인데
 //   누르면 새 1층 8 × 6으로 셈해 다른 칸·다른 층에 놓였다. 그린 모양(ui.drawn)과 지금 모양이 다르면 놓기·끌기·칠하기·도구는 하지 않고 다시 그린다(stale)
-import { FURN, PAINT, GROW, PAINT_BASE, FIRST_ROOM, SECOND_ROOM, FURN_MAX_2F, START_GIFT, HEAL, furnById, paintById, growById, canPlace, houseCost, houseBuyCheck, houseBuyRule, houseStartRule, placeRule, moveRule, flipRule, turnRule, canTurn, turnOf, storeRule, paintRule, restsOf, STAIR_W, canStair, stairMoveRule, stairStartRule, stairSaved, takenCells, FRIDGE_ID, foodBuyCheck, foodBuyRule, fridgePlaced, LENS_ID, KITCHEN_ID } from './house.js';
-import { FOODS, ZONE_KO, CAP as FOOD_CAP, foodById } from './food.js'; // 🥕 마트 음식 (v436 · 순수)
+import { FURN, PAINT, GROW, PAINT_BASE, FIRST_ROOM, SECOND_ROOM, FURN_MAX_2F, START_GIFT, HEAL, furnById, paintById, growById, canPlace, houseCost, houseBuyCheck, houseBuyRule, houseStartRule, placeRule, moveRule, flipRule, turnRule, canTurn, turnOf, storeRule, paintRule, restsOf, STAIR_W, canStair, stairMoveRule, stairStartRule, stairSaved, takenCells, FRIDGE_ID, foodBuyCheck, foodBuyRule, spiceBuyCheck, spiceBuyRule, fridgePlaced, LENS_ID, KITCHEN_ID } from './house.js';
+import { FOODS, SPICES, ZONE_KO, CAP as FOOD_CAP, foodById, spiceById } from './food.js'; // 🥕 마트 음식 (v436) · 🧂 양념 (v465) · 순수
 import { openFridge, closeFridge, isFridgeOpen } from './fridgeview.js'; // 🧊 냉장고 화면 (v436)
 import { openCook, closeCook, isCookOpen } from './cookview.js'; // 🍳 주방 화면 (v452)
 import { houseDo, houseNow, houseLeft, houseShapeNow, coins, itemCount, stones, getProfileSnapshot, onProfileReload, profileLoading, restStart, restCancel, restClaim, ownedMonIds, monExp, houseFurnMax, hpOf, monLv, getPartner, homePlay } from './xp.js';
@@ -1444,7 +1444,7 @@ function shopCard(it, c, pf) {
 // ───────────────────── 🥕 집 안 마트 (v436) ─────────────────────
 
 /** 마트에 들어오면 한 줄 */
-export const MART_HINT = '🥕 두 번 누르면 사요 — 산 음식은 🧊 냉장고를 열면 🧺 내 음식에 있어요';
+export const MART_HINT = '🥕 두 번 누르면 사요 — 산 음식은 🧊 냉장고를 열면 🧺 내 음식에 · 🧂 양념은 🍳 주방에 있어요';
 /** 마트 — 🥛 냉장실 음식 · ❄️ 냉동실 음식 (💰만 · 두 번 눌러 산다) · 냉장고가 없으면 먼저 사라고 */
 function martBox(pf) {
   const box = el('div', 'house-sec house-mart');
@@ -1469,8 +1469,35 @@ function martBox(pf) {
     g.appendChild(grid);
     box.appendChild(g);
   }
+  // 🧂 양념 (v465) — 한 번 사면 계속 · 🍳 조리대 양념 선반(냉장고 칸을 안 쓴다) · 조리대가 있어야
+  const g = el('div', 'house-mart-group is-spice');
+  g.appendChild(el('h3', 'house-h', '🧂 양념 — 한 번 사면 계속 써요'));
+  if (!(itemCount(KITCHEN_ID) > 0)) g.appendChild(el('p', 'house-note house-mart-need', '🍳 조리대가 있어야 양념을 살 수 있어요 — 🪑 가구의 📺 기기에서 조리대를 먼저 사요.'));
+  const grid = el('div', 'house-mart-grid');
+  for (const sp of SPICES) {
+    const c = spiceBuyCheck(pf, sp.id);
+    const have = c.why === 'have';
+    const armed = ui.buyArm === sp.id;
+    const b = el('button', `house-mart-item${armed ? ' is-arm' : ''}${have ? ' is-have' : c.ok ? '' : ' is-short'}`);
+    b.type = 'button';
+    b.dataset.buy = sp.id;
+    b.setAttribute('aria-label', `${sp.ko} ${have ? '있어요' : `💰${sp.price}`}${armed ? ' — 한 번 더 누르면 사요' : ''}`);
+    const im = el('img', 'house-mart-img');
+    im.src = sp.img;
+    im.alt = '';
+    im.draggable = false;
+    b.appendChild(im);
+    b.appendChild(el('span', 'house-mart-n', sp.ko));
+    b.appendChild(el('span', 'house-mart-p', have ? '✓ 있어요' : armed ? '한 번 더!' : `💰${sp.price}`));
+    b.addEventListener('click', () => martTap(sp.id));
+    grid.appendChild(b);
+  }
+  g.appendChild(grid);
+  box.appendChild(g);
   return box;
 }
+/** 마트 이름표 — 그림 글자가 없는 양념(소스)은 이름만 */
+const martName = (f) => (f.emoji ? `${f.emoji} ${f.ko}` : f.ko);
 /** 마트에서 안 될 때의 말 (순수) — 꽉 찬 실은 이름으로(칸을 다 채웠으면 「꽉 찼어요」 + 바꾸는 길(꺼내서 🗑️ 버리기 — v443), 바구니에 남았으면 「넣거나 🗑️ 버려요」 — 꺼내기만 하고 돌아온 아이가 다시 넣으라는 말만 듣지 않게) · 모자란 코인은 몇 개 */
 export function martWhy(c, f) {
   if (c.why === 'nofridge') return '🧊 냉장고가 있어야 음식을 살 수 있어요 — 🪑 가구의 📺 기기에서 냉장고를 먼저 사요';
@@ -1478,24 +1505,27 @@ export function martWhy(c, f) {
     const zone = ZONE_KO[c.zone] || '냉장고';
     return ZONE_KO[c.zone] && (Number(c.placed) || 0) >= FOOD_CAP[c.zone] ? `${zone}이 꽉 찼어요 — 🧊 냉장고에서 음식을 꺼내 🧺 내 음식에서 🗑️ 버리면 다른 음식을 살 수 있어요` : `${zone}에 넣을 음식을 칸만큼 가졌어요 — 🧊 냉장고를 열어 🧺 내 음식을 넣거나 🗑️ 버려요`;
   }
-  if (c.why === 'short') return `${f.emoji} ${f.ko} — 코인 ${(Number(c.shortCoins) || 0).toLocaleString('ko-KR')}개가 모자라요. 배우고 다시 와요!`;
+  if (c.why === 'nokitchen') return '🍳 조리대가 있어야 양념을 살 수 있어요 — 🪑 가구의 📺 기기에서 조리대를 먼저 사요';
+  if (c.why === 'have') return `${martName(f)}${eun(f.ko)} 벌써 있어요 — 🍳 주방의 🧂 양념에서 써요`;
+  if (c.why === 'short') return `${martName(f)} — 코인 ${(Number(c.shortCoins) || 0).toLocaleString('ko-KR')}개가 모자라요. 배우고 다시 와요!`;
   return WHY[c.why] || '다시 해 볼까요?';
 }
 /** 🥕 음식 누르기 — 처음엔 값 · 한 번 더 누르면 산다(저장된 가방으로 판정 · 한 트랜잭션) */
 async function martTap(id) {
   if (ui.busy) return;
-  const f = foodById(id);
-  const c = foodBuyCheck(getProfileSnapshot(), id);
+  const isSpice = !!spiceById(id);
+  const f = isSpice ? spiceById(id) : foodById(id);
+  const c = (isSpice ? spiceBuyCheck : foodBuyCheck)(getProfileSnapshot(), id);
   const focusBack = () => { const n = document.querySelector(`#house-body .house-mart-item[data-buy="${id}"]`); if (n) { try { n.focus({ preventScroll: true }); } catch { /* 옛 브라우저 */ } } };
   if (!c.ok) { ui.buyArm = ''; ui.msg = martWhy(c, f); render(); focusBack(); return; }
-  if (ui.buyArm !== id) { ui.buyArm = id; ui.msg = `${f.emoji} ${f.ko} — 💰${f.price}. 한 번 더 누르면 사요`; render(); focusBack(); return; }
+  if (ui.buyArm !== id) { ui.buyArm = id; ui.msg = `${martName(f)} — 💰${f.price}. 한 번 더 누르면 사요`; render(); focusBack(); return; }
   ui.buyArm = '';
   sfxUnlock();
   ui.busy = true;
   let r = null;
-  try { r = await houseDo((p) => foodBuyRule(p, id)); } catch { r = null; } finally { ui.busy = false; }
+  try { r = await houseDo((p) => (isSpice ? spiceBuyRule : foodBuyRule)(p, id)); } catch { r = null; } finally { ui.busy = false; }
   // 안 됐으면 저장된 판정 그대로(zone·placed·shortCoins — 규칙이 돌려준다) · 냉장고가 서랍에만 있으면 「방에 놓으면 열 수 있어요」
-  if (r && r.ok) { ui.msg = `${f.emoji} ${f.ko}${eul(f.ko)} 샀어요 → 🧺 내 음식 · ${fridgePlaced(houseNow()) ? '🧊 냉장고를 열어 넣어 봐요' : '🗄️ 서랍의 🧊 냉장고를 방에 놓으면 열 수 있어요'}`; sfx.ding(); } else ui.msg = r ? martWhy(r, f) : WHY.save;
+  if (r && r.ok && isSpice) { ui.msg = `${martName(f)}${eul(f.ko)} 샀어요 → 🍳 주방의 🧂 양념에 있어요 · 요리가 다 익으면 마지막에 넣어요`; sfx.ding(); } else if (r && r.ok) { ui.msg = `${f.emoji} ${f.ko}${eul(f.ko)} 샀어요 → 🧺 내 음식 · ${fridgePlaced(houseNow()) ? '🧊 냉장고를 열어 넣어 봐요' : '🗄️ 서랍의 🧊 냉장고를 방에 놓으면 열 수 있어요'}`; sfx.ding(); } else ui.msg = r ? martWhy(r, f) : WHY.save;
   render();
   focusBack();
 }

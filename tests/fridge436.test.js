@@ -206,7 +206,7 @@ test('🧊 화면 잇기 — 냉장고 도구 [🧊 열기] · 집을 닫으면 
   assert.match(fn(hv, 'export function openHouse('), /ui\.shopSub = 'furn';/);
   const tap = fn(hv, 'async function martTap(');
   assert.match(tap, /if \(ui\.buyArm !== id\) \{ ui\.buyArm = id;/, '처음엔 값 · 한 번 더 누르면 산다');
-  assert.match(tap, /try \{ r = await houseDo\(\(p\) => foodBuyRule\(p, id\)\); \}/);
+  assert.match(tap, /try \{ r = await houseDo\(\(p\) => \(isSpice \? spiceBuyRule : foodBuyRule\)\(p, id\)\); \}/, '🧂 양념도 같은 길 (v465)');
   const { martWhy, MART_HINT } = await import('../js/houseview.js');
   const apple = foodById(A);
   assert.equal(martWhy({ why: 'full', zone: 'cold', placed: 22 }, apple), '냉장실이 꽉 찼어요 — 🧊 냉장고에서 음식을 꺼내 🧺 내 음식에서 🗑️ 버리면 다른 음식을 살 수 있어요');

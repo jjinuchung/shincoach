@@ -4,7 +4,7 @@ import { fakeIdb } from './fakeidb.js'; // ★ db.js·xp.js보다 먼저
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BASE, BOARD_MAX, FLAVORS, TOOLS, TOOL_IDS, CHOP_EN, RECIPES, TYPE_FLAVOR, ingById, recipeById, prepOf, canUse, usableIngs, matchRecipe, mixDish, dishOf, favFlavor, hintIng, cookOf, copyCook, mergeCook, kitchenPlaced, cookRule, cookGiveRule } from '../js/cook.js';
+import { BASE, BOARD_MAX, SEASON_MAX, FLAVORS, TOOLS, TOOL_IDS, CHOP_EN, RECIPES, TYPE_FLAVOR, ingById, recipeById, prepOf, canUse, usableIngs, matchRecipe, mixDish, dishOf, favFlavor, hintIng, cookOf, copyCook, mergeCook, kitchenPlaced, cookRule, cookGiveRule } from '../js/cook.js';
 import { FOODS } from '../js/food.js';
 import { FURN, KITCHEN_ID, FRIDGE_ID, furnById, houseCost, houseBuyCheck, houseBuyRule, houseStartRule, placeRule, storeRule, canTurn } from '../js/house.js';
 import { FURN_ART, FURN_ART_TURN } from '../js/furnart.js';
@@ -35,11 +35,12 @@ const E = 'food_egg';
 const M = 'food_milk';
 const S = 'food_strawberry';
 
-test('🍳 자료 — 요리 서른(그릇 7 · 팬 13 · 냄비 5 · 얼음틀 5) · id 겹침 없음 · 재료는 아는 것 · 맛 다섯 · 그림은 Emoji 12 이하 · 도구 넷 영어 한 단어', () => {
-  assert.equal(RECIPES.length, 30);
-  assert.deepEqual(TOOL_IDS.map((t) => RECIPES.filter((r) => r.tool === t).length), [7, 13, 5, 5]);
+test('🍳 자료 — 요리 서른(그릇 7 · 팬 13 · 냄비 5 · 얼음틀 5 · v465부터 양념 요리 14가지 더) · id 겹침 없음 · 재료는 아는 것 · 맛(v465부터 여섯) · 그림은 Emoji 12 이하 · 도구 넷 영어 한 단어', () => {
+  assert.equal(RECIPES.length, 44);
+  assert.deepEqual(TOOL_IDS.map((t) => RECIPES.filter((r) => r.tool === t).length), [11, 20, 6, 7]);
+  assert.deepEqual(TOOL_IDS.map((t) => RECIPES.slice(0, 30).filter((r) => r.tool === t).length), [7, 13, 5, 5], 'v452 서른 그대로 앞에');
   assert.equal(new Set(RECIPES.map((r) => r.id)).size, RECIPES.length);
-  assert.deepEqual(Object.keys(FLAVORS), ['sweet', 'sour', 'savory', 'salty', 'cool']);
+  assert.deepEqual(Object.keys(FLAVORS), ['sweet', 'sour', 'savory', 'salty', 'spicy', 'cool']);
   assert.deepEqual(TOOL_IDS, ['bowl', 'pan', 'pot', 'ice']);
   assert.deepEqual(TOOL_IDS.map((t) => TOOLS[t].en), ['mix', 'fry', 'boil', 'freeze']);
   assert.equal(CHOP_EN, 'chop');
@@ -50,11 +51,9 @@ test('🍳 자료 — 요리 서른(그릇 7 · 팬 13 · 냄비 5 · 얼음틀 
     assert.ok(r.ko && FLAVORS[r.fl] && TOOLS[r.tool], r.id);
     assert.ok(!!r.need !== !!r.any, `${r.id}: need 또는 any 하나`);
     if (r.need) {
-      assert.ok(r.need.length >= 1 && r.need.length <= BOARD_MAX && new Set(r.need).size === r.need.length, r.id);
+      assert.ok(r.need.length >= 1 && r.need.length <= BOARD_MAX + SEASON_MAX && new Set(r.need).size === r.need.length, r.id);
       for (const id of r.need) assert.ok(ingById(id), `${r.id}: ${id}`);
     } else assert.ok(['fruit', 'veg'].includes(r.any), r.id);
-    assert.ok(['cup', 'plate', 'bowl', 'soup', 'bar', 'cube'].includes(r.art.v), r.id);
-    if (Array.isArray(r.art.t)) for (const e of r.art.t) assert.deepEqual(newerIn(e), [], `${r.id} ${e}`);
     assert.equal(recipeById(r.id), r);
   }
   for (const t of TOOL_IDS) assert.deepEqual(newerIn(TOOLS[t].emoji), [], t);
@@ -92,12 +91,11 @@ test('🍳 과일만·채소만 요리 — 두 가지 이상 그 무리만이면
 });
 
 test('🍳 나만의 요리 — 앞 두 재료 + 도구 끝말 · 맛은 많은 쪽(같으면 먼저 넣은 쪽) · 꼴이 틀리면 null(겹침 · 다섯 · 모르는 재료 · 빈 도마 · 모르는 도구)', () => {
-  assert.deepEqual(mixDish('pot', ['food_fish', S]), { ko: '생선 딸기 국', fl: 'salty', art: { v: 'soup', c: '#f3e2b3', t: 'items' } });
+  assert.deepEqual(mixDish('pot', ['food_fish', S]), { ko: '생선 딸기 국', fl: 'salty' });
   assert.equal(mixDish('pan', [S, 'food_banana', 'food_fish']).ko, '딸기 바나나 볶음');
   assert.equal(mixDish('pan', [S, 'food_banana', 'food_fish']).fl, 'sweet', '달콤 둘 · 짭짤 하나');
-  assert.equal(mixDish('bowl', ['food_orange', 'base_honey']).fl, 'sour', '같으면 먼저 넣은 쪽');
-  assert.equal(mixDish('ice', ['food_grape', 'food_fish']).ko, '포도 생선 얼음과자');
-  assert.equal(mixDish('ice', ['food_grape', 'food_fish']).art.c, '#b28ae0', '얼음과자 색 = 첫 재료');
+  assert.equal(mixDish('bowl', ['food_orange', 'food_banana']).fl, 'sour', '같으면 먼저 넣은 쪽');
+  assert.equal(mixDish('ice', ['food_grape', 'food_apple']).ko, '포도 사과 얼음과자');
   for (const f of FOODS) assert.ok(FLAVORS[mixDish('pan', [f.id]).fl], f.id);
   for (const bad of [[E, E], [E, M, S, 'food_apple', 'food_banana'], ['food_nope'], [], 'food_egg', null, [1]]) {
     assert.equal(mixDish('pan', bad), null, JSON.stringify(bad));
@@ -118,7 +116,7 @@ test('🔪 손질 — 쓱 두 번 자를 재료 열하나 · 🥚 톡 · 나머�
 
 test('🧊 재료 — 가진 음식(넣은 것 + 바구니)만 · 기본 재료는 늘 · 줄지 않는다(요리해도 가방 그대로)', () => {
   const items = { [E]: 1, [M]: 0, food_apple: 2, f_bed: 1 };
-  assert.deepEqual(usableIngs(items), { foods: ['food_apple', E], base: BASE.map((b) => b.id) }, '마트 차례 · 0개·가구는 뺀다');
+  assert.deepEqual(usableIngs(items), { foods: ['food_apple', E], base: ['base_rice', 'base_bread'], seas: ['base_salt', 'base_honey'] }, '마트 차례 · 0개·가구는 뺀다 · 🧂 소금·🍯 꿀은 v465부터 양념 줄');
   assert.equal(canUse(items, E), true);
   assert.equal(canUse(items, M), false);
   assert.equal(canUse({}, 'base_salt'), true);
@@ -144,27 +142,27 @@ test('🤝 좋아하는 맛 — 첫 타입 열여덟 모두 맛 다섯 중 하�
   for (const f of Object.keys(FLAVORS)) assert.ok(types.some((t) => TYPE_FLAVOR[t] === f), `${f}를 좋아하는 타입이 있다`);
   assert.equal(favFlavor(PIKA), 'sour');
   assert.equal(favFlavor(FROG), 'cool');
-  assert.equal(favFlavor(6), 'salty');
+  assert.equal(favFlavor(6), 'spicy', '🔥 불꽃 = 매콤 (v465부터 — 그 전엔 짭짤)');
   assert.equal(favFlavor(999999), 'sweet');
   assert.equal(favFlavor('x'), 'sweet');
 });
 
 test('💾 저장 꼴 — 모르는 요리·깨진 날·포켓몬 번호는 뺀다 · 복사는 새 객체 · 병합은 합집합(이른 날) · 💗 날은 큰 쪽 · 둘 다 없으면 null', () => {
-  assert.deepEqual(cookOf({ book: { friedegg: 5, junk: 3, steak: -1, omelet: 1.5, constructor: 2 }, fav: { 25: 4, x: 3, 658: 0, '1234567': 2 }, day: 'x' }), { book: { friedegg: 5 }, fav: { 25: 4 }, day: 0 });
-  assert.deepEqual(cookOf(null), { book: {}, fav: {}, day: 0 });
-  assert.deepEqual(cookOf([1]), { book: {}, fav: {}, day: 0 });
+  assert.deepEqual(cookOf({ book: { friedegg: 5, junk: 3, steak: -1, omelet: 1.5, constructor: 2 }, fav: { 25: 4, x: 3, 658: 0, '1234567': 2 }, day: 'x' }), { book: { friedegg: 5 }, fav: { 25: 4 }, fv: 2, day: 0, box: [], rev: 0 });
+  assert.deepEqual(cookOf(null), { book: {}, fav: {}, fv: 2, day: 0, box: [], rev: 0 });
+  assert.deepEqual(cookOf([1]), { book: {}, fav: {}, fv: 2, day: 0, box: [], rev: 0 });
   assert.equal(copyCook('x'), null);
   const raw = { book: { friedegg: 5 }, fav: {}, day: 3 };
   const c = copyCook(raw);
   c.book.steak = 9;
   assert.deepEqual(raw.book, { friedegg: 5 }, '복사본을 고쳐도 원본 그대로');
-  assert.deepEqual(mergeCook({ book: { friedegg: 5 }, day: 7 }, { book: { friedegg: 3, steak: 9 }, fav: { 25: 4 }, day: 9 }), { book: { friedegg: 3, steak: 9 }, fav: { 25: 4 }, day: 9 });
-  assert.deepEqual(mergeCook({ book: { friedegg: 2 }, fav: { 25: 1 }, day: 12 }, null), { book: { friedegg: 2 }, fav: { 25: 1 }, day: 12 });
-  assert.deepEqual(mergeCook(null, { day: 4 }), { book: {}, fav: {}, day: 4 });
+  assert.deepEqual(mergeCook({ book: { friedegg: 5 }, day: 7 }, { book: { friedegg: 3, steak: 9 }, fav: { 25: 4 }, day: 9 }), { book: { friedegg: 3, steak: 9 }, fav: { 25: 4 }, fv: 2, day: 9, box: [], rev: 0 });
+  assert.deepEqual(mergeCook({ book: { friedegg: 2 }, fav: { 25: 1 }, day: 12 }, null), { book: { friedegg: 2 }, fav: { 25: 1 }, fv: 2, day: 12, box: [], rev: 0 });
+  assert.deepEqual(mergeCook(null, { day: 4 }), { book: {}, fav: {}, fv: 2, day: 4, box: [], rev: 0 });
   assert.equal(mergeCook(null, 'x'), null);
   assert.deepEqual(cookOf({ fav: { '000025': 3, 0: 3, 25: 4, '-5': 1, '1.5': 1 } }).fav, { 25: 4 }, '0으로 시작하는 열쇠·0·음수·소수는 뺀다 (Codex 274차)');
   // 칸 끝(2,000)에서도 어느 쪽에서 합쳐도 같다 — 자르기 전에 번호 차례로 (Codex 274차)
-  const big = (from) => ({ fav: Object.fromEntries(Array.from({ length: 1500 }, (_, i) => [String(from + i), 5])) });
+  const big = (from) => ({ fv: 2, fav: Object.fromEntries(Array.from({ length: 1500 }, (_, i) => [String(from + i), 5])) }); // fv 2 — 불꽃 포켓몬도 그대로(v465)
   const m1 = mergeCook(big(1), big(5001));
   const m2 = mergeCook(big(5001), big(1));
   assert.deepEqual(m1, m2);
@@ -186,7 +184,7 @@ test('💾 프로필 — cloneProfile이 깊게 복사 · 백업 병합은 옛 �
   const newer = { ...home({ cook: { book: { omelet: 9 }, day: 5 } }), updatedAt: 20 };
   const older = { ...home({ cook: { book: { friedegg: 3 }, fav: { 25: 2 }, day: 8 } }), updatedAt: 10 };
   const m = mergeStatRecord('profile', older, newer);
-  assert.deepEqual(m.cook, { book: { friedegg: 3, omelet: 9 }, fav: { 25: 2 }, day: 8 });
+  assert.deepEqual(m.cook, { book: { friedegg: 3, omelet: 9 }, fav: { 25: 2 }, fv: 2, day: 8, box: [], rev: 0 });
   const none = mergeStatRecord('profile', { ...emptyProfile(), updatedAt: 1 }, { ...emptyProfile(), updatedAt: 2 });
   assert.equal('cook' in none, false, '둘 다 없으면 칸을 두지 않는다');
 });
@@ -194,7 +192,7 @@ test('💾 프로필 — cloneProfile이 깊게 복사 · 백업 병합은 옛 �
 test('🍳 요리 다 만듦 — 표에 있는 요리는 처음일 때만 요리책에(그날) · 두 번째는 그대로 · 나만의 요리는 적을 것 없음 · 막는 까닭', () => {
   const p = home({ items: { [E]: 1, [S]: 1 } });
   assert.deepEqual(cookRule(p, 'pan', [E], NOW), { ok: true, rid: 'friedegg', isNew: true });
-  assert.deepEqual(p.cook, { book: { friedegg: dayNum(NOW) }, fav: {}, day: 0 });
+  assert.deepEqual(p.cook, { book: { friedegg: dayNum(NOW) }, fav: {}, fv: 2, day: 0, box: [], rev: 0 });
   assert.deepEqual(cookRule(p, 'pan', [E], NOW + 3 * DAY), { ok: true, rid: 'friedegg', isNew: false });
   assert.equal(p.cook.book.friedegg, dayNum(NOW), '처음 만든 날 그대로');
   assert.deepEqual(cookRule(p, 'pot', [S, E], NOW), { ok: true, rid: '', isNew: false });
@@ -212,11 +210,11 @@ test('🍳 요리 다 만듦 — 표에 있는 요리는 처음일 때만 요리
 test('🤝 파트너에게 주기 — 💗 하루 한 번(다음 날 또) · 시계를 되돌려도 또 안 받음 · 좋아하는 맛이면 ✨ · 맛을 처음 알면 적는다 · 파트너 없으면 막음', () => {
   const p = home({ items: { [E]: 1 } });
   const r1 = cookGiveRule(p, 'pan', [E], NOW);
-  assert.deepEqual(r1, { ok: true, mon: PIKA, star: false, fl: 'savory', heart: true, bond: 1, known: false });
+  assert.deepEqual(r1, { ok: true, mon: PIKA, star: false, fl: 'savory', heart: true, bond: 1, known: false, mess: false });
   assert.equal(bondOf(p.homePlay, PIKA), 1);
   assert.equal(p.cook.day, dayNum(NOW));
   const r2 = cookGiveRule(p, 'bowl', ['food_orange', 'food_grape'], NOW + 1000);
-  assert.deepEqual(r2, { ok: true, mon: PIKA, star: true, fl: 'sour', heart: false, bond: 1, known: true }, '과일 샐러드 = 새콤 → 피카츄 ✨');
+  assert.deepEqual(r2, { ok: true, mon: PIKA, star: true, fl: 'sour', heart: false, bond: 1, known: true, mess: false }, '과일 샐러드 = 새콤 → 피카츄 ✨');
   assert.deepEqual(p.cook.fav, { [PIKA]: dayNum(NOW) });
   assert.equal(cookGiveRule(p, 'bowl', ['food_orange', 'food_grape'], NOW + 2000).known, false, '두 번째는 이미 안다');
   assert.equal(cookGiveRule(p, 'pan', [E], NOW - 3 * DAY).heart, false, '시계를 되돌려도');
@@ -312,14 +310,14 @@ test('🖐️ 주방 화면 — 닫으면 안을 비운다 · Esc · 초점 가�
   const cv = src('js/cookview.js');
   const fn = (s, head) => s.slice(s.indexOf(head), s.indexOf('\n}\n', s.indexOf(head)));
   const close = fn(cv, 'export function closeCook(');
-  assert.match(close, /for \(const s of \['\.ck-strip', '\.ck-tools', '\.ck-slots', '\.ck-stage', '\.ck-book', '\.ck-done'\]\) \$q\(s\)\.innerHTML = '';/);
+  assert.match(close, /for \(const s of \['\.ck-strip', '\.ck-tools', '\.ck-slots', '\.ck-seas', '\.ck-stage', '\.ck-book', '\.ck-box', '\.ck-done'\]\) \$q\(s\)\.innerHTML = '';/, '🧂 양념 접시·🍱 내 요리도 (v465)');
   assert.match(close, /ui\.seq \+= 1;/, '늦게 끝난 손놀이는 버린다');
   assert.match(cv, /window\.addEventListener\('keydown', \(e\) => \{ if \(ui\.open && e\.key === 'Escape'\)/);
   assert.match(cv, /document\.addEventListener\('focusin'/);
   assert.match(cv, /if \(!kitchenPlaced\(getProfileSnapshot\(\)\)\) \{ closeCook\(\); return; \}/);
   // 요리책을 적는 길은 하나(cookDone) — 표에 있고 아직 없는 요리일 때만
   assert.equal((cv.match(/cookDone\(/g) || []).length, 1);
-  assert.match(fn(cv, 'async function finish('), /if \(dish\.recipe && !cookOf\(getProfileSnapshot\(\)\.cook\)\.book\[dish\.recipe\.id\]\)/);
+  assert.match(fn(cv, 'async function finish('), /const rid = dish\.kind === 'mess' \? MESS_ID : dish\.recipe \? dish\.recipe\.id : '';[\s\S]*if \(rid && !cookOf\(getProfileSnapshot\(\)\.cook\)\.book\[rid\]\)/, '🌀 뒤죽박죽도 요리책에 (v465)');
   // 셈 글 없음 — 몇 개 · 남은 · n/m 같은 말을 쓰지 않는다
   const strings = cv.match(/'[^'\n]*'|`[^`]*`/g) || [];
   for (const s of strings) assert.doesNotMatch(s, /남았|남은|개 더|\d+\s*\/\s*\d+/, s);
@@ -329,6 +327,7 @@ test('🖐️ 주방 화면 — 닫으면 안을 비운다 · Esc · 초점 가�
   assert.match(css, /\.ck-tools\.is-ready \.ck-tool \{[^}]*animation: ck-ready 0\.7s ease-in-out 2 alternate;/, '준비 반짝임은 두 번만');
   // Codex 274차 — 주는 중엔 [다시 만들기]를 안 받고 · 판을 비우면 잠금·그림 틀도 푼다 · 꾹 누르기 틀은 제 차례·제 손놀이만 · 다시 읽으면 주기 단추도 지금 파트너로
   assert.match(cv, /b\.dataset\.do === 'again' && !ui\.busy\) backToBoard\(/);
+  assert.match(fn(cv, 'async function onKeep('), /if \(ui\.phase !== 'done' \|\| ui\.busy \|\| !ui\.dish\) return;/, '🍱 보관도 저장 중엔 한 번만 (v465)');
   const back = fn(cv, 'function backToBoard(');
   assert.match(back, /ui\.seq \+= 1;[^\n]*\n {2}ui\.busy = false;/);
   assert.match(back, /cancelAnimationFrame\(ui\.raf\);/);
@@ -342,7 +341,7 @@ test('🖐️ 주방 화면 — 닫으면 안을 비운다 · Esc · 초점 가�
   assert.match(stir, /turns \* Math\.PI \* sv\.getBoundingClientRect\(\)\.width \* STIR_RING \* STIR_PATH_X/);
   assert.match(stir, /up: \(\) => \{ st = stirRelease\(st\);/);
   assert.match(stir, /< r\.width \* STIR_CORE\]/);
-  const { dishArtHtml, hintLine, doneLine, COOK_WHY, angleStep, stirStep, stirRelease, stirTurned, stirDone, stirProgress, STIR_JUMP, STIR_CORE_JUMP, STIR_PATH_X } = await import('../js/cookview.js');
+  const { dishPicHtml, hintLine, doneLine, COOK_WHY, angleStep, stirStep, stirRelease, stirTurned, stirDone, stirProgress, STIR_JUMP, STIR_CORE_JUMP, STIR_PATH_X } = await import('../js/cookview.js');
   // 🛟 진행 = 원으로 돈 몫과 저은 길이 가운데 큰 쪽 · 1에서 멈춤 · 원 두 바퀴면 끝 · 다른 모양은 고리 둘레의 세 배씩 (Codex 279차 — 실패 없음)
   const st0 = { last: null, acc: 0, run: 0, skip: false };
   assert.equal(STIR_PATH_X, 3);
@@ -415,8 +414,9 @@ test('🖐️ 주방 화면 — 닫으면 안을 비운다 · Esc · 초점 가�
   assert.equal(hintLine(recipeById('fruitsalad'), {}), '🍎 과일만 여러 가지');
   assert.equal(doneLine(dishOf('pan', [E])), '달걀프라이 완성!');
   assert.equal(doneLine(dishOf('pan', [S])), '요리책엔 없는 조합이에요 — 다른 도구로도 해 볼까요?');
-  assert.match(dishArtHtml({ v: 'plate', c: 'red;x:"', t: ['<b>'] }), /--c:#ffffff/, '색은 #rrggbb만');
-  assert.doesNotMatch(dishArtHtml({ v: 'plate', t: ['<img>'] }), /<img>/, '그림 글자는 이스케이프');
-  assert.match(dishArtHtml(recipeById('fruitsalad').art, ['food_apple', 'food_grape']), /🍎<\/b><b>🍇/);
+  // v465부터 그릇 모양 + 그림 글자 대신 요리 그림 파일(img/cook) — 자세한 것은 kitchen465 시험
+  assert.match(dishPicHtml(dishOf('pan', [E])), /<img src="img\/cook\/friedegg\.webp"/);
+  assert.doesNotMatch(dishPicHtml({ img: 'x" onerror="1' }), /onerror/, '그림 주소는 img/cook 안 것만');
+  assert.match(dishPicHtml(dishOf('pot', ['food_fish', S])), /🐟<\/b><b>🍓/, '나만의 요리는 넣은 재료 그림');
   assert.ok(COOK_WHY.nokitchen && COOK_WHY.none && COOK_WHY.nopal && COOK_WHY.save);
 });
