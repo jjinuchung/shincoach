@@ -1,7 +1,7 @@
 // 서비스워커: 앱 셸(HTML/CSS/JS/아이콘)을 버전별로 통째로 캐시 → 오프라인 실행 + 홈 화면 설치
 // ★ 코드를 수정해 배포할 때마다 CACHE_VERSION을 올릴 것 (안 올리면 기기에 예전 코드가 남음)
 // 전략: 앱 셸은 cache-first (한 버전의 파일이 항상 함께 제공되어 새 HTML + 옛 JS 섞임 방지)
-const CACHE_VERSION = 'v473';
+const CACHE_VERSION = 'v474';
 const CACHE_PREFIX = 'shincoach-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const APP_SHELL = [
@@ -463,6 +463,7 @@ const APP_SHELL = [
   './js/mathpoke.js', // 🐾 포켓몬 수학 문제 (v364)
   './js/mathpokeview.js', // 🐾 포켓몬 수학 화면 (v364)
   './js/mathjoy.js', // 🎉 수학 맞힘 손맛·문제 속 포켓몬 그림 (v473)
+  './js/resumespot.js', // 📍 영상을 열 때 이어 볼 자리 (v474)
   './js/detective.js', // 🕵️ 나옹의 숙제 규칙 (v299)
   './js/detectiveview.js', // 🕵️ 나옹의 숙제 화면 (v299)
   './js/chalview.js',

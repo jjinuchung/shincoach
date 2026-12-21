@@ -632,6 +632,14 @@ export function markReviewTap() {
 export function markReviewStart() {
   bump('reviewStarts');
 }
+/** 📍 영상을 열 때 저장 자리가 뒤처져 하던 곳으로 옮겨 연 수 (v474 · 📤 영어 줄) */
+export function markResumeMove() {
+  bump('resumeMoves');
+}
+/** 📍 열 때 옮긴 자리에 영상이 못 닿아 다시 옮긴 수 (v474 · 📤 영어 줄) */
+export function markSeekRetry() {
+  bump('seekRetries');
+}
 
 /**
  * 🌟 황금 몬스터볼을 오늘 이미 받았는지 / 받았다고 표시.

@@ -56,6 +56,8 @@ import { addCell } from './zygview.js'; // 🟢 지가르데 셀 — 에세이·
 import { getAllSentenceStats, listItems, sentenceKey } from './db.js'; // 🎬 끝낸 문장·영상 이름 (v350 — 쪽지에 끼울 영상 문제를 고를 때)
 // 📝 영어 영상 시험 창 (v430) — 플레이어 위를 다 덮는 불투명 창 · 판·채점·보상·🎯 잡기는 그쪽 (이 파일은 열기·🔊 장면 소리·접기만)
 import { openEnTest, closeEnTest } from './entestview.js';
+// 📍 열 때 이어 볼 자리 — 저장 자리가 끝낸 문장보다 뒤처지면 하던 곳에서 (v474)
+import { resumeStart } from './resumespot.js';
 // ⏳ 남은 시간 · 홈에서 이어 간 영어 배틀도 영어 시간으로 (Codex 43차 #7) — 마지막 import 줄 끝에는 주석을 달지 않는다(player.logic 테스트가 import를 줄 끝 ';'로 걸러 낸다)
 import { status as rocketTimeStatus, setSubject as rocketTimeSubject, currentSubject as rocketTimeNow } from './timelimit.js';
 
@@ -1781,7 +1783,10 @@ function openPracticeReview() {
  * 끝나고 제자리로 돌려놓지 않으면, 아이가 배틀에 나왔던 문장 위치에서 학습을 이어가게 된다.
  */
 function rememberSpot() {
-  return { itemId: state.item ? state.item.id : null, idx: state.idx, time: video.currentTime };
+  // 📍 열 때 옮기기가 아직 안 닿았으면(fixOpenSeek) 지금 시각 대신 가려던 시각 — 남은 틀린 시각(처음 근처)으로 돌아가 첫 문장을 저장했다 (v474 · Codex 333 P2)
+  const o = state.openSeek;
+  const pending = !!(o && o.idx === state.idx);
+  return { itemId: state.item ? state.item.id : null, idx: state.idx, time: pending ? o.t : video.currentTime, openSeek: pending };
 }
 
 /** 기억해 둔 자리로 되돌림 (그 사이 콘텐츠가 바뀌었으면 아무것도 안 함) */
@@ -1789,9 +1794,15 @@ function restoreSpot(spot) {
   if (!spot || !state.open || !state.item || state.item.id !== spot.itemId) return;
   if (!state.cues[spot.idx]) return;
   state.wordPlayUntil = 0;
-  if (state.idx !== spot.idx) { goTo(spot.idx, { play: false }); return; }
+  if (state.idx !== spot.idx) {
+    goTo(spot.idx, { play: false });
+    if (spot.openSeek && state.idx === spot.idx) state.openSeek = { idx: spot.idx, t: state.cues[spot.idx].start, tries: 0 }; // 📍 그 옮기기도 닿았나 본다 (v474)
+    return;
+  }
   if (!video.paused) video.pause();
-  if (Number.isFinite(spot.time)) video.currentTime = spot.time;
+  if (!Number.isFinite(spot.time)) return;
+  if (spot.openSeek) state.openSeek = { idx: spot.idx, t: spot.time, tries: 0 }; // 📍 열 때 옮기기가 덜 된 자리로 돌아간다 — 닿았나 다시 본다 (v474 · Codex 333 P2)
+  video.currentTime = spot.time;
 }
 
 /** ⚙ 배틀 연습: 아무 상대와 결과 반영 없이 (파트너도 내보낼 수 있음) */
@@ -2146,6 +2157,7 @@ export async function openPlayer(id, opts = {}) {
   resetRecognition(); // 콘텐츠를 열 때마다 음성 인식을 다시 시도 (인터넷이 돌아왔을 수 있음)
   loadStreak();
   state.idx = -1;
+  state.openSeek = null; // 📍 앞 영상에서 열 때 옮긴 자리는 버린다 (v474)
   state.repeatCount = 0;
   state.puzzlePool = [];
   state.journeyCelebrated = false;
@@ -2200,12 +2212,21 @@ export async function openPlayer(id, opts = {}) {
           : `자막 ${state.cues.length}개만 영상 길이 안에 있어요`, 4000);
       }
     }
-    let startIdx = Math.min(Math.max(item.lastCue || 0, 0), state.cues.length - 1);
+    // 📍 이어 볼 자리 (v474) — 저장 자리(lastCue)가 끝낸 문장보다 두 문장 넘게 뒤처졌으면 하던 곳에서 연다
+    //    (12-21 아버님: 「그전에 끝낸 부분부터 시작하지 않고 처음부터」 — 뒤처진 까닭을 다 못 굳혀 열 때 바로잡는다) · 그냥 보기는 저장 자리 그대로
+    const spot = resumeStart(state.cues.length, item.lastCue, state.parentMode ? () => false : (i) => isDoneCue(i));
+    let startIdx = spot.idx;
     if (typeof opts.startTime === 'number') {
       let best = 0;
       state.cues.forEach((c, i) => { if (Math.abs(c.start - opts.startTime) < Math.abs(state.cues[best].start - opts.startTime)) best = i; });
       startIdx = best;
     }
+    // 📊에서 문장을 눌러 온 것은 그 문장 그대로 · 옮겼으면 📤 영어 줄 「📍 하던 곳으로 옮겨 엶」(얼마나 자주 뒤처지는지 본다)
+    if (spot.moved && typeof opts.startTime !== 'number') {
+      track.markResumeMove();
+      if (!opts.test) showPlayerMessage('📍 하던 곳부터 이어요', 4000); // 열자마자 뜨는 창(선물·편지)에 가려 못 볼 수 있어 조금 길게
+    }
+    state.openSeek = state.cues[startIdx] ? { idx: startIdx, t: state.cues[startIdx].start, tries: 0 } : null; // 📍 열 때 옮긴 자리 — 영상이 닿았나 본다 (v474 · fixOpenSeek)
     goTo(startIdx, { play: false });
     // 📝 영어 목록 「📝 시험」으로 들어왔다 (v430) — 메타데이터 뒤(🔊 장면을 틀 수 있게) 바로 시험 창
     if (opts.test) startTestNow();
@@ -2537,8 +2558,58 @@ function onTick() {
   updateWordHighlight(t);
 }
 
+/**
+ * 📍 열 때 옮긴 자리에 영상이 실제로 닿았나 (v474) — 못 닿고 앞쪽(처음 근처)에 남았으면 그 자리로 다시 옮긴다(두 번까지) ·
+ *    두 번 다 안 되면 첫 문장으로 맞추지 않고 영상을 멈춰 「▶를 다시」 — 저장 자리를 지킨다(멈춤이 지금 문장을 저장) · 다시 ▶면 또 두 번 (Codex 332 P2).
+ *    멈춘 동안은 옮기지 않고 기다리기만 한다 — 멈춘 채 옮기기가 안 먹으면 seeked마다 또 옮기는 되풀이가 된다.
+ *    닿음 기준은 syncToTime과 같은 0.5초 — 넓으면 그 틈에서 첫 문장을 잡았다(Codex 332 P2).
+ * 안 그러면 다음 맞추기(syncToTime)가 남은 시각의 문장(첫 문장)을 지금 문장으로 잡아 저장 자리까지 처음으로 덮었다
+ * (12-21 아버님: 「그전에 끝낸 부분부터 시작하지 않고 처음부터」 — 큰 영화 파일에서 열 때 옮기기가 가끔 안 먹는 것으로 본다).
+ * 닿았거나 · 지나갔거나 · 아이가 다른 문장으로 갔거나 · 퍼즐 다시 듣기로 시각을 옮긴 뒤면 그만 본다(단어 다시 듣기는 syncToTime이 먼저 쉬어 이 자리를 남긴다). 다시 옮겼으면 true
+ */
+function fixOpenSeek() {
+  const o = state.openSeek;
+  if (!o) return false;
+  const t = video.currentTime;
+  if (state.idx !== o.idx || state.puzzleCue || !(t < o.t - 0.5)) { state.openSeek = null; return false; }
+  if (o.hold) {
+    if (video.paused) return true; // ▶를 기다린다
+    o.hold = false;
+  }
+  if (o.tries >= 2) {
+    o.tries = 0;
+    o.hold = true;
+    if (!video.paused) video.pause();
+    showPlayerMessage('📍 영상을 하던 곳으로 못 옮겼어요 — ▶를 다시 눌러 주세요', 4000);
+    return true;
+  }
+  o.tries += 1;
+  if (!state.parentMode) track.markSeekRetry(); // 📤 영어 줄 「열 때 자리 다시 맞춤」 — 정말 이것이 까닭인지 본다
+  video.currentTime = o.t;
+  return true;
+}
+
+/**
+ * ⚙ 문장 합치기 설정이 바뀌면 큐를 다시 만들고 지금 시각의 문장으로 간다 — 열 때 옮기기가 덜 됐으면 남은 틀린 시각(처음 근처) 대신 가려던 시각으로,
+ * 그 옮기기도 닿았나 다시 본다 (v474 · Codex 335 P3 — 아니면 첫 문장으로 가 저장했다)
+ */
+function rebuildCues() {
+  const o = state.openSeek;
+  const pending = !!(o && o.idx === state.idx);
+  const t = pending ? o.t : video.currentTime;
+  state.cues = buildCues(state.item);
+  renderScriptList();
+  renderJourney();
+  const j = findCueIndex(state.cues, t);
+  const target = j >= 0 ? j : 0;
+  goTo(target, { play: false, force: true }); // 같은 자리를 새 문장 묶음에서 다시 짚는 것 — 따라 말하기 관문·걸린 창(퍼즐·배틀…)을 지나지 않는다 (Codex 336 P2)
+  if (pending && state.idx === target && state.cues[target]) state.openSeek = { idx: target, t: state.cues[target].start, tries: 0 };
+}
+
 /** video.currentTime 기준으로 현재 문장 인덱스를 맞춘다. 바뀌었으면 true */
 function syncToTime() {
+  if (state.wordPlayUntil) return false; // 🎯 단어 하나 다시 듣는 중 — 지금 문장은 그대로 · 열 때 자리 확인도 남겨 두고 다 들은 뒤에 (v474 · Codex 334 P2)
+  if (fixOpenSeek()) return true; // 📍 열 때 옮긴 자리에 못 닿은 채 재생됐다 — 첫 문장으로 맞추지 않고 다시 옮긴다 (v474)
   if (state.puzzleCue) return false; // 퍼즐의 다시 듣기로 탐색한 것 → 현재 문장은 그대로
   const t = video.currentTime;
   const cue = state.cues[state.idx];
@@ -3398,7 +3469,8 @@ function renderScriptList() {
   ol.innerHTML = '';
   state.cues.forEach((cue, i) => {
     const li = document.createElement('li');
-    li.className = 'script-item' + (track.isMastered(cue) ? ' star' : '');
+    // 📍 끝낸 문장은 듣기 먼저여도 목록에 영어를 늘 보인다 (v474 — 영상을 다시 열면 지난번에 끝낸 문장까지 가려져 하던 곳을 못 찾았다)
+    li.className = 'script-item' + (track.isMastered(cue) ? ' star' : '') + (isDoneCue(i) ? ' revealed' : '');
     li.dataset.idx = i;
     const en = document.createElement('div');
     en.className = 'en';
@@ -3409,6 +3481,12 @@ function renderScriptList() {
       ko.className = 'ko';
       ko.textContent = cue.ko;
       li.appendChild(ko);
+    } else {
+      // 한글 자막이 없는 영상은 가린 줄이 통째로 빈칸이었다 — 듣기 먼저로 가린 동안만 이 한 줄 (v474 · CSS가 보이고 숨긴다)
+      const hold = document.createElement('div');
+      hold.className = 'hold';
+      hold.textContent = '👂 들으면 보여요';
+      li.appendChild(hold);
     }
     // 💖 줄마다 고르기 — 줄을 누르면 그 문장으로 가므로 버튼 클릭은 줄까지 올라가지 않게
     const fav = document.createElement('button');
@@ -3819,13 +3897,7 @@ function initSettingsDialog() {
     // ☁️ 방금 켰으면 바로 한 번 (저장한 설정을 읽어 간다 · 실패해도 조용히 — 까닭은 📊·⚙에)
     if (!cloudWasOn && settings.cloudBackup) import('./cloudbackup.js').then((m) => m.autoBackup()).catch(() => {});
     if (mergeChanged && state.open && state.item) { // 영상이 닫혀 있으면 다음에 열 때 새 설정으로 만든다 — 비운 대사 목록을 닫힌 채 다시 채우지 않게 (v451)
-      // 문장 합치기 설정이 바뀌면 큐 다시 구성
-      const t = video.currentTime;
-      state.cues = buildCues(state.item);
-      renderScriptList();
-      renderJourney();
-      const j = findCueIndex(state.cues, t);
-      goTo(j >= 0 ? j : 0, { play: false });
+      rebuildCues(); // 문장 합치기 설정이 바뀌면 큐 다시 구성
     }
   });
 }

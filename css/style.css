@@ -999,6 +999,9 @@ button { font-family: inherit; }
 /* 듣기 먼저: 아직 다 듣지 않은 문장의 영어는 목록에서도 가림 (공개된 문장은 revealed) */
 .script-list.listen-first .script-item:not(.revealed) .en { display: none; }
 .script-list.listen-first .script-item:not(.revealed) .ko::before { content: '👂 '; }
+/* 📍 한글 자막이 없는 줄 — 듣기 먼저로 가린 동안만 「👂 들으면 보여요」(빈칸 대신 · v474) */
+.script-item .hold { display: none; color: var(--muted); font-size: 0.9rem; }
+.script-list.listen-first .script-item:not(.revealed) .hold { display: block; }
 
 /* ===== 오늘의 목표 칩 ===== */
 .goal-chip {

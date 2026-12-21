@@ -130,20 +130,26 @@ function reviewTopText(d) {
   if (!(n || t || s)) return '';
   return ` · 🔁 단추 알림 ${n} · 단추 누름 ${t} · 복습 시작 ${s} · 끝까지 ${num(d.reviewRounds)}`;
 }
+/** 📍 하던 곳으로 옮겨 연 수 · 열 때 자리 다시 맞춘 수 (v474) — 있는 것만 */
+function resumeText(d) {
+  const n = Number(d.resumeMoves) || 0;
+  const r = Number(d.seekRetries) || 0;
+  return `${n ? ` · 📍 하던 곳으로 옮겨 엶 ${n}` : ''}${r ? ` · 📍 열 때 자리 다시 맞춤 ${r}` : ''}`;
+}
 
 export function englishFiles(days, summaries, today) {
   const num = (v) => Number(v) || 0;
   const byDate = new Map((Array.isArray(days) ? days : []).filter((d) => d && d.date).map((d) => [d.date, d]));
-  const lines = [`🎤 영어 기록 (${today}) — ⏭ 직접 넘김과 3번 해 보고 넘어감은 v253부터 따로 셉니다 (그 전 날은 0) · ✍️ 에세이 줄의 💡 글감(시작 화면에서 고른 것 · 글감 낱말 = 카드의 영어 낱말 다섯 가운데 글에 쓴 것)은 v388부터 · 🔁 윗줄 복습 단추(v472 — 복습 창이 저절로 뜨지 않고 단추를 눌러야 열림) = 단추 알림(그날 처음 퍼즐 뒤 말풍선 · 하루 한 번)·단추 누름·복습 시작(단추·목록·홈 어느 길이든)·끝까지 — 하나라도 있는 날만 줄 끝에`, '', '## 최근 7일'];
+  const lines = [`🎤 영어 기록 (${today}) — ⏭ 직접 넘김과 3번 해 보고 넘어감은 v253부터 따로 셉니다 (그 전 날은 0) · ✍️ 에세이 줄의 💡 글감(시작 화면에서 고른 것 · 글감 낱말 = 카드의 영어 낱말 다섯 가운데 글에 쓴 것)은 v388부터 · 🔁 윗줄 복습 단추(v472 — 복습 창이 저절로 뜨지 않고 단추를 눌러야 열림) = 단추 알림(그날 처음 퍼즐 뒤 말풍선 · 하루 한 번)·단추 누름·복습 시작(단추·목록·홈 어느 길이든)·끝까지 — 하나라도 있는 날만 줄 끝에 · 📍 하던 곳으로 옮겨 엶(v474) = 영상을 열 때 저장된 이어 볼 자리가 끝낸 문장보다 두 문장 넘게 뒤처져 하던 곳에서 연 수 · 📍 열 때 자리 다시 맞춤(v474) = 열 때 옮긴 자리에 영상이 못 닿고 앞쪽에 남아 다시 옮긴 수(두 번 다 안 되면 멈추고 ▶를 다시 하게 함) — 있는 날만`, '', '## 최근 7일'];
   for (let k = 6; k >= 0; k--) {
     const day = dayBefore(today, k);
     const d = byDate.get(day);
     const done = d && Array.isArray(d.doneKeys) ? d.doneKeys.length : 0;
     // 복습·퍼즐·단어 잇기·영어 화면 시간만 있는 날도 영어를 한 날 (Codex 65차 #5 — 전엔 "영어 안 함"으로 적었다)
     // ✍️ 에세이만 쓴 날(자정을 넘겨 쓴 글)도 — 💡 글감 줄이 「영어 기록 없음」에 묻히지 않게 (v388)
-    const any = d && (done || ['speakAttempts', 'reviewItems', 'reviewSentences', 'reviewTaps', 'reviewStarts', 'puzzles', 'matches', 'seconds', 'enTime'].some((k) => num(d[k]) > 0) || topicDayText(d));
+    const any = d && (done || ['speakAttempts', 'reviewItems', 'reviewSentences', 'reviewTaps', 'reviewStarts', 'resumeMoves', 'seekRetries', 'puzzles', 'matches', 'seconds', 'enTime'].some((k) => num(d[k]) > 0) || topicDayText(d));
     if (!any) { lines.push(`- ${day.slice(5)}: (영어 기록 없음)`); continue; }
-    lines.push(`- ${day.slice(5)}: 한 문장 ${done} · 🔁 복습 문장 ${num(d.reviewSentences)} · 🎤 말하기 통과 ${num(d.speakPass)}/${num(d.speakAttempts)} · ⏭ 직접 넘김 ${num(d.speakSkipBtn)} · 3번 해 보고 넘어감 ${num(d.speakGaveUp)} · 🎤 연속 보너스 ${num(d.speakCombos)}번${reviewTopText(d)}${topicDayText(d)}`);
+    lines.push(`- ${day.slice(5)}: 한 문장 ${done} · 🔁 복습 문장 ${num(d.reviewSentences)} · 🎤 말하기 통과 ${num(d.speakPass)}/${num(d.speakAttempts)} · ⏭ 직접 넘김 ${num(d.speakSkipBtn)} · 3번 해 보고 넘어감 ${num(d.speakGaveUp)} · 🎤 연속 보너스 ${num(d.speakCombos)}번${reviewTopText(d)}${resumeText(d)}${topicDayText(d)}`);
   }
   const vids = (Array.isArray(summaries) ? summaries : []).filter((x) => x && !x.broken && num(x.lastAt) > 0 && num(x.total) > 0)
     .sort((a, b) => num(b.lastAt) - num(a.lastAt)).slice(0, EN_VIDEOS);

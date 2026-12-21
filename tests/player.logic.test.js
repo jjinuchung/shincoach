@@ -30,6 +30,7 @@ import { TERA_SHARD_LINE as REAL_SHARD_LINE } from '../js/tera.js'; // 💎 이�
 import { winLine as realWinLine, lossCounts as realLossCounts, rematchLoseLine as realRematchLoseLine } from '../js/battle.js'; // ⚔️ 이긴 뒤 알림 한 줄은 진짜 (v434) · 다시 대결 패배 안 셈도 진짜 (v438)
 import { isSpeakable as realIsSpeakable, createVocab as realCreateVocab } from '../js/vocab.js';
 import { soundOnly as realSoundOnly } from '../js/sounds.js';
+import { resumeStart as realResumeStart } from '../js/resumespot.js';
 // 외국어 표시(미니언 말·스페인어…)까지 있어야 제대로 판정된다 → 진짜 단어장을 쓴다
 const REAL_VOCAB = realCreateVocab({
   basic: JSON.parse(fsNode.readFileSync(new URL('../vocab/basic.json', import.meta.url), 'utf8')),
@@ -130,6 +131,7 @@ function loadPlayer() {
     window: { scrollTo() {}, addEventListener() {} },
     URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
     alert() {},
+    resumeStart: realResumeStart, // 📍 열 때 이어 볼 자리 (v474) — 진짜
     // srt.js 의존 함수 스텁
     parseSubtitle: () => [], mergeSubtitles: (a) => a, mergeIntoSentences: (a) => a,
     wordTimings: () => [], findCueIndex: (cues, t) => cues.findIndex((c) => t >= c.start && t < c.end),
@@ -177,7 +179,7 @@ function loadPlayer() {
       todayReviewSkips: () => reviewState.skips, markReviewSkip() { reviewState.skips++; },
       // 🔁 윗줄 복습 단추 (v472) — 말풍선 알림 · 단추 누름 · 복습 시작
       todayReviewNudges: () => reviewState.nudges || 0, markReviewNudge() { reviewState.nudges = (reviewState.nudges || 0) + 1; },
-      markReviewTap() { reviewState.taps = (reviewState.taps || 0) + 1; }, markReviewStart() { reviewState.starts = (reviewState.starts || 0) + 1; },
+      markReviewTap() { reviewState.taps = (reviewState.taps || 0) + 1; }, markReviewStart() { reviewState.starts = (reviewState.starts || 0) + 1; }, markResumeMove() { reviewState.resumeMoves = (reviewState.resumeMoves || 0) + 1; }, markSeekRetry() { reviewState.seekRetries = (reviewState.seekRetries || 0) + 1; },
       // ✍️ 에세이: 오늘 공부 시간·완료 여부 (essayState로 테스트가 조작)
       // 🍄 다이버섯: 하루 상한 확인용
       todayMushrooms: () => mushroomState.today,
@@ -3828,4 +3830,127 @@ test('📝 v430 배선(소스) — 메타데이터 뒤 opts.test로 시험 창 �
   const cm = src.slice(src.indexOf('function closeMedia('), src.indexOf('function buildCues('));
   assert.ok(cm.includes('closeEnTest();') && cm.includes('setTestOpen(false);'));
   assert.ok(src.includes("import { openEnTest, closeEnTest } from './entestview.js';\n"), 'import 줄 끝에 주석 없음');
+});
+
+test('📍 v474 문장 목록 — 끝낸 문장은 revealed(듣기 먼저여도 영어가 보인다) · 한글 없는 줄엔 「👂 들으면 보여요」 · 한글 있는 줄은 그대로', () => {
+  const { run, els, reviewState } = loadPlayer();
+  reviewState.stats = [{ start: 1, done: true }, { start: 5, done: false }, { start: 9, done: true }];
+  run('state.cues = [{start:1,end:2,en:"Hi.",ko:""},{start:5,end:7,en:"Go.",ko:""},{start:9,end:10,en:"Yes.",ko:"응."},{start:12,end:13,en:"No.",ko:""}]; renderScriptList();');
+  const lis = els['script-list'].children;
+  assert.deepEqual(lis.map((li) => li.className), ['script-item revealed', 'script-item', 'script-item revealed', 'script-item'], '끝낸 문장만 revealed (기록 없는 줄·끝내지 않은 줄은 가린 채)');
+  assert.deepEqual(lis.map((li) => li.children.map((c) => c.className)), [['en', 'hold', 'script-fav'], ['en', 'hold', 'script-fav'], ['en', 'ko', 'script-fav'], ['en', 'hold', 'script-fav']], '한글이 없을 때만 hold 줄');
+  assert.equal(lis[1].children[1].textContent, '👂 들으면 보여요');
+  assert.equal(lis[2].children[1].textContent, '응.');
+});
+
+test('📍 v474 열 때 옮긴 자리에 영상이 못 닿으면(앞쪽에 남음) 첫 문장으로 맞추지 않고 다시 옮긴다 — 두 번까지 · 닿으면 그만', () => {
+  const { run, video, reviewState, els, ctx } = loadPlayer();
+  const updates = [];
+  ctx.updateItem = async (id, patch) => { updates.push(patch); return null; };
+  run('state.open = true; state.item = { id: "v1" }; state.cues = Array.from({ length: 30 }, (_, i) => ({ start: i * 2, end: i * 2 + 1.5, en: "Line " + i + ".", ko: "", index: i })); state.idx = 20; state.openSeek = { idx: 20, t: 40, tries: 0 };');
+  video.currentTime = 0.2; // 옮기기가 안 먹었다
+  assert.equal(run('syncToTime()'), true, '다시 옮겼다');
+  assert.deepEqual([video.currentTime, run('state.idx'), run('state.openSeek.tries'), reviewState.seekRetries], [40, 20, 1, 1], '지금 문장은 그대로 · 📤 셈');
+  video.currentTime = 0;
+  assert.equal(run('syncToTime()'), true);
+  assert.deepEqual([video.currentTime, run('state.idx'), reviewState.seekRetries], [40, 20, 2]);
+  video.play(); video.currentTime = 0.1; // 두 번 다 안 먹었다 — 첫 문장으로 맞추지 않고 멈춰 ▶를 다시 (Codex 332 P2)
+  assert.equal(run('syncToTime()'), true);
+  assert.deepEqual([run('state.idx'), video.paused, video.currentTime, run('state.openSeek.tries'), run('state.openSeek.hold'), reviewState.seekRetries], [20, true, 0.1, 0, true, 2], '지금 문장 그대로 · 멈춤 · 셈은 두 번');
+  assert.equal(els['player-msg'].textContent, '📍 영상을 하던 곳으로 못 옮겼어요 — ▶를 다시 눌러 주세요');
+  assert.equal(run('syncToTime()'), true, '멈춘 동안은 기다리기만 — 맞추기는 막는다');
+  assert.deepEqual([video.currentTime, reviewState.seekRetries, run('state.idx')], [0.1, 2, 20], '멈춘 채 옮기기를 되풀이하지 않는다');
+  run('scheduleSave(true)');
+  assert.deepEqual(updates.map((u) => u.lastCue), [20], '저장 자리를 처음으로 덮지 않는다');
+  video.play(); video.currentTime = 0.3; // 다시 ▶ — 또 두 번까지
+  assert.equal(run('syncToTime()'), true);
+  assert.deepEqual([video.currentTime, run('state.openSeek.tries'), run('state.openSeek.hold'), reviewState.seekRetries], [40, 1, false, 3]);
+  // 닿음 기준은 syncToTime과 같은 0.5초 — 그 틈에서 앞 문장을 잡지 않는다
+  video.currentTime = 39.4;
+  assert.equal(run('syncToTime()'), true, '0.6초 모자람 — 다시 옮긴다');
+  assert.equal(video.currentTime, 40);
+});
+
+test('📍 v474 열 때 자리 — 닿았거나·지나갔거나·다른 문장으로 갔거나·퍼즐 다시 듣기 중이면 그만 본다 · 그냥 보기는 셈 없이 옮기기만', () => {
+  const { run, video, reviewState } = loadPlayer();
+  const setup = (extra = '') => run(`state.open = true; state.item = { id: "v1" }; state.puzzleCue = null; state.wordPlayUntil = 0; state.parentMode = false; state.cues = Array.from({ length: 30 }, (_, i) => ({ start: i * 2, end: i * 2 + 1.5, en: "Line " + i + ".", ko: "", index: i })); state.idx = 20; state.openSeek = { idx: 20, t: 40, tries: 0 }; ${extra}`);
+  setup(); video.currentTime = 39.6;
+  assert.equal(run('syncToTime()'), false, '닿았다(1.5초 안)');
+  assert.equal(run('state.openSeek'), null);
+  setup(); video.currentTime = 44.1;
+  run('syncToTime()');
+  assert.deepEqual([run('state.openSeek'), run('state.idx')], [null, 22], '지나갔다 — 옛대로 맞춘다');
+  setup('state.idx = 5;'); video.currentTime = 0;
+  run('syncToTime()');
+  assert.deepEqual([run('state.openSeek'), video.currentTime], [null, 0], '아이가 다른 문장으로 갔다');
+  setup('state.puzzleCue = state.cues[1];'); video.currentTime = 2.2;
+  assert.equal(run('syncToTime()'), false);
+  assert.deepEqual([run('state.openSeek'), video.currentTime], [null, 2.2], '퍼즐 다시 듣기로 옮긴 시각');
+  // 못 말한 단어 다시 듣기 — 그동안은 맞추기를 쉬고 열 때 자리는 남긴다 · 다 들은 뒤 그 옮기기도 안 먹었으면 다시 (Codex 334 P2)
+  setup('state.wordPlayUntil = 41.2;'); video.currentTime = 0.4;
+  assert.equal(run('syncToTime()'), false);
+  assert.deepEqual([run('state.idx'), run('state.openSeek && state.openSeek.t'), video.currentTime], [20, 40, 0.4], '단어 듣는 동안 첫 문장으로 안 맞춤 · 자리 남김');
+  run('state.wordPlayUntil = 0;');
+  assert.equal(run('syncToTime()'), true);
+  assert.deepEqual([run('state.idx'), video.currentTime], [20, 40], '다 들은 뒤 다시 옮긴다');
+  assert.equal(reviewState.seekRetries || 0, 1, '단어 뒤 다시 옮긴 한 번만 셈');
+  setup('state.parentMode = true;'); video.currentTime = 0;
+  assert.equal(run('syncToTime()'), true);
+  assert.deepEqual([video.currentTime, reviewState.seekRetries || 0], [40, 1], '그냥 보기는 옮기되 아이 기록에 안 셈 (그대로 1)');
+});
+
+test('📍 v474 열 때 옮기기가 덜 된 채 📝 시험 창이 열렸다 닫혀도 첫 문장을 저장하지 않는다 — 가려던 시각을 기억 · 돌아갈 때 다시 본다 (Codex 333 P2)', () => {
+  const { run, video, enTestCalls, ctx } = loadPlayer();
+  const updates = [];
+  ctx.updateItem = async (id, patch) => { updates.push(patch); return null; };
+  run('state.open = true; state.item = { id: "movie", title: "Test Movie" }; state.cues = Array.from({ length: 30 }, (_, i) => ({ start: i * 2 + 0.5, end: i * 2 + 1.5, en: "Line " + i + ".", ko: "", index: i })); state.idx = 20; state.openSeek = { idx: 20, t: 40.5, tries: 0 };');
+  video.currentTime = 0.8; // 열 때 옮기기가 아직 안 먹었다 — 첫 문장 안
+  assert.deepEqual(JSON.parse(run('JSON.stringify(rememberSpot())')), { itemId: 'movie', idx: 20, time: 40.5, openSeek: true }, '가려던 시각을 기억');
+  run('startTestNow()');
+  const h = enTestCalls[0].hooks;
+  assert.equal(h.listen({ say: 'Line 3.', at: 6.5, end: 7.5 }), true, '장면 다시 듣기');
+  run('syncToTime()');
+  assert.equal(run('state.openSeek'), null, '다시 듣기 중에는 열 때 자리를 그만 본다');
+  h.onClose();
+  assert.deepEqual([video.currentTime, run('state.idx'), run('state.openSeek && state.openSeek.t')], [40.5, 20, 40.5], '가려던 자리로 · 다시 본다');
+  video.currentTime = 0.8; // 그 옮기기도 안 먹었다
+  assert.equal(run('syncToTime()'), true);
+  assert.deepEqual([video.currentTime, run('state.idx')], [40.5, 20], '첫 문장으로 맞추지 않고 다시 옮긴다');
+  run('scheduleSave(true)');
+  assert.deepEqual(updates.map((u) => u.lastCue), [20], '저장 자리는 하던 문장');
+  // 열 때 자리가 이미 닿은 뒤(가드 없음)는 옛대로 지금 시각을 기억한다
+  run('state.openSeek = null;');
+  video.currentTime = 41;
+  assert.deepEqual(JSON.parse(run('JSON.stringify(rememberSpot())')), { itemId: 'movie', idx: 20, time: 41, openSeek: false });
+  run('state.openSeek = { idx: 5, t: 10.5, tries: 0 };');
+  assert.equal(JSON.parse(run('JSON.stringify(rememberSpot())')).time, 41, '다른 문장의 열 때 자리는 치지 않는다');
+  // 창이 그 사이 다른 문장으로 옮겼으면 goTo로 돌아가고 그 옮기기도 다시 본다
+  run('state.openSeek = { idx: 20, t: 40.5, tries: 0 };');
+  run('globalThis.__spot = rememberSpot(); state.openSeek = null; state.idx = 3;');
+  run('restoreSpot(globalThis.__spot)');
+  assert.deepEqual([run('state.idx'), run('state.openSeek && state.openSeek.idx'), run('state.openSeek && state.openSeek.t')], [20, 20, 40.5]);
+});
+
+test('📍 v474 ⚙ 문장 합치기를 바꿔 큐를 다시 만들 때 — 열 때 옮기기가 덜 됐으면 가려던 시각의 문장으로 · 그 옮기기도 다시 본다 (Codex 335 P3)', () => {
+  const { run, video, ctx } = loadPlayer();
+  // 합치기를 켜면 두 줄씩 한 문장 — 2초 문장 30개 → 4초 문장 15개
+  run('state.open = true; state.item = { id: "movie" }; state.cues = Array.from({ length: 30 }, (_, i) => ({ start: i * 2 + 0.5, end: i * 2 + 1.5, en: "Line " + i + ".", ko: "", index: i })); state.idx = 20; state.openSeek = { idx: 20, t: 40.5, tries: 0 };');
+  ctx.buildCues = () => Array.from({ length: 15 }, (_, i) => ({ start: i * 4 + 0.5, end: i * 4 + 3.5, en: 'Pair ' + i + '.', ko: '', index: i }));
+  video.currentTime = 0.8; // 열 때 옮기기가 아직 안 먹었다 — 첫 문장 안
+  run('rebuildCues()');
+  assert.deepEqual([run('state.idx'), video.currentTime, run('state.openSeek && state.openSeek.idx'), run('state.openSeek && state.openSeek.t')], [10, 40.5, 10, 40.5], '첫 문장이 아니라 가려던 시각의 새 문장 · 그 문장으로 다시 본다');
+  run('state.openSeek = null;');
+  video.currentTime = 13; // 열 때 자리가 닿은 뒤면 옛대로 지금 시각
+  run('rebuildCues()');
+  assert.deepEqual([run('state.idx'), run('state.openSeek')], [3, null]);
+});
+
+test('📍 v474 ⚙ 문장 합치기를 끌 때(문장 번호가 커지는 쪽) — 따라 말하기 관문에 막히지 않고 같은 자리 · 열 때 옮기기도 그 문장으로 다시 본다 (Codex 336 P2)', () => {
+  const { run, video, ctx } = loadPlayer();
+  run('state.open = true; state.item = { id: "movie" }; state.cues = Array.from({ length: 15 }, (_, i) => ({ start: i * 4 + 0.5, end: i * 4 + 3.5, en: "Pair " + i + ".", ko: "", index: i })); state.idx = 10; state.openSeek = { idx: 10, t: 40.5, tries: 0 };');
+  ctx.speakGateBlocks = () => true; // 따라 말하기를 아직 안 끝낸 문장 — 앞으로 가는 goTo는 막힌다
+  ctx.buildCues = () => Array.from({ length: 30 }, (_, i) => ({ start: i * 2 + 0.5, end: i * 2 + 1.5, en: 'Line ' + i + '.', ko: '', index: i }));
+  video.currentTime = 0.8; // 열 때 옮기기가 아직 안 먹었다
+  run('rebuildCues()');
+  assert.deepEqual([run('state.idx'), video.currentTime, run('state.openSeek && state.openSeek.idx'), run('state.openSeek && state.openSeek.t')], [20, 40.5, 20, 40.5], '관문에 막혀 옛 번호(새 묶음의 다른 자리)에 남지 않는다');
 });
