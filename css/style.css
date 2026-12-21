@@ -991,6 +991,46 @@ button { font-family: inherit; }
 }
 .goal-chip.reached { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
 .goal-chip[hidden] { display: none; }
+/* 🔁 윗줄 복습 단추 (v472) — 이 영상에 복습할 문장이 있을 때만 · 하루 한 번 퍼즐 뒤 통통 + 말풍선 3초 */
+.review-top-wrap { position: relative; display: inline-flex; }
+.review-top {
+  background: #eef6ff;
+  border: 2px solid #7cb6f5;
+  color: #1d4f91;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  font-family: inherit;
+  cursor: pointer;
+  min-height: 0;
+}
+.review-top[hidden] { display: none; }
+.review-top:active { transform: scale(0.95); }
+.review-top.is-nudge { animation: review-top-hop 0.6s ease 3; background: #dbeafe; border-color: #3b82f6; }
+@keyframes review-top-hop { 0%, 100% { transform: translateY(0) scale(1); } 35% { transform: translateY(-6px) scale(1.12); } 60% { transform: translateY(0) scale(0.97); } }
+.review-top-tip {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1d4f91;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.95rem;
+  padding: 8px 14px;
+  border-radius: 14px;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(29, 79, 145, 0.3);
+  pointer-events: none;
+  z-index: 11;
+  animation: review-tip-in 0.25s ease-out;
+}
+.review-top-tip::before { content: ''; position: absolute; top: -7px; left: 50%; margin-left: -8px; border: 8px solid transparent; border-top: 0; border-bottom-color: #1d4f91; }
+.review-top-tip[hidden] { display: none; }
+@keyframes review-tip-in { from { opacity: 0; transform: translate(-50%, -4px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .review-top.is-nudge, .review-top-tip { animation: none; } }
 
 /* ===== 학습 기록 화면 ===== */
 .stats-main { flex: 1; padding: 14px; display: flex; flex-direction: column; }

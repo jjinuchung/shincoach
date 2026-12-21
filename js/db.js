@@ -501,6 +501,7 @@ export async function getDaily(date) {
 
 const DAILY_SUMS = ['seconds', 'speakAttempts', 'speakPass', 'puzzles', 'puzzleSolved', 'battles',
   'reviewSentences', 'reviewItems', 'reviewRounds', 'reviewSkips', 'mushrooms', 'matches', 'reviewStones', // 🔶 영어스톤 — 복습 회차(전부 통과) 하루 2개까지, 트랜잭션 선점
+  'reviewNudges', 'reviewTaps', 'reviewStarts', // 🔁 윗줄 복습 단추 (v472) — 말풍선 알림 · 단추 누름 · 복습 시작
   'mathQ', 'mathOk', 'mathRounds', // 🔢 수학: 푼 문항·정답·회차
   // ⏳ 하루 과목별 시간 제한 (2026-09-27) — 과목 화면에 머문 초(…Time)와 부모가 더 준 초(…Bonus).
   // ★ DAILY_SUMS라 백업 병합이 **maxOf**다 — 옛 백업을 되돌려 오늘 쓴 시간을 지우는 길이 막힌다.

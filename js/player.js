@@ -16,7 +16,7 @@ import { initProfile, getLevelInfo, gainXp, catchAttempt, previewAttempt, puzzle
 import { showHatchIfAny } from './hatch.js';
 import { STONE_ENGLISH, VIDEO_STONE, VIDEO_STEPS, SPEAK_STONE, videoPct, videoTier, SPEAK_COMBO, COIN, HP, POTION, CALL_PAL, GOLDEN, puzzleCoins, matchCoins, streakCoins, lootBox, itemById, setFigure, MUSHROOM_PER_DAY, SOUP_MUSHROOMS } from './items.js';
 import { initBattle, openBattle, abortBattle, BATTLE, shouldBattle, pickFoe, winLine, lossCounts, rematchLoseLine, eligibleMine } from './battle.js';
-import { openMon } from './shop.js';
+import { openMon, isShopOpen } from './shop.js';
 import { initCatch, openCatch, closeCatch, burstConfetti } from './catch.js';
 import { initReview, openReview, abortReview, isReviewOpen, pickReviews, pickWordReviews, quizChoices, reviewSummary, roundReward, reviewStones, schedule as reviewSchedule, reviewable, GRADUATED as REVIEW_GRADUATED, MAX_WORD_ITEMS, REWARD as REVIEW_REWARD, DEFAULT_COUNT as REVIEW_COUNT, pickFavExtra, FAV_ICON } from './review.js';
 import {
@@ -121,9 +121,7 @@ const state = {
   wordPlayUntil: 0,    // 🎯 단어 하나만 다시 듣는 중이면 그 끝 시각(초) — 여기까지 재생하고 멈춤
   wordPlayGuard: null, // 단어 재생이 어떤 이유로 끝나지 않을 때를 대비한 안전장치
   resultDelay: null,   // 결과 화면의 자동 진행 타이머를 다시 세는 함수 (단어를 누를 때마다). 반복 신호인 state.shadowNext와는 다른 것
-  reviewDone: false,   // 이번에 연 콘텐츠에서 "열 때 제안"을 했는지 (열 때는 한 번만)
-  reviewPending: false, // 🔁 다음 문장으로 넘어갈 때 열 복습이 걸려 있는지 (배틀·에세이와 같은 방식)
-  reviewCooldown: 0,   // 이만큼 문장은 복습을 안 물어봄 (제안 직후 연달아 뜨지 않게)
+  reviewTipTimer: null, // 🔁 윗줄 복습 단추 말풍선을 거두는 타이머 (v472)
   vocabViews: [],      // 🔤 아이가 본 단어 기록 (복습 문항을 만들 때 씀. 콘텐츠를 열 때 한 번 읽음)
   matchPending: null,  // 🔤 다음 문장으로 넘어갈 때 열 단어 이어 주기 ({ items, consumed, mons })
   matchCooldown: 0,    // 🔤 한 판 뒤 이만큼 문장은 안 나옴 (연달아 뜨면 학습이 끊긴다)
@@ -233,6 +231,7 @@ export function initPlayer(ctx) {
   document.addEventListener('fullscreenchange', onBigChange);
   document.addEventListener('webkitfullscreenchange', onBigChange);
   $('partner-chip').addEventListener('click', openPartner);
+  $('review-top').addEventListener('click', tapReviewChip); // 🔁 윗줄 복습 단추 (v472 — 저절로 뜨던 복습 창 대신)
   document.addEventListener('shincoach:profilechange', updatePartnerChip); // 상세 모달에서 물약·파트너 변경 → 칩 갱신
   // 학습 시간: 재생 중이거나 따라 말하는 중·퍼즐 푸는 중이면 1초씩 누적 (부모 모드는 학습이 아니므로 제외 → 세션도 저장되지 않음)
   setInterval(() => {
@@ -266,6 +265,7 @@ function setParentMode(on) {
   }
   applySubVisibility();
   updateChips();
+  updateReviewChip(); // 🔁 그냥 보기에선 숨김 · 학습 모드로 돌아오면 다시 (v472)
   if (state.open) showPlayerMessage(on ? '👀 그냥 보기: 자막 보면서 끝까지 이어서 재생돼요' : '🎓 다시 학습 모드예요', 3500);
 }
 
@@ -451,6 +451,7 @@ function startPuzzle(continueFn) {
   if (!cue) { continueFn(); return; }
   showPuzzle(cue, (result) => {
     track.puzzle(cue, result);
+    const next = () => { continueFn(); nudgeReview(); }; // 🔁 퍼즐을 끝낸 쉼 자리 — 하루 한 번 윗줄 단추를 살짝 알린다 (v472)
     const g = awardXp(puzzleXp(result));
     const c = awardCoins(puzzleCoins(result));
     if (!result.solved) hpPenalty(HP.revealed, '퍼즐 정답을 봤어요');
@@ -463,11 +464,11 @@ function startPuzzle(continueFn) {
         candidates, xpGain: g.gained, coinGain: c, levelInfo: g.info, levelUp: g.leveledUp ? g.to : 0,
         ballCounts: inventory(), // 🔴 가방에 있는 볼 (몬스터볼은 언제나 쓸 수 있다)
         attempt: (id, opts) => catchAttempt(id, Math.random, opts),
-        onDone: () => { state.catchOpen = false; updateLevelChip(); updatePartnerChip(); continueFn(); },
+        onDone: () => { state.catchOpen = false; updateLevelChip(); updatePartnerChip(); next(); },
       });
       return;
     }
-    continueFn();
+    next();
   }, { favorite: true }); // 🐸 잡기가 걸린 퍼즐 — 단골(개굴닌자)이 3번에 1번꼴로 꼭 나온다 (v274)
 }
 
@@ -832,16 +833,13 @@ async function applyBattleResult(r) {
 
 // ───────────────────── 🔁 복습 (간격 반복) ─────────────────────
 
-// 복습은 영상을 열 때 한 번만 물어봤다. 그래서 그때 "나중에 할래"를 누르면
-// **영상을 닫았다 다시 열기 전까지 다시 나오지 않았고**, 두 번 거절하면 그날은 끝이라
-// 밀린 복습이 다음 날로 쌓였다 (2026-09-18 아버님 지적).
-// → 이제 학습 중에도 문장을 끝낼 때마다 확률로 물어본다. 거절해도 조금 뒤에 다시 온다.
-/** 문장을 끝낼 때마다 이 확률로 복습을 제안 */
-const REVIEW_CHANCE = 0.3;
-/** 제안한 뒤(거절하든 끝내든) 이만큼 문장은 다시 안 물어봄 — 30%가 연달아 뜨면 성가시다 */
-const REVIEW_COOLDOWN = 7;
-/** 하루에 거절할 수 있는 횟수 (이만큼 거절하면 오늘은 그만 물어본다) */
-const REVIEW_MAX_SKIPS = 5;
+// 🔁 복습은 **저절로 열지 않는다** (v472 · 2026-12-21 아버님 「이대로」).
+//   예전(09-18~)에는 영상을 열 때 한 번 + 문장을 끝낼 때마다 30%로 화면 가득 복습 창을 열었다(하루 거절 5번까지).
+//   저절로 뜨는 창은 따라 말하던 흐름을 끊고, 아이는 닫기만 했다.
+//   → 윗줄 작은 단추 「🔁 복습」(이 영상에 복습할 문장이 있을 때만) · 누를 때만 열린다 ·
+//     하루 한 번, 그날 처음 🧩 퍼즐을 끝낸 쉼 자리에서 단추가 통통 튀며 말풍선 3초(거절 단추 없음).
+/** 말풍선이 떠 있는 시간 */
+const REVIEW_TIP_MS = 3000;
 
 /** 문장 기록의 시작 시각으로 지금 화면의 cue 찾기 (문장 합치기 설정이 달라졌으면 없을 수 있음) */
 function cueForStart(start) {
@@ -1185,28 +1183,75 @@ function setReviewOpen(on) {
   if (view) view.inert = on;
 }
 
-/** 콘텐츠를 열었을 때 복습 제안 (부모 모드 제외) */
-function maybeReview() {
-  if (state.parentMode || state.reviewDone) return;
-  state.reviewDone = true;
-  if (track.todayReviewSkips() >= REVIEW_MAX_SKIPS) return;
-  const items = reviewItems();
-  if (items.length) startReview(items, false);
+/**
+ * 다른 창(퍼즐·잡기·배틀·복습·에세이·단어 잇기·쪽지·시험·로켓단·⏳ 시간 잠금)이 떠 있나 — 그동안 🔁 단추는 아무 일도 안 한다.
+ * ⏳ 잠금 창(#timeup)은 손가락으로는 단추를 덮지만 영상 화면을 inert로 만들지 않아 키보드 Tab으로 닿는다 (Codex 327 P2)
+ * 🐾 파트너 칩으로 연 포켓몬 상세·상점(#mon·#shop)도 같다 (Codex 328 P2 — shop.isShopOpen이 둘 다 본다)
+ */
+function overlayOpen() {
+  if (state.puzzleCue || state.catchOpen || state.battleOpen || state.reviewOpen || state.essayOpen || state.matchOpen || state.grammarOpen || state.testOpen || state.rocketOpen) return true;
+  if (isShopOpen()) return true;
+  const tu = $('timeup');
+  return !!(tu && !tu.hidden);
+}
+
+/** 🔁 말풍선 거두기 (단추 모양도 원래대로) */
+function hideReviewTip() {
+  if (state.reviewTipTimer) { clearTimeout(state.reviewTipTimer); state.reviewTipTimer = null; }
+  const chip = $('review-top');
+  if (!chip) return;
+  chip.classList.remove('is-nudge');
+  const tip = $('review-top-tip');
+  if (tip) tip.hidden = true;
 }
 
 /**
- * 🔁 학습 중 복습 제안 — 문장을 끝낼 때마다 확률로 (다음 문장으로 넘어갈 때 열린다).
- * 영상을 열 때 한 번 묻고 마는 구조에서는, 거절하면 다시 열기 전까지 기회가 없었다.
- * 한 번에 하나만 열리도록 배틀·에세이가 걸려 있으면 비켜 준다.
+ * 🔁 윗줄 복습 단추 — 이 영상에 오늘 복습할 문장이 있을 때만 보인다 (v472).
+ * 영상을 열 때(본 단어 기록을 읽은 뒤) · 복습을 마친 뒤 · ⚙를 바꾼 뒤 · 그냥 보기를 켜고 끌 때 다시 본다.
+ * 부모 모드(그냥 보기)는 학습이 아니라 숨긴다 · ⚙에서 복습을 끄면 reviewItems가 비어 숨는다.
  */
-function maybeReviewDuring() {
-  if (state.reviewCooldown > 0) { state.reviewCooldown--; return; }
-  if (state.reviewPending || state.reviewOpen) return;
-  if (state.battlePending || state.rocketPending || state.essayPending || state.grammarPending) return; // 한 번에 하나만 (🚀 로켓단 · 📝 쪽지도)
-  if (track.todayReviewSkips() >= REVIEW_MAX_SKIPS) return;
-  if (Math.random() >= REVIEW_CHANCE) return;
-  if (!reviewItems().length) return; // 복습할 문장이 없으면 조용히 (확률을 뽑은 뒤에 확인 — 매 문장 훑지 않게)
-  state.reviewPending = true;
+function updateReviewChip() {
+  const chip = $('review-top');
+  if (!chip) return;
+  let show = false;
+  // 단추는 덤이다 — 문항을 만들다 깨져도(단어장이 덜 읽힌 때 등) 부른 쪽(복습 끝·⚙ 저장·그냥 보기)을 멈추지 않고 단추만 숨긴다
+  if (state.open && !state.parentMode) { try { show = reviewItems().length > 0; } catch { show = false; } }
+  chip.hidden = !show;
+  if (!show) hideReviewTip();
+}
+
+/** 🔁 단추를 눌렀다 — 아이가 고른 것이니 바로 진짜 회차 (끝나면 듣던 자리로) */
+function tapReviewChip(e) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  if (!state.open || state.parentMode || overlayOpen()) return;
+  hideReviewTip();
+  let items = [];
+  try { items = reviewItems(); } catch { items = []; }
+  if (!items.length) { updateReviewChip(); return; } // 그사이 다 끝냈다(다른 창 등) — 단추만 거둔다
+  track.markReviewTap();
+  startReview(items, false);
+}
+
+/**
+ * 🔁 하루 한 번 살짝 알리기 — 그날 처음 🧩 퍼즐을 끝낸 쉼 자리에서 (v472).
+ * 단추가 보일 때만 · 오늘 아직 안 알렸을 때만 · 단추가 통통 튀며 말풍선 3초 → 저절로 사라짐(거절 단추 없음).
+ * 단추가 없던 영상에서 퍼즐을 끝냈으면 알림은 아껴 두었다가, 단추가 있는 영상의 다음 퍼즐 뒤에.
+ */
+function nudgeReview() {
+  const chip = $('review-top');
+  if (!chip || chip.hidden || state.parentMode || overlayOpen()) return;
+  if (track.todayReviewNudges() > 0) return;
+  track.markReviewNudge();
+  const tip = $('review-top-tip');
+  if (tip) {
+    tip.textContent = roundReward(track.reviewGoldenTaken()).golden ? '🔁 복습하면 🌟 황금 볼!' : '🔁 복습 문장이 기다려요';
+    tip.hidden = false;
+  }
+  chip.classList.remove('is-nudge');
+  void chip.offsetWidth; // 같은 날 다시 걸 일은 없지만, 클래스를 다시 붙여 움직임을 처음부터
+  chip.classList.add('is-nudge');
+  if (state.reviewTipTimer) clearTimeout(state.reviewTipTimer);
+  state.reviewTipTimer = setTimeout(hideReviewTip, REVIEW_TIP_MS);
 }
 
 // ───────────────────── 🔤 단어 이어 주기 ─────────────────────
@@ -1230,7 +1275,7 @@ const MATCH_MAX_PER_DAY = 3;
  */
 function maybeMatch() {
   if (state.parentMode || state.matchPending || state.matchOpen) return;
-  if (state.battlePending || state.rocketPending || state.essayPending || state.reviewPending || state.grammarPending) return; // 한 번에 하나만 (🚀 로켓단 · 📝 쪽지도)
+  if (state.battlePending || state.rocketPending || state.essayPending || state.grammarPending) return; // 한 번에 하나만 (🚀 로켓단 · 📝 쪽지도)
   if (state.matchCooldown > 0) { state.matchCooldown--; return; }
   if (track.todayMatches() >= MATCH_MAX_PER_DAY) return;
   const myItem = state.item;
@@ -1238,7 +1283,7 @@ function maybeMatch() {
     // 읽는 사이에 콘텐츠가 닫혔거나 다른 이벤트가 걸렸으면 없던 일로
     if (!state.open || state.item !== myItem) return;
     if (state.matchPending || state.matchOpen) return;
-    if (state.battlePending || state.rocketPending || state.essayPending || state.reviewPending || state.grammarPending) return;
+    if (state.battlePending || state.rocketPending || state.essayPending || state.grammarPending) return;
     const round = pickMatchRound(state.vocabViews, { foreign: state.vocab && state.vocab.foreign });
     if (!round) return;
     round.mons = stageMons();
@@ -1340,7 +1385,7 @@ function setMatchOpen(on) {
 function maybeGrammar(todayDone) {
   if (state.parentMode || settings.grammarNote === false) return;
   if (state.grammarPending || state.grammarOpen) return;
-  if (state.battlePending || state.rocketPending || state.essayPending || state.reviewPending || state.matchPending) return;
+  if (state.battlePending || state.rocketPending || state.essayPending || state.matchPending) return;
   // 🔤 철자 쪽지 (v356) — 그날 첫 쪽지 자리(8문장)를 쓴다 · 오늘 끝냈으면 📝 문법 쪽지는 한 자리(15문장) 뒤로 (spell.grammarCount)
   const now = Date.now();
   const days = spellDayMap();
@@ -1687,11 +1732,12 @@ function startReview(items, practice, after) {
       setReviewOpen(false);
       state.practiceOpen = false;
       state.puzzleCue = null; state.puzzlePlaying = false; state.puzzleOnEnd = null;
-      if (!practice) state.reviewCooldown = REVIEW_COOLDOWN; // 끝내든 거절하든 조금 뒤에 다시 물어본다
       if (after) after(); else restoreSpot(spot);
       if (!practice && !s.started && !s.done) track.markReviewSkip(); // 시작도 안 하고 닫음
+      if (!practice && s.started) track.markReviewStart(); // 📤 「복습 시작」 (v472 — 단추·목록·홈 어느 길이든)
       if (!practice) track.flush();
       if (!practice) { updateSaidCounter(); maybeVideoStone(); } // 🎤 복습에서 말한 문장이 늘었을 수 있다 (Codex 65차 #2)
+      updateReviewChip(); // 🔁 남은 복습이 없으면 단추를 거둔다 (v472)
     },
   });
 }
@@ -1708,7 +1754,6 @@ function startReviewNow(real = false) {
   refreshVocabViews().then(() => {
     if (!(state.open && !state.reviewOpen)) return;
     if (!real) { openPracticeReview(); return; }
-    state.reviewDone = true; // 열자마자 또 제안하지 않게
     const items = reviewItems();
     if (items.length) startReview(items, false);
     else showPlayerMessage('🔁 오늘 이 영상에서 복습할 문장은 다 끝냈어요 — 새 문장을 배우면 내일 또 나와요', 4500);
@@ -1920,8 +1965,8 @@ function markDone(cue) {
     maybeRocketEn(after); // 🚀 문장을 연달아 끝내면 로켓단이 탐을 낸다 (다음 문장으로 넘어갈 때 열림)
     maybeEssay();       // ✍️ 오늘 공부 시간을 채웠으면 에세이 (다음 문장으로 넘어갈 때 열림)
     maybeGrammar(after); // 📝 그날 8문장 → 첫 쪽지, 그 뒤 15문장마다 · 하루 3장 (다음 문장으로 넘어갈 때 열림, v349)
-    maybeReviewDuring(); // 🔁 복습도 학습 중에 (열 때 한 번만 묻던 것을 바꿈)
-    maybeMatch();       // 🔤 새 단어가 20개 모였으면 단어 이어 주기 (맨 마지막 순서)
+    // 🔁 복습은 저절로 걸지 않는다 — 윗줄 단추 (v472)
+    maybeMatch();      // 🔤 새 단어가 20개 모였으면 단어 이어 주기 (맨 마지막 순서)
     // ⚡ 오늘 5문장을 채우면 영어 보너스 (영어를 이어 온 날일수록 큼 — 얼마는 그대로)
     //   v455부터 🔥 날 수는 과목을 합친 하나(fire.js)라 이 말에는 날 수를 쓰지 않는다(두 숫자가 어긋나 보이지 않게)
     if (!state.streakToday && after >= STREAK_MIN_DONE) {
@@ -2105,15 +2150,14 @@ export async function openPlayer(id, opts = {}) {
   state.puzzlePool = [];
   state.journeyCelebrated = false;
   state.speakCombo = 0;
-  state.reviewDone = false;
+  $('review-top').hidden = true; // 🔁 본 단어 기록을 읽은 뒤 이 영상 것으로 다시 본다 (v472)
+  hideReviewTip();
   state.speakUnavailableAt = 0; // 영상을 새로 열면 마이크를 다시 시도한다
   state.matchPending = null;
   state.matchOpen = false;
   state.matchCooldown = 0;
   state.grammarPending = false; // 📝 걸어 둔 쪽지도 (다른 영상에서 열리지 않게 — 조건은 그날 문장 수라 곧 다시 걸린다)
   state.grammarOpen = false;
-  state.reviewPending = false;
-  state.reviewCooldown = 0;
   state.essayPending = false;
   state.essaySuggested = false;
   state.coachFixDone = false;
@@ -2171,10 +2215,11 @@ export async function openPlayer(id, opts = {}) {
     syncCoachFixes().catch(() => {});
     refreshVocabViews().then(() => {
       if (!(state.open && state.item === myItem)) return;
-      if (opts.test) return; // 📝 시험으로 들어왔다 — 복습 제안은 하지 않는다 (v430)
-      // 🔁 "오늘의 복습"으로 들어온 것 — 아이가 직접 고른 것이므로 확률·거절 횟수를 묻지 않고 바로 연다
-      if (opts.review) { startReviewNow(true); return; }
-      maybeReview();
+      // 🔁 저절로 열지 않고 윗줄 단추만 (v472) — 📝 시험으로 들어와도 단추는 그린다(시험 창이 떠 있는 동안은 overlayOpen이 막고, 닫은 뒤엔 쓸 수 있게 · Codex 327 P2)
+      updateReviewChip();
+      if (opts.test) return; // 📝 시험으로 들어왔다 — 복습 회차는 바로 열지 않는다 (v430)
+      // 🔁 "오늘의 복습"으로 들어온 것 — 아이가 직접 고른 것이므로 바로 연다
+      if (opts.review) startReviewNow(true);
     });
   };
   video.addEventListener('loadedmetadata', state.onMeta, { once: true });
@@ -2182,6 +2227,7 @@ export async function openPlayer(id, opts = {}) {
 
 async function closePlayer() {
   scheduleSave(true);
+  hideReviewTip(); // 🔁 말풍선 타이머를 거둔다 (v472)
   // 🎟️ 다음 영상 카드가 방금 공부한 것까지 반영되려면 **저장이 끝난 뒤에** 목록을 그려야 한다
   // (마지막 문장을 끝내고 돌아왔는데 숫자가 그대로면 아이가 가장 크게 실망한다)
   await track.close().catch(() => {});
@@ -2343,15 +2389,6 @@ function goTo(i, { play = true, force = false } = {}) {
     state.essayPending = false;
     startEssay(false, () => goTo(i, { play, force: true }));
     return;
-  }
-  // 🔁 복습이 걸려 있으면 맨 마지막 순서로 (따라 말하기 흐름은 이 goTo를 탄다)
-  if (!force && i > state.idx && state.reviewPending) {
-    state.reviewPending = false;
-    const items = reviewItems();
-    if (items.length) {
-      startReview(items, false, () => goTo(i, { play, force: true }));
-      return;
-    }
   }
   // 🔤 단어 이어 주기 (복습 다음 순서 — 한 전환에 하나만 열린다)
   if (!force && i > state.idx && state.matchPending) {
@@ -2593,11 +2630,6 @@ function onCueEnd() {
     else if (state.grammarPending) startGrammar(null); // 📝 끝났으니 제자리로 돌아오면 된다 (v349)
     else if (puzzleReady()) startPuzzle(() => {});
     else if (state.essayPending) { state.essayPending = false; startEssay(false, null); }
-    else if (state.reviewPending) {
-      state.reviewPending = false;
-      const items = reviewItems();
-      if (items.length) startReview(items, false); // 끝났으니 제자리로 돌아오면 된다
-    }
     else if (state.matchPending) startMatch(null); // 🔤 끝났으니 제자리로 돌아오면 된다
     return;
   }
@@ -2638,18 +2670,7 @@ function onCueEnd() {
     return;
   }
 
-  // 🔁 복습이 걸려 있으면 맨 마지막 순서로 (goTo와 같은 순서)
-  if (state.reviewPending) {
-    state.reviewPending = false;
-    const items = reviewItems();
-    if (items.length) {
-      const nextIdx = state.idx + 1;
-      startReview(items, false, () => goTo(nextIdx, { force: true }));
-      return;
-    }
-  }
-
-  // 🔤 단어 이어 주기 (복습 다음)
+  // 🔤 단어 이어 주기 (맨 마지막 — 🔁 복습은 v472부터 윗줄 단추라 여기 걸리지 않는다)
   if (state.matchPending) {
     const nextIdx = state.idx + 1;
     startMatch(() => goTo(nextIdx, { force: true }));
@@ -2748,11 +2769,6 @@ function afterShadowWait() {
     else if (state.battlePending) startBattle(() => {});
     else if (state.grammarPending) startGrammar(null); // 📝 onCueEnd 마지막 문장과 같게 (v349)
     else if (puzzleReady()) startPuzzle(() => {});
-    else if (state.reviewPending) {
-      state.reviewPending = false;
-      const items = reviewItems();
-      if (items.length) startReview(items, false); // 끝났으니 제자리로 돌아오면 된다
-    }
     else if (state.matchPending) startMatch(null); // 🔤 끝났으니 제자리로 돌아오면 된다
     return;
   }
@@ -3760,6 +3776,7 @@ function initSettingsDialog() {
     settings.grammarNote = $('set-grammar').checked; // 📝 문법 쪽지 (v349)
     if (!settings.grammarNote) state.grammarPending = false;
     settings.reviewCount = Number($('set-review').value);
+    updateReviewChip(); // 🔁 ⚙에서 복습을 끄면 윗줄 단추도 바로 숨는다 (v472)
     settings.essayMinutes = Number($('set-essay').value);
     settings.rereadMode = $('set-reread').value;
     if (settings.puzzleEvery === 0) state.puzzlePool = [];

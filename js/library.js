@@ -534,6 +534,7 @@ async function renderTodayReview(items, records) {
   // 아이에게는 **지금 풀 문항 수**를 보여 준다. 밀린 전체(미니언즈는 천 개가 넘었다)를 적으면
   // 끝이 안 보이는 숙제가 된다 — 밀린 수는 📊에서 아버님만 본다
   const now = Math.min(pick.due, reviewRoundSize());
+  if (now <= 0) return; // ⚙에서 복습을 껐다 — 「🔁 0문장」 단추는 눌러도 할 게 없는 막다른 길이라 숨긴다 (v472)
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'btn library-review-btn';

@@ -619,6 +619,20 @@ export function markReviewSkip() {
   bump('reviewSkips');
 }
 
+/** 🔁 윗줄 복습 단추 (v472) — 하루 한 번 말풍선 알림 · 단추를 누른 수 · 복습을 시작한 수(단추·목록·홈 어느 길이든) — 📤 영어 줄 */
+export function todayReviewNudges() {
+  return t.daily ? (t.daily.reviewNudges || 0) : 0;
+}
+export function markReviewNudge() {
+  bump('reviewNudges');
+}
+export function markReviewTap() {
+  bump('reviewTaps');
+}
+export function markReviewStart() {
+  bump('reviewStarts');
+}
+
 /**
  * 🌟 황금 몬스터볼을 오늘 이미 받았는지 / 받았다고 표시.
  * daily(날짜 단위 전역)에 두어야 콘텐츠를 바꿔가며 여러 번 받는 것을 막는다.

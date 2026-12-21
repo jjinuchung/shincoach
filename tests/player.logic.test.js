@@ -69,6 +69,8 @@ function makeEl() {
 function loadPlayer() {
   let src = fs.readFileSync(new URL('../js/player.js', import.meta.url), 'utf8');
   src = src.replace(/^import[\s\S]*?from .*?;\r?\n/gm, '').replace(/^export /gm, '');
+  // 🔁 v472 — 복습은 윗줄 단추로만 열린다. 보상·문항을 보는 시험은 실제 단추 누름으로 회차를 연다
+  src += '\nfunction openReviewNow() { state.open = true; tapReviewChip(); }\n';
   const els = {};
   const $ = (id) => (els[id] ||= makeEl());
   const video = makeEl();
@@ -79,6 +81,7 @@ function loadPlayer() {
     removeAttribute() {}, load() {},
   });
   els.video = video;
+  els.timeup = Object.assign(makeEl(), { hidden: true }); // ⏳ 잠금 창은 처음엔 숨김 (실제 index.html처럼 — 🔁 단추 막기 v472)
   const puzzleCalls = [];
   const xpLog = [];
   const catchCalls = [];
@@ -172,6 +175,9 @@ function loadPlayer() {
       reviewStoneRoundsLeft: () => Math.max(0, 2 - (reviewState.stoneKeys || []).length),
       async claimReviewStone(key) { reviewState.stoneKeys = reviewState.stoneKeys || []; if (reviewState.stoneKeys.includes(key) || reviewState.stoneKeys.length >= 2) return false; reviewState.stoneKeys.push(key); return true; }, // 🔶 회차당 한 번·하루 2회차 (트랜잭션 선점 흉내)
       todayReviewSkips: () => reviewState.skips, markReviewSkip() { reviewState.skips++; },
+      // 🔁 윗줄 복습 단추 (v472) — 말풍선 알림 · 단추 누름 · 복습 시작
+      todayReviewNudges: () => reviewState.nudges || 0, markReviewNudge() { reviewState.nudges = (reviewState.nudges || 0) + 1; },
+      markReviewTap() { reviewState.taps = (reviewState.taps || 0) + 1; }, markReviewStart() { reviewState.starts = (reviewState.starts || 0) + 1; },
       // ✍️ 에세이: 오늘 공부 시간·완료 여부 (essayState로 테스트가 조작)
       // 🍄 다이버섯: 하루 상한 확인용
       todayMushrooms: () => mushroomState.today,
@@ -230,7 +236,7 @@ function loadPlayer() {
     hpState, hpLog,
     getPartner: () => hpState.partner, hpOf: (id) => (hpState.hp[id] === undefined ? 100 : hpState.hp[id]), isTired: (id) => hpState.hp[id] === 0,
     changeHp: (id, d) => { const from = hpState.hp[id] === undefined ? 100 : hpState.hp[id]; const to = Math.max(0, Math.min(100, from + d)); hpState.hp[id] = to; hpLog.push(d); return { from, to }; },
-    HP: { max: 100, revealed: -20, speakSkipped: -10, missedDay: -30, goalHeal: 20 }, setFigure() {}, openMon(m) { hpState.opened = m; },
+    HP: { max: 100, revealed: -20, speakSkipped: -10, missedDay: -30, goalHeal: 20 }, setFigure() {}, openMon(m) { hpState.opened = m; }, isShopOpen: () => !!hpState.shopOpen, // 🐾 파트너 상세·상점이 떠 있나 (🔁 단추 막기 v472)
     // ⚔️ 배틀 스텁: 열린 배틀은 battleCalls에 기록, shouldBattle은 battleState.roll 로 제어
     battleCalls, battleState,
     initBattle() {}, abortBattle() {}, openBattle(o) { battleCalls.push(o); },
@@ -1527,142 +1533,206 @@ function due(start, patch = {}) {
   return { key: `x|${start * 10}`, itemId: 'x', start, en: 'Hello there, my friend.', ko: '안녕.', done: true, box: 0, dueAt: '2026-09-10', bestRatio: 0.5, speakSkipped: 0, lastAt: start, ...patch };
 }
 
-test('🔁 콘텐츠를 열면 오늘 할 복습을 제안하고, 설정한 문장 수만큼만 낸다', () => {
+// 2026-09-18 아버님 지적(열 때 한 번만 묻고 「나중에」면 다시 기회가 없었다) → 09-18~12-20 확률로 다시 묻기 → v472 단추로 바꿈.
+//   이제 「나중에 할래」로 닫아도 단추는 그대로 남아 아이가 마음을 바꾸면 언제든 다시 누를 수 있다.
+const cues5 = 'state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""},{start:5,end:6,en:"e",ko:""}];';
+
+test('🔁 윗줄 단추를 누르면 오늘 할 복습이 열리고, 설정한 문장 수만큼만 낸다 (v472)', () => {
   const { run, els, reviewCalls, reviewState } = loadPlayer();
   reviewState.stats = [due(1), due(2), due(3), due(4), due(5)];
-  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""},{start:5,end:6,en:"e",ko:""}]; settings.reviewCount = 3; state.reviewDone = false; maybeReview();');
+  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""},{start:5,end:6,en:"e",ko:""}]; settings.reviewCount = 3; state.open = true; updateReviewChip();');
+  assert.equal(els['review-top'].hidden, false, '복습할 문장이 있으면 단추가 보인다');
+  assert.equal(reviewCalls.length, 0, '단추만 — 저절로 열지 않는다');
+  run('tapReviewChip();');
   assert.equal(reviewCalls.length, 1);
-  assert.equal(reviewCalls[0].items.length, 3, '기본 3문장');
+  assert.equal(reviewCalls[0].items.length, 3, '⚙ 3문장');
+  assert.equal(reviewState.taps, 1, '📤 단추 누름');
   assert.equal(run('state.reviewOpen'), true);
   assert.equal(els['view-player'].inert, true, '뒤 화면은 눌리지 않게');
 });
 
-test('🔁 복습을 끄면·오늘 할 문장이 없으면·부모 모드면 안 뜬다', () => {
-  const setup = 'state.cues = [{start:1,end:2,en:"a",ko:""}];';
+test('🔁 복습을 끄면·오늘 할 문장이 없으면·부모 모드면 단추가 숨고, 눌러도 안 열린다', () => {
+  const setup = 'state.cues = [{start:1,end:2,en:"a",ko:""}]; state.open = true;';
   let p = loadPlayer();
   p.reviewState.stats = [due(1)];
-  p.run(`${setup} settings.reviewCount = 0; state.reviewDone = false; maybeReview();`);
-  assert.equal(p.reviewCalls.length, 0, '⚙ 끔');
+  p.run(`${setup} settings.reviewCount = 0; updateReviewChip(); tapReviewChip();`);
+  assert.deepEqual([p.els['review-top'].hidden, p.reviewCalls.length, p.reviewState.taps || 0], [true, 0, 0], '⚙ 끔');
 
   p = loadPlayer();
   p.reviewState.stats = [due(1, { dueAt: '2027-01-01' })];
-  p.run(`${setup} settings.reviewCount = 3; state.reviewDone = false; maybeReview();`);
-  assert.equal(p.reviewCalls.length, 0, '아직 때가 안 됨');
+  p.run(`${setup} settings.reviewCount = 3; updateReviewChip(); tapReviewChip();`);
+  assert.deepEqual([p.els['review-top'].hidden, p.reviewCalls.length], [true, 0], '아직 때가 안 됨');
 
   p = loadPlayer();
   p.reviewState.stats = [due(1)];
-  p.run(`${setup} settings.reviewCount = 3; state.parentMode = true; state.reviewDone = false; maybeReview();`);
-  assert.equal(p.reviewCalls.length, 0, '👨‍👩‍👦 부모 모드');
-});
-
-test('🔁 하루에 정해진 횟수만큼 거절하면 그날은 더 묻지 않는다', () => {
-  const { run, reviewCalls, reviewState } = loadPlayer();
-  reviewState.stats = [due(1)];
-  reviewState.skips = 5;
-  run('state.cues = [{start:1,end:2,en:"a",ko:""}]; settings.reviewCount = 3; state.reviewDone = false; maybeReview();');
-  assert.equal(reviewCalls.length, 0);
-});
-
-// 2026-09-18 아버님 지적: 영상을 열 때 한 번만 묻고, 거기서 "나중에"를 누르면
-// 영상을 닫았다 다시 열기 전까지 복습이 안 나왔다. 두 번 거절하면 그날은 끝이라 밀렸다.
-const cues5 = 'state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""},{start:5,end:6,en:"e",ko:""}];';
-
-test('🚫 복습에서 뺀 콘텐츠(미니언즈)를 열면 복습이 아예 안 뜬다', () => {
-  const { run, reviewCalls, reviewState } = loadPlayer();
-  reviewState.stats = [due(1), due(2), due(3)];
-  const cues = 'state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""}]; settings.reviewCount = 3;';
-  run(`${cues} state.item = { id: "min", title: "미니언즈와 몬스터즈" }; state.reviewDone = false; maybeReview();`);
-  assert.equal(reviewCalls.length, 0, '제목으로 기본 제외');
-
-  run(`${cues} state.item = { id: "min", title: "미니언즈와 몬스터즈", noReview: false }; state.reviewDone = false; maybeReview();`);
-  assert.equal(reviewCalls.length, 1, '📊에서 다시 켜면 나온다');
-
-  run(`${cues} state.item = { id: "moana", title: "모아나", noReview: true }; state.reviewDone = false; maybeReview();`);
-  assert.equal(reviewCalls.length, 1, '📊에서 뺀 다른 영상도 안 나온다');
-});
-
-test('🔁 학습 중에도 확률로 복습을 제안한다 (문장을 끝낼 때마다)', () => {
-  const { run, reviewState } = loadPlayer();
-  reviewState.stats = [due(1), due(2), due(3)];
-  run(`${cues5} settings.reviewCount = 3; Math.random = () => 0.05;`); // 20% 안쪽 = 당첨
-  run('maybeReviewDuring();');
-  assert.equal(run('state.reviewPending'), true, '다음 전환에서 열리도록 걸어 둔다');
-});
-
-test('🔁 확률이 빗나가면·복습할 문장이 없으면 걸지 않는다', () => {
-  let p = loadPlayer();
-  p.reviewState.stats = [due(1)];
-  p.run(`${cues5} settings.reviewCount = 3; Math.random = () => 0.5; maybeReviewDuring();`);
-  assert.equal(p.run('state.reviewPending'), false, '80%는 그냥 지나간다');
+  p.run(`${setup} settings.reviewCount = 3; state.parentMode = true; updateReviewChip(); tapReviewChip();`);
+  assert.deepEqual([p.els['review-top'].hidden, p.reviewCalls.length], [true, 0], '👨‍👩‍👦 부모 모드(그냥 보기)');
 
   p = loadPlayer();
-  p.reviewState.stats = [due(1, { dueAt: '2027-01-01' })]; // 아직 때가 아님
-  p.run(`${cues5} settings.reviewCount = 3; Math.random = () => 0.05; maybeReviewDuring();`);
-  assert.equal(p.run('state.reviewPending'), false, '복습할 게 없으면 조용히');
+  p.reviewState.stats = [due(1)];
+  p.run(`${setup} settings.reviewCount = 3; state.open = false; updateReviewChip();`);
+  assert.equal(p.els['review-top'].hidden, true, '영상이 닫혀 있으면');
 });
 
-test('🔁 제안 직후에는 쿨다운 동안 다시 묻지 않는다 (연달아 뜨면 성가시다)', () => {
-  const { run, reviewState } = loadPlayer();
-  reviewState.stats = [due(1), due(2), due(3)];
-  run(`${cues5} settings.reviewCount = 3; Math.random = () => 0.05; state.reviewCooldown = 3;`);
-  for (let i = 0; i < 3; i++) run('maybeReviewDuring();');
-  assert.equal(run('state.reviewPending'), false, '쿨다운 중에는 당첨돼도 안 뜬다');
-  run('maybeReviewDuring();');
-  assert.equal(run('state.reviewPending'), true, '쿨다운이 풀리면 다시 기회가 온다');
+test('🔁 다른 창(퍼즐·잡기·배틀·에세이·단어 잇기·쪽지·시험·로켓단)이 떠 있으면 단추를 눌러도 아무 일 없다', () => {
+  for (const k of ['state.puzzleCue = { start: 1 }', 'state.catchOpen = true', 'state.battleOpen = true', 'state.essayOpen = true', 'state.matchOpen = true', 'state.grammarOpen = true', 'state.testOpen = true', 'state.rocketOpen = true']) {
+    const { run, reviewCalls, reviewState } = loadPlayer();
+    reviewState.stats = [due(1), due(2), due(3)];
+    run(`${cues5} settings.reviewCount = 3; state.open = true; updateReviewChip(); ${k}; tapReviewChip();`);
+    assert.deepEqual([reviewCalls.length, reviewState.taps || 0], [0, 0], k);
+  }
+  // ⏳ 시간 잠금 창 — 손가락으론 덮이지만 키보드 Tab으로 단추에 닿는다 (Codex 327 P2)
+  const p = loadPlayer();
+  p.reviewState.stats = [due(1), due(2), due(3)];
+  p.run(`${cues5} settings.reviewCount = 3; state.open = true; updateReviewChip();`);
+  p.els.timeup.hidden = false;
+  p.run('tapReviewChip();');
+  assert.deepEqual([p.reviewCalls.length, p.reviewState.taps || 0], [0, 0], '⏳ 잠금 창');
+  p.els.timeup.hidden = true;
+  // 🐾 파트너 칩으로 연 포켓몬 상세·상점 — 키보드 Tab으로 단추에 닿는다 (Codex 328 P2)
+  p.hpState.shopOpen = true;
+  p.run('tapReviewChip();');
+  assert.deepEqual([p.reviewCalls.length, p.reviewState.taps || 0], [0, 0], '🐾 포켓몬 상세·상점');
+  p.hpState.shopOpen = false;
+  p.run('tapReviewChip();');
+  assert.equal(p.reviewCalls.length, 1, '잠금·상세가 닫히면 열린다');
 });
 
-test('🔁 배틀·에세이가 걸려 있으면 비켜 준다 (한 번에 하나만)', () => {
-  const { run, reviewState } = loadPlayer();
-  reviewState.stats = [due(1), due(2), due(3)];
-  run(`${cues5} settings.reviewCount = 3; Math.random = () => 0.05; state.battlePending = { id: 25 }; maybeReviewDuring();`);
-  assert.equal(run('state.reviewPending'), false, '배틀이 먼저');
-  run('state.battlePending = null; state.essayPending = true; maybeReviewDuring();');
-  assert.equal(run('state.reviewPending'), false, '에세이가 먼저');
-  run('state.essayPending = false; maybeReviewDuring();');
-  assert.equal(run('state.reviewPending'), true);
-});
-
-test('🔁 학습 중 복습은 넘어가기 전에 열리고, 끝나면 다음 문장으로 이어진다', () => {
+test('🔁 단추를 다시 눌러도 이미 열린 복습 위에 또 열지 않는다', () => {
   const { run, reviewCalls, reviewState } = loadPlayer();
   reviewState.stats = [due(1), due(2), due(3)];
-  run(`${cues5} settings.reviewCount = 3; state.idx = 1; state.reviewPending = true; goTo(2);`);
-  assert.equal(reviewCalls.length, 1, '다음 문장으로 가기 전에 복습이 열린다');
-  assert.equal(run('state.idx'), 1, '복습이 끝날 때까지는 안 넘어감');
-  assert.equal(run('state.reviewPending'), false, '한 번 열었으면 플래그를 내린다');
-
-  reviewCalls[0].onDone({ started: true, done: 3, passed: 3, finished: true });
-  assert.equal(run('state.idx'), 2, '복습이 끝나면 원래 가려던 문장으로 (제자리로 되돌아오지 않는다)');
-  assert.ok(run('state.reviewCooldown') > 0, '끝낸 뒤에도 쿨다운');
-});
-
-test('🔁 "나중에" 뒤에도 쿨다운만 지나면 다시 나온다 (아버님이 겪은 그 상황)', () => {
-  const { run, reviewCalls, reviewState } = loadPlayer();
-  reviewState.stats = [due(1), due(2), due(3)];
-  // 영상을 열자마자 제안 → "나중에 할래"
-  run(`${cues5} settings.reviewCount = 3; state.reviewDone = false; maybeReview();`);
+  run(`${cues5} settings.reviewCount = 3; state.open = true; updateReviewChip(); tapReviewChip(); tapReviewChip();`);
   assert.equal(reviewCalls.length, 1);
-  reviewCalls[0].onDone({ started: false, done: 0, passed: 0, finished: false });
-  assert.equal(reviewState.skips, 1, '거절로 셈');
-  assert.ok(run('state.reviewCooldown') > 0, '바로 또 묻지 않도록 쿨다운');
-
-  // 쿨다운이 흐르는 동안은 안 묻다가, 지나면 학습 중에 다시 제안된다
-  run('Math.random = () => 0.05;');
-  for (let i = 0; i < 20; i++) run('maybeReviewDuring();');
-  assert.equal(run('state.reviewPending'), true, '같은 영상 안에서 다시 기회가 온다');
 });
 
-test('🔁 "나중에"로 닫으면 건너뛴 것으로 세고, 하다가 닫으면 안 센다', () => {
+test('🔁 복습 창은 저절로 열리지 않는다 — 영상을 열 때도, 문장을 끝낼 때도 (v472)', () => {
+  const { ctx, run, reviewCalls, reviewState, xpLog } = loadPlayer();
+  reviewState.stats = [due(1), due(2), due(3)];
+  const keys = new Set();
+  ctx.track.done = (cue) => { keys.add(cue.start); }; // 오늘 처음 끝낸 문장이 실제로 늘어나야 「새 문장」 길(옛 30% 물음 자리)을 탄다
+  ctx.track.todayDone = () => keys.size;
+  run(`${cues5} settings.reviewCount = 3; state.open = true; Math.random = () => 0; goTo(0);`);
+  for (let i = 0; i < 4; i++) run(`markDone(state.cues[${i}]); goTo(${i + 1});`);
+  assert.ok(xpLog.length >= 4, '새 문장 길을 실제로 탔다(문장마다 ⚡)');
+  assert.equal(reviewCalls.length, 0, '문장을 끝내고 넘어가도 열리지 않는다');
+  assert.equal(run('typeof maybeReview'), 'undefined', '열 때 묻던 함수가 없다');
+  assert.equal(run('typeof maybeReviewDuring'), 'undefined', '문장마다 30%로 묻던 함수가 없다');
+  const src = fs.readFileSync(new URL('../js/player.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal((src.match(/reviewPending/g) || []).length, 0, '다음 전환에 열 복습을 거는 깃발도 없다');
+  // 영상을 여는 자리 — 단추만 보이고, 🔁 오늘의 복습(목록·홈)으로 들어왔을 때만 바로 연다
+  const open = src.slice(src.indexOf('    const myItem = state.item;\n    // 👨‍👩‍👦 아빠 교정은 받아만 둔다'), src.indexOf("  video.addEventListener('loadedmetadata', state.onMeta, { once: true });"));
+  assert.ok(open.includes('updateReviewChip();') && open.includes('if (opts.review) startReviewNow(true);'));
+  assert.ok(open.indexOf('updateReviewChip();') < open.indexOf('if (opts.test) return;'), '📝 시험으로 들어와도 단추는 그린다 — 시험을 닫은 뒤 쓸 수 있게 (Codex 327 P2)');
+  assert.ok(!/startReview\(/.test(open), '열 때 startReview를 바로 부르지 않는다');
+});
+
+test('🚫 복습에서 뺀 콘텐츠(미니언즈)는 단추가 안 보인다 · 📊에서 다시 켜면 보인다', () => {
+  const { run, els, reviewState } = loadPlayer();
+  reviewState.stats = [due(1), due(2), due(3)];
+  const cues = 'state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""}]; settings.reviewCount = 3; state.open = true;';
+  run(`${cues} state.item = { id: "min", title: "미니언즈와 몬스터즈" }; updateReviewChip();`);
+  assert.equal(els['review-top'].hidden, true, '제목으로 기본 제외');
+  run(`${cues} state.item = { id: "min", title: "미니언즈와 몬스터즈", noReview: false }; updateReviewChip();`);
+  assert.equal(els['review-top'].hidden, false, '📊에서 다시 켜면 보인다');
+  run(`${cues} state.item = { id: "moana", title: "모아나", noReview: true }; updateReviewChip();`);
+  assert.equal(els['review-top'].hidden, true, '📊에서 뺀 다른 영상도 안 보인다');
+});
+
+test('🔁 단추로 연 복습이 끝나면 듣던 자리로 · 📤 복습 시작 · 남은 복습이 없으면 단추를 거둔다', () => {
   const { run, els, reviewCalls, reviewState } = loadPlayer();
   reviewState.stats = [due(1), due(2), due(3)];
-  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""}]; settings.reviewCount = 3; state.reviewDone = false; maybeReview();');
+  run(`${cues5} settings.reviewCount = 3; state.open = true; state.idx = 1; updateReviewChip(); tapReviewChip();`);
+  assert.equal(reviewCalls.length, 1);
+  reviewState.stats.forEach((r) => { r.dueAt = '2027-01-01'; }); // 다 끝냈다 — 다음 차례는 먼 뒤
+  reviewCalls[0].onDone({ started: true, done: 3, passed: 3, finished: true });
+  assert.equal(run('state.idx'), 1, '듣던 문장 그대로');
+  assert.equal(reviewState.starts, 1, '📤 복습 시작');
+  assert.equal(reviewState.skips, 0);
+  assert.equal(els['review-top'].hidden, true, '남은 복습이 없으면 단추를 거둔다');
+  assert.equal(run('state.reviewOpen'), false);
+});
+
+test('🔁 단추로 열고 「나중에」로 닫으면 건너뛴 것으로 세고 단추는 남는다 · 하다가 닫으면 안 센다', () => {
+  const { run, els, reviewCalls, reviewState } = loadPlayer();
+  reviewState.stats = [due(1), due(2), due(3)];
+  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""}]; settings.reviewCount = 3; state.open = true; updateReviewChip(); tapReviewChip();');
   reviewCalls[0].onDone({ started: false, done: 0, passed: 0, finished: false });
   assert.equal(reviewState.skips, 1);
+  assert.equal(reviewState.starts || 0, 0, '시작 안 함');
   assert.equal(run('state.reviewOpen'), false);
   assert.equal(els['view-player'].inert, false, 'inert 해제');
+  assert.equal(els['review-top'].hidden, false, '단추는 그대로 — 마음이 바뀌면 다시 누른다');
 
-  run('state.reviewDone = false; maybeReview();');
+  run('tapReviewChip();');
+  assert.equal(reviewCalls.length, 2, '다시 누르면 다시 열린다');
   reviewCalls[1].onDone({ started: true, done: 2, passed: 1, finished: false }); // 두 문장 하다가 닫음
   assert.equal(reviewState.skips, 1, '하다 만 것은 건너뛴 게 아님');
+  assert.equal(reviewState.starts, 1);
+});
+
+test('🔁 하루 한 번 — 그날 처음 🧩 퍼즐을 끝낸 뒤 단추가 통통 튀며 말풍선 3초 (단추가 있을 때만 · v472)', async () => {
+  const { run, els, reviewState, puzzleCalls, reviewCalls } = loadPlayer();
+  reviewState.stats = [due(1), due(2), due(3)];
+  run(`${cues5} settings.reviewCount = 3; state.open = true; updateReviewChip();`);
+  let went = 0;
+  run('state.puzzlePool = [state.cues[0]];');
+  run('startPuzzle(() => { globalThis.__went = (globalThis.__went || 0) + 1; });');
+  puzzleCalls[0].opts.onClose({ solved: false, wrong: 3 });
+  went = run('globalThis.__went');
+  assert.equal(went, 1, '원래 하려던 이동을 먼저 이어 간다');
+  assert.equal(reviewState.nudges, 1, '📤 단추 알림');
+  assert.ok(els['review-top'].classList.contains('is-nudge'), '단추가 통통');
+  assert.equal(els['review-top-tip'].hidden, false, '말풍선');
+  assert.match(els['review-top-tip'].textContent, /황금 볼/, '황금 볼을 아직 안 받은 날');
+  assert.equal(reviewCalls.length, 0, '알림만 — 복습 창은 열지 않는다');
+  await new Promise((r) => setTimeout(r, 3100));
+  assert.equal(els['review-top-tip'].hidden, true, '3초 뒤 저절로 사라진다(거절 단추 없음)');
+  assert.ok(!els['review-top'].classList.contains('is-nudge'));
+
+  // 같은 날 둘째 퍼즐 — 다시 알리지 않는다
+  run('state.puzzlePool = [state.cues[1]]; startPuzzle(() => {});');
+  puzzleCalls[1].opts.onClose({ solved: false, wrong: 3 });
+  assert.equal(reviewState.nudges, 1, '하루 한 번');
+  assert.equal(els['review-top-tip'].hidden, true);
+});
+
+test('🔁 퍼즐 뒤 알림 — 단추가 없는 영상·그냥 보기면 아껴 두고, 황금 볼을 받은 날은 다른 말', () => {
+  let p = loadPlayer();
+  p.reviewState.stats = [due(1, { dueAt: '2027-01-01' })]; // 이 영상엔 복습할 문장이 없다
+  p.run(`${cues5} settings.reviewCount = 3; state.open = true; updateReviewChip(); state.puzzlePool = [state.cues[0]]; startPuzzle(() => {});`);
+  p.puzzleCalls[0].opts.onClose({ solved: false, wrong: 3 });
+  assert.equal(p.reviewState.nudges || 0, 0, '단추가 없으면 알림을 쓰지 않는다(다음 퍼즐 몫으로 아낀다)');
+
+  p = loadPlayer();
+  p.reviewState.stats = [due(1), due(2)];
+  p.reviewState.golden = true;
+  p.run(`${cues5} settings.reviewCount = 3; state.open = true; updateReviewChip(); state.puzzlePool = [state.cues[0]]; startPuzzle(() => {});`);
+  p.puzzleCalls[0].opts.onClose({ solved: false, wrong: 3 });
+  assert.equal(p.reviewState.nudges, 1);
+  assert.match(p.els['review-top-tip'].textContent, /복습 문장이 기다려요/, '황금 볼을 이미 받은 날');
+  assert.doesNotMatch(p.els['review-top-tip'].textContent, /황금/);
+
+  p = loadPlayer();
+  p.reviewState.stats = [due(1), due(2)];
+  p.run(`${cues5} settings.reviewCount = 3; state.open = true; updateReviewChip(); state.parentMode = true; state.puzzlePool = [state.cues[0]]; startPuzzle(() => {});`);
+  p.puzzleCalls[0].opts.onClose({ solved: false, wrong: 3 });
+  assert.equal(p.reviewState.nudges || 0, 0, '그냥 보기');
+});
+
+test('🔁 ⚙에서 복습을 끄고 저장하면·그냥 보기를 켜면 단추가 바로 숨는다', () => {
+  const src = fs.readFileSync(new URL('../js/player.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const save = src.slice(src.indexOf("    settings.reviewCount = Number($('set-review').value);"), src.indexOf("    settings.essayMinutes = Number($('set-essay').value);"));
+  assert.ok(save.includes('updateReviewChip();'), '⚙ 저장');
+  const pm = src.slice(src.indexOf('function setParentMode(on) {'), src.indexOf('// ───────────────────── 📺 크게 보기'));
+  assert.ok(pm.includes('updateReviewChip();'), '그냥 보기 켜고 끄기');
+  const { run, els, reviewState } = loadPlayer();
+  reviewState.stats = [due(1), due(2)];
+  run(`${cues5} settings.reviewCount = 3; state.open = true; updateReviewChip();`);
+  assert.equal(els['review-top'].hidden, false);
+  run('setParentMode(true);');
+  assert.equal(els['review-top'].hidden, true, '그냥 보기');
+  run('setParentMode(false);');
+  assert.equal(els['review-top'].hidden, false, '학습 모드로 돌아오면 다시');
 });
 
 test('🔁 문장을 통과하면 ⚡·💰, 회차를 끝내면 ❤️ 회복 (매번) + 🌟 황금 볼 (하루 한 번)', async () => {
@@ -1670,7 +1740,7 @@ test('🔁 문장을 통과하면 ⚡·💰, 회차를 끝내면 ❤️ 회복 (
   hpState.partner = 25;
   hpState.hp[25] = 50;
   reviewState.stats = [due(1), due(2), due(3)];
-  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""}]; settings.reviewCount = 3; settings.hp = true; state.reviewDone = false; maybeReview();');
+  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""}]; settings.reviewCount = 3; settings.hp = true; openReviewNow();');
   const o = reviewCalls[0];
 
   o.onSentence({ start: 1, en: 'a' }, true);
@@ -1717,14 +1787,14 @@ test('🔁 중간에 그만뒀으면 남은 문장만 채우면 완주 (1문장�
   const { run, reviewCalls, reviewState } = loadPlayer();
   reviewState.stats = [due(1), due(2), due(3), due(4)];
   reviewState.items = 2; // 오늘 이미 2문항 했음 (3문항 회차 중 — 문장이든 단어든)
-  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""}]; settings.reviewCount = 3; state.reviewDone = false; maybeReview();');
+  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""}]; settings.reviewCount = 3; openReviewNow();');
   assert.equal(reviewCalls[0].items.length, 1, '한 문장만 더 하면 완주');
 });
 
 test('🔁 기록에만 있고 지금 자막에 없는 문장은 건너뛴다 (문장 합치기를 바꾼 경우)', () => {
   const { run, reviewCalls, reviewState } = loadPlayer();
   reviewState.stats = [due(1), due(99)]; // 99초 문장은 지금 자막에 없음
-  run('state.cues = [{start:1,end:2,en:"a",ko:""}]; settings.reviewCount = 3; state.reviewDone = false; maybeReview();');
+  run('state.cues = [{start:1,end:2,en:"a",ko:""}]; settings.reviewCount = 3; openReviewNow();');
   assert.equal(reviewCalls[0].items.length, 1);
   assert.equal(reviewCalls[0].items[0].cue.start, 1);
 });
@@ -1736,7 +1806,7 @@ test('🔁 [Codex #7] 자막에 없는 기록이 우선순위 상위를 차지�
     due(90, { speakSkipped: 2 }), due(91, { speakSkipped: 2 }), due(92, { speakSkipped: 2 }),
     due(1), due(2),
   ];
-  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""}]; settings.reviewCount = 3; state.reviewDone = false; maybeReview();');
+  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""}]; settings.reviewCount = 3; openReviewNow();');
   assert.equal(reviewCalls.length, 1, '복습이 아예 안 뜨면 안 됨');
   assert.deepEqual(Array.from(reviewCalls[0].items).map((x) => x.cue.start), [1, 2]); // vm 배열 복사 후 비교
 });
@@ -1865,8 +1935,8 @@ test('🔤 [Codex #1] 단어를 푼 회차도 문항 수에 세어 다음 회차
   const { run, reviewCalls, reviewState } = loadPlayer();
   reviewState.stats = [due(1), due(2), due(3), due(4)];
   vocabStub(reviewState, [{ word: 'brave', meaning: '용감한', views: 3, box: 0, dueAt: '' }, { word: 'x', meaning: '느린', views: 3 }]);
-  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""}]; settings.reviewCount = 3; state.reviewDone = false;');
-  run('state.vocabViews = ' + JSON.stringify([{ word: 'brave', meaning: '용감한', views: 3, box: 0, dueAt: '' }, { word: 'x', meaning: '느린', views: 3, box: 0, dueAt: '' }]) + '; maybeReview();');
+  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""}]; settings.reviewCount = 3;');
+  run('state.vocabViews = ' + JSON.stringify([{ word: 'brave', meaning: '용감한', views: 3, box: 0, dueAt: '' }, { word: 'x', meaning: '느린', views: 3, box: 0, dueAt: '' }]) + '; openReviewNow();');
   const o = reviewCalls[0];
   assert.equal(o.items.length, 3, '문장 2 + 단어 1');
   assert.equal(Array.from(o.items).filter((it) => it.type === 'word').length, 1);
@@ -1893,7 +1963,7 @@ test('✍️ 익숙해진 문장(box 1+) 하나가 받아쓰기로 바뀐다', (
     {start:1,end:4,en:"I was walking through the door.",ko:""},
     {start:2,end:5,en:"He was very brave that day.",ko:""},
     {start:3,end:6,en:"She walked into the room.",ko:""}
-  ]; settings.reviewCount = 3; state.reviewDone = false; state.vocab = { known: VOCAB_KNOWN }; maybeReview();`);
+  ]; settings.reviewCount = 3; state.vocab = { known: VOCAB_KNOWN }; openReviewNow();`);
   assert.equal(reviewCalls.length, 1);
   const items = Array.from(reviewCalls[0].items);
   const dict = items.filter((it) => it.type === 'dictation');
@@ -1907,7 +1977,7 @@ test('✍️ 전부 처음 만나는 문장이면 받아쓰기를 내지 않는�
   const { run, reviewCalls, reviewState } = loadPlayer();
   reviewState.stats = [due(1, { box: 0, en: 'I was walking through the door.' }), due(2, { box: 0, en: 'He was very brave.' })];
   run(`state.cues = [{start:1,end:4,en:"I was walking through the door.",ko:""},{start:2,end:5,en:"He was very brave.",ko:""}];
-    settings.reviewCount = 3; state.reviewDone = false; state.vocab = { known: VOCAB_KNOWN }; maybeReview();`);
+    settings.reviewCount = 3; state.vocab = { known: VOCAB_KNOWN }; openReviewNow();`);
   const items = Array.from(reviewCalls[0].items);
   assert.equal(items.filter((it) => it.type === 'dictation').length, 0);
 });
@@ -1916,7 +1986,7 @@ test('✍️ 단어장이 없으면 받아쓰기 없이 평소대로', () => {
   const { run, reviewCalls, reviewState } = loadPlayer();
   reviewState.stats = [due(1, { box: 3, en: 'He was very brave that day.' })];
   run(`state.cues = [{start:1,end:4,en:"He was very brave that day.",ko:""}];
-    settings.reviewCount = 3; state.reviewDone = false; state.vocab = null; maybeReview();`);
+    settings.reviewCount = 3; state.vocab = null; openReviewNow();`);
   const items = Array.from(reviewCalls[0].items);
   assert.equal(items.filter((it) => it.type === 'dictation').length, 0);
   assert.equal(items[0].type, 'sentence');
@@ -1926,7 +1996,7 @@ test('✍️ 받아쓰기 결과는 문장 복습과 같은 라이트너 규칙�
   const { run, reviewCalls, reviewState } = loadPlayer();
   reviewState.stats = [due(1, { box: 2, en: 'He was very brave that day.' })];
   run(`state.cues = [{start:1,end:4,en:"He was very brave that day.",ko:""}];
-    settings.reviewCount = 3; state.reviewDone = false; state.vocab = { known: VOCAB_KNOWN }; maybeReview();`);
+    settings.reviewCount = 3; state.vocab = { known: VOCAB_KNOWN }; openReviewNow();`);
   const o = reviewCalls[0];
   const dict = Array.from(o.items).find((it) => it.type === 'dictation');
   assert.ok(dict, '받아쓰기가 만들어져야 함');
@@ -2009,7 +2079,7 @@ test('🔁 복습이 끝나도 보던 자리로 (이어보기 위치가 복습 �
     settings.reviewCount = 3; state.item = { id: "x" }; state.idx = -1;`);
   run('goTo(3)');                      // 이어보기: 마지막 문장
   video.currentTime = 51;
-  run('state.reviewDone = false; maybeReview();');
+  run('openReviewNow();');
   assert.equal(reviewCalls.length, 1);
   video.currentTime = 2; run('state.idx = 0;'); // 복습이 앞 문장들을 들려줌
   reviewCalls[0].onDone({ started: true, done: 3, passed: 3, finished: true });
@@ -2125,7 +2195,7 @@ test('👨‍👩‍👦 v336 아빠 교정은 그날 에세이를 다 쓴 바�
   // 영상을 열 때는 받아만 두고 띄우지 않는다
   const src = fs.readFileSync(new URL('../js/player.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const open = src.slice(src.indexOf('    const myItem = state.item;\n    // 👨‍👩‍👦 아빠 교정은 받아만 둔다'), src.indexOf("  video.addEventListener('loadedmetadata', state.onMeta, { once: true });"));
-  assert.ok(open.includes('syncCoachFixes().catch(() => {});') && open.includes('maybeReview();'));
+  assert.ok(open.includes('syncCoachFixes().catch(() => {});') && open.includes('updateReviewChip();'));
   assert.ok(!open.includes('maybeCoachFix('), '영상을 열 때는 안 띄운다');
   assert.equal((src.match(/maybeCoachFix\(/g) || []).length, 2, '부르는 곳은 에세이 끝 하나(+ 정의)');
 });
@@ -2503,10 +2573,7 @@ test('🔤 한 번에 하나만 — 배틀·에세이·복습이 걸려 있으�
   run('state.battlePending = null; state.essayPending = true; maybeMatch();');
   await tick();
   assert.equal(run('state.matchPending'), null, '에세이가 먼저');
-  run('state.essayPending = false; state.reviewPending = true; maybeMatch();');
-  await tick();
-  assert.equal(run('state.matchPending'), null, '복습이 먼저');
-  run('state.reviewPending = false; maybeMatch();');
+  run('state.essayPending = false; maybeMatch();'); // 🔁 복습은 v472부터 윗줄 단추라 여기 걸리지 않는다
   await tick();
   assert.ok(run('state.matchPending'), '아무것도 없으면 걸린다');
 });
@@ -2602,7 +2669,7 @@ test('🔤 무대에는 움직이는 그림이 없어도 평소 일러스트를 
 test('💖 복습: 차례가 아닌 고른 문장 하나가 덤으로 맨 앞에 — 연습이라 일정(track.review)·🔶 실패 수를 안 건드리고, 맞히면 문장 값 ⚡', async () => {
   const { run, reviewCalls, reviewState, xpLog } = loadPlayer();
   reviewState.stats = [due(1), due(2), due(3, { fav: true, dueAt: '2026-09-20', box: 2 }), due(4, { fav: true, dueAt: '2026-09-20', favDay: '2026-09-14' })];
-  run('state.cues = [1, 2, 3, 4].map((s) => ({ start: s, end: s + 0.5, en: "a" + s, ko: "" })); settings.reviewCount = 3; state.reviewDone = false; maybeReview();');
+  run('state.cues = [1, 2, 3, 4].map((s) => ({ start: s, end: s + 0.5, en: "a" + s, ko: "" })); settings.reviewCount = 3; openReviewNow();');
   assert.equal(reviewCalls.length, 1);
   const o = reviewCalls[0];
   assert.equal(o.items[0].extra, true, '덤은 맨 앞');
@@ -2645,11 +2712,11 @@ test('🔶 회차 열쇠: 💖 덤은 빼고 받아쓰기·따라 말하기는 �
 test('💖 복습: 고른 문장이 없거나 다 차례 안이면 덤이 없다', () => {
   let p = loadPlayer();
   p.reviewState.stats = [due(1), due(2)];
-  p.run('state.cues = [1, 2].map((s) => ({ start: s, end: s + 0.5, en: "a" + s, ko: "" })); settings.reviewCount = 3; state.reviewDone = false; maybeReview();');
+  p.run('state.cues = [1, 2].map((s) => ({ start: s, end: s + 0.5, en: "a" + s, ko: "" })); settings.reviewCount = 3; openReviewNow();');
   assert.ok(!p.reviewCalls[0].items.some((it) => it.extra));
   p = loadPlayer();
   p.reviewState.stats = [due(1, { fav: true }), due(2)];
-  p.run('state.cues = [1, 2].map((s) => ({ start: s, end: s + 0.5, en: "a" + s, ko: "" })); settings.reviewCount = 3; state.reviewDone = false; maybeReview();');
+  p.run('state.cues = [1, 2].map((s) => ({ start: s, end: s + 0.5, en: "a" + s, ko: "" })); settings.reviewCount = 3; openReviewNow();');
   const items = p.reviewCalls[0].items;
   assert.ok(!items.some((it) => it.extra), '차례인 💖는 차례 문장으로 (덤 아님)');
   assert.equal(items[0].rec.start, 1, '차례 안에서는 💖가 먼저');
@@ -2743,8 +2810,8 @@ test('🔁 🔶 받아쓰기·단어 만점 +1 — 따라 말하기에서 미끄
   const { run, reviewCalls, reviewState, itemLog } = loadPlayer();
   reviewState.stats = [due(1), due(2), due(3), due(4)];
   vocabStub(reviewState, [{ word: 'brave', meaning: '용감한', views: 3, box: 0, dueAt: '' }, { word: 'x', meaning: '느린', views: 3 }]);
-  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""}]; settings.reviewCount = 3; state.reviewDone = false;');
-  run('state.vocabViews = ' + JSON.stringify([{ word: 'brave', meaning: '용감한', views: 3, box: 0, dueAt: '' }, { word: 'x', meaning: '느린', views: 3, box: 0, dueAt: '' }]) + '; maybeReview();');
+  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""}]; settings.reviewCount = 3;');
+  run('state.vocabViews = ' + JSON.stringify([{ word: 'brave', meaning: '용감한', views: 3, box: 0, dueAt: '' }, { word: 'x', meaning: '느린', views: 3, box: 0, dueAt: '' }]) + '; openReviewNow();');
   const o = reviewCalls[0];
   assert.equal(o.stoneLeft, 2, '시작 화면 안내 — 오늘 받을 수 있는 회차');
   const word = Array.from(o.items).find((it) => it.type === 'word');
@@ -2780,7 +2847,7 @@ test('🔁 🔶 ✍️ 받아쓰기도 "받아쓰기·단어 만점"에 센다 �
   const { run, reviewCalls, reviewState } = loadPlayer();
   reviewState.stats = [due(1, { box: 2, en: 'He was very brave that day.' })];
   run(`state.cues = [{start:1,end:4,en:"He was very brave that day.",ko:""}];
-    settings.reviewCount = 3; state.reviewDone = false; state.vocab = { known: VOCAB_KNOWN }; maybeReview();`);
+    settings.reviewCount = 3; state.vocab = { known: VOCAB_KNOWN }; openReviewNow();`);
   const o = reviewCalls[0];
   const dict = Array.from(o.items).find((it) => it.type === 'dictation');
   assert.ok(dict, '받아쓰기가 만들어져야 함');
@@ -3151,7 +3218,7 @@ test('🎤 말해 본 문장 칸 — 여행 길 옆 "🎤 말한 문장 n/전체
 test('🔍 Codex 65차 #2 — 🔁 복습에서 따라 말하기를 통과하면 말해 본 문장(전에 ⏭로 넘긴 문장도) · 못 하면·받아쓰기·연습 복습은 아님 · 복습을 닫으면 🎤 칸·🏁를 다시 봄', async () => {
   const { run, reviewCalls, reviewState, speakState, videoState, els } = loadPlayer();
   reviewState.stats = [due(1), due(2), due(3), due(4)];
-  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""}]; settings.reviewCount = 3; state.reviewDone = false; state.item = { id: "ep1", title: "t" }; maybeReview();');
+  run('state.cues = [{start:1,end:2,en:"a",ko:""},{start:2,end:3,en:"b",ko:""},{start:3,end:4,en:"c",ko:""},{start:4,end:5,en:"d",ko:""}]; settings.reviewCount = 3; state.item = { id: "ep1", title: "t" }; openReviewNow();');
   const o = reviewCalls[0];
   o.onSentence({ start: 1, en: 'a' }, false);
   assert.deepEqual(speakState.saidCues, [], '못 하면 아니다');
@@ -3259,7 +3326,7 @@ test('🎤 v292 🔁 복습 — 확인하지 않는 줄을 통과해도 ⚡💰�
   const { run, ctx, reviewCalls, reviewState, speakState, xpLog, coinLog } = loadPlayer();
   ctx.REAL_VOCAB = REAL_VOCAB;
   reviewState.stats = [due(1, { en: 'Gengar, Haunter, Gastly!' }), due(2, { en: 'I like it.' })];
-  run('state.vocab = REAL_VOCAB; state.cues = [{start:1,end:2,en:"Gengar, Haunter, Gastly!",ko:""},{start:2,end:3,en:"I like it.",ko:""}]; settings.reviewCount = 2; state.reviewDone = false; state.item = { id: "x", title: "t" }; maybeReview();');
+  run('state.vocab = REAL_VOCAB; state.cues = [{start:1,end:2,en:"Gengar, Haunter, Gastly!",ko:""},{start:2,end:3,en:"I like it.",ko:""}]; settings.reviewCount = 2; state.item = { id: "x", title: "t" }; openReviewNow();');
   const o = reviewCalls[0];
   assert.ok(o, '복습이 열림');
   o.onSentence({ start: 1, en: 'Gengar, Haunter, Gastly!' }, true);
@@ -3310,7 +3377,7 @@ test('🔍 Codex 98차 ② 🔁 복습 — 확인하지 않는 줄만 있는 회
   await tick();
   ctx.REAL_VOCAB = REAL_VOCAB;
   reviewState.stats = [due(1, { en: 'Gengar, Haunter, Gastly!' }), due(2, { en: 'Pikachu, Raichu, Pichu!' })];
-  run('state.vocab = REAL_VOCAB; state.vocabViews = []; state.cues = [{start:1,end:2,en:"Gengar, Haunter, Gastly!",ko:""},{start:2,end:3,en:"Pikachu, Raichu, Pichu!",ko:""}]; settings.reviewCount = 5; state.reviewDone = false; state.item = { id: "x", title: "t" }; maybeReview();');
+  run('state.vocab = REAL_VOCAB; state.vocabViews = []; state.cues = [{start:1,end:2,en:"Gengar, Haunter, Gastly!",ko:""},{start:2,end:3,en:"Pikachu, Raichu, Pichu!",ko:""}]; settings.reviewCount = 5; state.item = { id: "x", title: "t" }; openReviewNow();');
   let o = reviewCalls[reviewCalls.length - 1];
   assert.equal(o.items.length, 2, '회차에는 들어간다 (일정이 넘어가야 홈 숫자가 준다)');
   o.onSentence(o.items[0].cue, true, o.items[0]);
@@ -3321,7 +3388,7 @@ test('🔍 Codex 98차 ② 🔁 복습 — 확인하지 않는 줄만 있는 회
   // 섞인 회차: 확인하지 않는 줄 셋 + 확인하는 줄 하나를 못 함 → 🔶 셈은 확인하는 줄 하나뿐(하나까지 봐주기는 셋 이상일 때)
   reviewState.stats = [due(1, { en: 'Gengar, Haunter, Gastly!' }), due(2, { en: 'Pikachu, Raichu, Pichu!' }), due(3, { en: 'Eevee, Vaporeon, Jolteon!' }), due(4, { en: 'I like it.' })];
   reviewState.items = 0; reviewState.sentences = 0; // 오늘 복습 수를 비운다 — 안 그러면 회차 길이가 남은 수로 준다
-  run('state.cues = [{start:1,end:2,en:"Gengar, Haunter, Gastly!",ko:""},{start:2,end:3,en:"Pikachu, Raichu, Pichu!",ko:""},{start:3,end:4,en:"Eevee, Vaporeon, Jolteon!",ko:""},{start:4,end:5,en:"I like it.",ko:""}]; state.reviewOpen = false; state.reviewCooldown = 0; state.reviewDone = false; maybeReview();');
+  run('state.cues = [{start:1,end:2,en:"Gengar, Haunter, Gastly!",ko:""},{start:2,end:3,en:"Pikachu, Raichu, Pichu!",ko:""},{start:3,end:4,en:"Eevee, Vaporeon, Jolteon!",ko:""},{start:4,end:5,en:"I like it.",ko:""}]; state.reviewOpen = false; openReviewNow();');
   o = reviewCalls[reviewCalls.length - 1];
   assert.equal(o.items.length, 4);
   for (const it of o.items) o.onSentence(it.cue, it.cue.en !== 'I like it.', it);
@@ -3340,7 +3407,7 @@ test('🔍 Codex 98차 ③ 💖 덤 — 확인하지 않는 줄은 통과해도 
   await tick();
   ctx.REAL_VOCAB = REAL_VOCAB;
   reviewState.stats = [due(4, { en: 'I like it.' })];
-  run('state.vocab = REAL_VOCAB; state.vocabViews = []; state.cues = [{start:1,end:2,en:"Gengar, Haunter, Gastly!",ko:""},{start:4,end:5,en:"I like it.",ko:""}]; settings.reviewCount = 5; state.reviewDone = false; state.item = { id: "x", title: "t" }; maybeReview();');
+  run('state.vocab = REAL_VOCAB; state.vocabViews = []; state.cues = [{start:1,end:2,en:"Gengar, Haunter, Gastly!",ko:""},{start:4,end:5,en:"I like it.",ko:""}]; settings.reviewCount = 5; state.item = { id: "x", title: "t" }; openReviewNow();');
   const o = reviewCalls[reviewCalls.length - 1];
   o.onSentence({ start: 1, end: 2, en: 'Gengar, Haunter, Gastly!' }, true, { type: 'sentence', extra: true });
   await tick();
@@ -3395,13 +3462,13 @@ test('📝 그날 끝낸 문장 8개에 첫 쪽지 · 그 뒤 15문장마다 · 
   assert.equal(run('state.grammarPending'), false, '부모 모드(그냥 보기)');
 });
 
-test('📝 한 번에 하나만 — 배틀·로켓단·에세이·복습·단어 이어 주기가 걸려 있으면 비켜 주고, 쪽지가 걸려 있으면 🔁·🔤가 비켜 준다', async () => {
+test('📝 한 번에 하나만 — 배틀·로켓단·에세이·단어 이어 주기가 걸려 있으면 비켜 주고, 쪽지가 걸려 있으면 🔤가 비켜 준다 (🔁 복습은 v472부터 단추)', async () => {
   const { run, vocabViewsStub } = loadGrammarPlayer();
   run(cues5);
-  for (const k of ['state.battlePending = { id: 25 }', 'state.rocketPending = true', 'state.essayPending = true', 'state.reviewPending = true', 'state.matchPending = { items: [] }']) {
+  for (const k of ['state.battlePending = { id: 25 }', 'state.rocketPending = true', 'state.essayPending = true', 'state.matchPending = { items: [] }']) {
     run(`${k}; maybeGrammar(8);`);
     assert.equal(run('state.grammarPending'), false, k);
-    run('state.battlePending = null; state.rocketPending = false; state.essayPending = false; state.reviewPending = false; state.matchPending = null;');
+    run('state.battlePending = null; state.rocketPending = false; state.essayPending = false; state.matchPending = null;');
   }
   run('maybeGrammar(8);');
   assert.equal(run('state.grammarPending'), true, '아무것도 없으면 걸린다');
@@ -3409,8 +3476,6 @@ test('📝 한 번에 하나만 — 배틀·로켓단·에세이·복습·단어
   run('maybeMatch();');
   await tick();
   assert.equal(run('state.matchPending'), null, '🔤는 쪽지 다음 기회에');
-  run('state.reviewCooldown = 0; Math.random = () => 0; maybeReviewDuring();');
-  assert.equal(run('state.reviewPending'), false, '🔁도 쪽지 다음 기회에');
 });
 
 test('📝 문장을 끝낼 때(markDone) 8번째 문장이면 걸리고 · 다음 문장으로 넘어갈 때 열린다 · 끝내면 원래 가려던 문장으로', async () => {
@@ -3757,7 +3822,7 @@ test('📝 v430 배선(소스) — 메타데이터 뒤 opts.test로 시험 창 �
   const src = fs.readFileSync(new URL('../js/player.js', import.meta.url), 'utf8');
   const open = src.slice(src.indexOf('export async function openPlayer('), src.indexOf('function closeMedia('));
   assert.ok(open.includes('goTo(startIdx, { play: false });\n    // 📝 영어 목록 「📝 시험」으로 들어왔다 (v430) — 메타데이터 뒤(🔊 장면을 틀 수 있게) 바로 시험 창\n    if (opts.test) startTestNow();'));
-  assert.ok(open.includes('if (opts.test) return; // 📝 시험으로 들어왔다 — 복습 제안은 하지 않는다 (v430)'));
+  assert.ok(open.includes('if (opts.test) return; // 📝 시험으로 들어왔다 — 복습 회차는 바로 열지 않는다 (v430)')); // v472 — 윗줄 🔁 단추는 그 앞에서 그린다
   assert.ok(src.includes('state.matchOpen || state.grammarOpen) return; // 퍼즐·잡기·배틀·복습·에세이·단어 잇기·📝 쪽지 화면 중에는 플레이어 단축키 무시\n  if (state.testOpen) return;'), '키보드');
   assert.ok(src.includes('    if (state.practiceOpen) return; // ⚙ 연습(퍼즐·복습·배틀·잡기)은 기록하지 않는다 (Codex #9)\n    if (state.testOpen) return;'), '문장 초');
   const cm = src.slice(src.indexOf('function closeMedia('), src.indexOf('function buildCues('));
