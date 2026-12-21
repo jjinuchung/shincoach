@@ -209,17 +209,17 @@ test('③ 칸이 말한 🔷 수 = 확인을 통과했을 때 실제로 받는 �
   }
 });
 
-test('③ 연습 편 첫 줄: 연습으로 판정되는 칸에만(applyRound와 같은 조건) · 다음 확인 날 · 👑 · 🍀는 오늘 다 받았으면 빼기', () => {
+test('③ 연습 편 첫 줄: 연습으로 판정되는 칸에만(applyRound와 같은 조건) · 「편하게」만(받는 것·확인 날은 말하지 않음 — v473) · 👑 · 🍀는 오늘 다 받았으면 빼기', () => {
   const m = emptyMath();
   assert.equal(practiceNote(undefined, T, null), null, '못 배운 칸 — 처음 배우기');
   applyRound(m, F[0], pass, T);
-  assert.equal(practiceNote(m.concepts[F[0]], T, null), '연습이에요 — ⚡💰만 (🍀 가끔 몬스터볼). 🔷는 내일 확인 날에');
+  assert.equal(practiceNote(m.concepts[F[0]], T, null), '🎈 연습 판 — 편하게 풀어요 (🍀 가끔 몬스터볼)');
   assert.equal(practiceNote(m.concepts[F[0]], T1, null), null, '확인 차례면 연습이 아니다');
-  assert.equal(practiceNote(m.concepts[F[0]], T, { d: T, n: LUCKY.max }), '연습이에요 — ⚡💰만. 🔷는 내일 확인 날에', '🍀를 오늘 다 받았으면 말하지 않는다');
+  assert.equal(practiceNote(m.concepts[F[0]], T, { d: T, n: LUCKY.max }), '🎈 연습 판 — 편하게 풀어요', '🍀를 오늘 다 받았으면 말하지 않는다');
   assert.ok(practiceNote(m.concepts[F[0]], T, { d: '2026-09-30', n: LUCKY.max }).includes('🍀'), '어제 받은 건 상관없다');
   applyRound(m, F[0], pass, T1);
-  assert.match(practiceNote(m.concepts[F[0]], T1, null), /🔷는 2일 뒤 확인 날에$/);
-  assert.equal(practiceNote({ ...m.concepts[F[0]], box: 5, dueAt: '' }, T1, null), '👑 이해 완료한 칸이라 연습이에요 — ⚡💰만 (🍀 가끔 몬스터볼)');
+  assert.equal(practiceNote(m.concepts[F[0]], T1, null), '🎈 연습 판 — 편하게 풀어요 (🍀 가끔 몬스터볼)', '확인 날·🔷는 말하지 않는다(v473)');
+  assert.equal(practiceNote({ ...m.concepts[F[0]], box: 5, dueAt: '' }, T1, null), '🎈 연습 판 — 편하게 풀어요 (👑 이해 완료한 칸) (🍀 가끔 몬스터볼)');
   // 안내가 뜨는 칸 = applyRound가 연습으로 치는 칸 (날짜를 하루씩 옮기며)
   for (let k = 0; k <= 4; k++) {
     const day = addDays(T1, k);

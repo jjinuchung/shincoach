@@ -346,12 +346,11 @@ const isAhead = (d, today) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && d >
 export function practiceNote(rec, today, luck, pay = 1, rest = false) {
   if (!rec || !rec.done || (isDue(rec, today) && !rest)) return null;
   const clover = luck && (isAhead(luck.d, today) || (luck.d === today && (Number(luck.n) || 0) >= LUCKY.max)) ? '' : ' (🍀 가끔 몬스터볼)';
-  // 🔁 같은 날 둘째 편부터는 문항 ⚡💰가 줄어든다(repeatPay, v250) — "⚡💰만"이라 해 놓고 안 주지 않게
-  const get = pay >= 1 ? '⚡💰만' : pay > 0 ? '⚡💰 반만' : '⚡💰 없이';
-  if ((rec.box || 0) >= GRADUATED) return `👑 이해 완료한 칸이라 연습이에요 — ${get}${clover}`;
-  if (rest) return `🌱 잠깐 쉬는 칸이라 연습이에요 — 틀려도 칸은 그대로 · ${get}${clover}`; // v301 — 확인 날을 말하지 않는다(쉬는 동안 안 온다)
-  const n = rec.dueAt ? Math.max(1, daysBetween(today, rec.dueAt)) : 1;
-  return `연습이에요 — ${get}${clover}. 🔷는 ${whenText(n)} 확인 날에`;
+  // v473 — 받는 것(⚡💰 얼마·🔷 언제)은 말하지 않고 「편하게」만 (어른용 보상 규칙 말은 아이에게 「더 해 봐야 소용없다」로 읽힐 수 있다) · pay는 옛 부름과 맞추려고 받기만 한다
+  void pay;
+  if ((rec.box || 0) >= GRADUATED) return `🎈 연습 판 — 편하게 풀어요 (👑 이해 완료한 칸)${clover}`;
+  if (rest) return `🎈 연습 판 — 편하게 풀어요 (🌱 잠깐 쉬는 칸 · 틀려도 칸은 그대로)${clover}`; // v301 — 확인 날을 말하지 않는다(쉬는 동안 안 온다)
+  return `🎈 연습 판 — 편하게 풀어요${clover}`;
 }
 
 // ── 🔁 같은 날 다시 풀기 · ⏹ 그만둔 편 (2026-10-13, 노가다 탈출구 막기 3단계, v250) ──
@@ -396,9 +395,10 @@ export function repeatNote(m, id, day) {
   const pay = repeatPay(k);
   const rec = m && m.concepts && m.concepts[id];
   const practice = !!(rec && rec.done && (!isDue(rec, day) || isResting(m, id, rec))); // 🌱 쉬는 칸은 연습 (v301)
+  // 아이 화면엔 몇 번째 편인지·⚡💰가 얼마나 줄었는지를 쓰지 않는다 (v473 — 「여기서 더 해 봐야 소용없다」로 읽힐 수 있다) · 받은 양은 끝 화면 보상 줄에 그대로
   const text = pay >= 1 ? null : practice
-    ? `🔁 오늘 이 개념 ${k + 1}번째 편이라 문항 ⚡💰가 ${pay ? '반이에요' : '없어요'}`
-    : `🔁 오늘 이 개념 ${k + 1}번째 편 — 다 맞혀 통과하면 ⚡💰를 다 받고, 아니면 문항 ⚡💰는 ${pay ? '반만 받아요' : '없어요'}`;
+    ? '🎈 오늘 이 개념은 연습 판이에요'
+    : '🎈 오늘 이 개념 또 하는 판이에요 — 다 맞히면 보상이 다 나와요';
   return { k, pay, practice, text };
 }
 

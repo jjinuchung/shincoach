@@ -59,7 +59,7 @@ test('🔁 배선 — 윗줄 단추·말풍선 자리 · 숨김 CSS · 움직임
   assert.ok(css.includes('.review-top-tip[hidden] { display: none; }'));
   assert.ok(css.includes('@media (prefers-reduced-motion: reduce) { .review-top.is-nudge, .review-top-tip { animation: none; } }'));
   assert.equal((html.match(/id="review-top"/g) || []).length, 1, '같은 id 하나');
-  const sw = read('sw.js');
-  const ver = read('js/version.js');
-  assert.ok(sw.includes("const CACHE_VERSION = 'v472';") && ver.includes("export const APP_VERSION = 'v472';"));
+  const sw = Number((read('sw.js').match(/CACHE_VERSION = 'v(\d+)'/) || [])[1]);
+  const ver = Number((read('js/version.js').match(/APP_VERSION = 'v(\d+)'/) || [])[1]);
+  assert.ok(sw >= 472 && ver === sw, `판 v472 이상 · sw와 같게 (${sw}/${ver})`);
 });

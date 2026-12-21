@@ -322,7 +322,7 @@ test('💪 화면 배선: 편을 열 때 keep · 처음 틀린 문제(쌍둥이�
   const fx = pt.indexOf("const kl = r.answers.slice(0, t.of).every((x) => x && x.correct) ? (r.keep ? keepLine(r.keep, 'fixed', left) : slipRound(r) ? slipLine('fixed', left) : null) : null;"); // v279
   assert.ok(fx > pt.indexOf('if (ch.ok) {') && fx < pt.indexOf('} else {'), '쌍둥이를 맞혔을 때만');
   // 쌍둥이를 맞힌 말은 다 알았다고 대답하게 하지 않고 한 일을 짚는다 (Codex 73차 PART 2)
-  assert.ok(pt.includes('`고쳤어요! 같은 방법으로 잘 풀었어요 ⚡+${REWARD.fix.xp} — 내일 한 번 더 물어볼게요`') && !src.includes('이제 알겠죠'));
+  assert.ok(pt.includes('`고쳤어요! 같은 방법으로 잘 풀었어요 ⚡+${REWARD.fix.xp}`') && !src.includes('이제 알겠죠') && !src.includes('내일 한 번 더 물어볼게요')); // v473 — 숙제처럼 들리는 「내일 한 번 더」는 뺐다
   assert.ok(pt.includes("t.of + 1 < r.qs.length ? '다음 →' : '결과 보기'"), '말 속 [결과 보기]는 그 단추 이름');
   assert.ok(fn('finishRound').includes("(result.kept && keepLine(stageIcon(state && state.concepts && state.concepts[r.id]), 'kept'))"), '결과 카드');
   const st = read('js/stats.js');

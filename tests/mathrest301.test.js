@@ -125,7 +125,7 @@ test('🌱 쉬는 칸을 열면 연습 — applyRound는 일정(box·dueAt·sche
   assert.equal(reviewKeep(r0, TODAY, true), null, '💪 확인 표시 없음');
   assert.ok(reviewKeep(r0, TODAY), '쉬지 않으면 확인 편');
   const pn = practiceNote(r0, TODAY, null, 1, true);
-  assert.ok(pn.startsWith('🌱 잠깐 쉬는 칸이라 연습이에요 — 틀려도 칸은 그대로 · ⚡💰만'), pn);
+  assert.ok(pn.startsWith('🎈 연습 판 — 편하게 풀어요 (🌱 잠깐 쉬는 칸 · 틀려도 칸은 그대로)'), pn); // v473 말투
   assert.ok(!/\d/.test(pn), '날짜·셈 없이');
   assert.equal(practiceNote(r0, TODAY, null, 1), null, '쉬지 않는 확인 차례는 연습 안내 없음');
   assert.deepEqual([repeatNote(base(), 'frac.div', TODAY).practice, repeatNote({ ...base(), rest: OFF }, 'frac.div', TODAY).practice], [true, false]);

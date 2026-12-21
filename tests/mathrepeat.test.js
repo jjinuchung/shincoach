@@ -216,16 +216,19 @@ test('🔁 repeatNote·practiceNote: 둘째 편부터 첫 문항 위에 미리 �
   learn(m, ID, 1, 3, { rid: 71 });
   const r2 = repeatNote(m, ID, T);
   assert.deepEqual([r2.k, r2.pay, r2.practice], [1, 0.5, false]);
-  assert.equal(r2.text, '🔁 오늘 이 개념 2번째 편 — 다 맞혀 통과하면 ⚡💰를 다 받고, 아니면 문항 ⚡💰는 반만 받아요');
+  assert.equal(r2.text, '🎈 오늘 이 개념 또 하는 판이에요 — 다 맞히면 보상이 다 나와요'); // v473 — 몇 번째 편·⚡💰 얼마는 아이 화면에 안 쓴다(보상 셈은 그대로)
   learn(m, ID, 3, 3, { rid: 72 }); // 처음 통과
   const r3 = repeatNote(m, ID, T);
   assert.deepEqual([r3.k, r3.pay, r3.practice], [2, 0, true], '같은 날 통과한 개념은 연습');
-  assert.equal(r3.text, '🔁 오늘 이 개념 3번째 편이라 문항 ⚡💰가 없어요');
+  assert.equal(r3.text, '🎈 오늘 이 개념은 연습 판이에요');
   assert.equal(repeatNote(m, ID, T1).text, null, '다음 날은 처음부터');
   const rec = m.concepts[ID];
-  assert.match(practiceNote(rec, T, null), /^연습이에요 — ⚡💰만 \(🍀/);
-  assert.match(practiceNote(rec, T, null, 0.5), /^연습이에요 — ⚡💰 반만 \(🍀/);
-  assert.match(practiceNote(rec, T, null, 0), /^연습이에요 — ⚡💰 없이 \(🍀/);
+  // v473 — 같은 날 몇 번째 편이든 아이에게는 「편하게」만 (⚡💰가 줄어드는 셈은 repeatPay·끝 화면 보상 줄에 그대로)
+  for (const pay of [1, 0.5, 0]) {
+    const pn = practiceNote(rec, T, null, pay);
+    assert.match(pn, /^🎈 연습 판 — 편하게 풀어요 \(🍀/, String(pay));
+    assert.ok(!/⚡|💰|\d/.test(pn), `받는 것·셈 없이 (${pay})`);
+  }
 });
 
 test('⏹ 📊: 그만둔 편은 답한 것을 다 맞혔어도 통과가 아니다 · 기록 글에 "⏹그만둠 1/1 (5문제 중)" · 표에는 회색 ⏹ · 같은 편이 그만둠·끝냄 둘로 남으면 끝낸 줄만', () => {
@@ -326,8 +329,8 @@ test('🔁⏹ 화면 배선(math.js): 편 번호·시작한 날·미리 안내·
   assert.ok(fr.includes('const qs = conceptQs(r);'));
   assert.ok(fr.includes('if (result.repeat > 0) {\n    const pay = roundPay(result);'), '둘째 편부터 결과 카드에 까닭');
   // v279: 고쳐서 통과면 "다 맞혀"를 뺀다
-  assert.ok(fr.includes("번째 편이지만 ${result.slip ? '' : '다 맞혀 '}통과해서 ⚡💰를 다 받았어요") && fr.includes("번째 편이라 문항 ⚡💰가 ${pay ? '반이에요' : '없어요'}"));
-  assert.ok(fr.includes('const nx = repeatNote(state, r.id, today);') && fr.includes("`🤔 한 번 더 (문항 ⚡💰 ${nx.pay ? '반' : '없음'}${nx.practice ? '' : ' · 통과하면 다'})`"));
+  assert.ok(fr.includes("`🔁 오늘 또 푼 판이지만 ${result.slip ? '' : '다 맞혀 '}통과해서 보상을 다 받았어요`") && fr.includes("'🎈 오늘 이 개념을 한 번 더 풀었어요'") && !fr.includes('연습 판이었어요'), 'v473 말투 — 몇 번째 편·⚡💰 얼마 없이 · 못 통과한 확인 편을 「연습」이라 부르지 않음 (Codex 330 P3)');
+  assert.ok(!/번째 편이(지만|라 문항)/.test(fr) && fr.includes("el('button', 'btn btn-primary btn-big-wide', '🤔 한 번 더')"), 'v473 — 한 번 더 단추에 몫을 안 씀');
   const rq = fn('renderQuestion');
   assert.ok(rq.includes("if (r.rep && r.rep.text && r.at === 0) card.appendChild(el('p', 'math-practice-note math-repeat-note', r.rep.text));"));
   assert.ok(+(/const CACHE_VERSION = 'v(\d+)';/.exec(read('sw.js')) || [])[1] >= 250, 'sw v250 이상');

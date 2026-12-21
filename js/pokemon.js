@@ -1004,11 +1004,23 @@ export function artUrl(id) {
   return artUrls.get(Number(id)) || null;
 }
 
+/** 받는 중인 그림 — 같은 그림을 동시에 두 번 받지 않게(두 번째 부름은 같은 약속을 기다린다 · Codex 329 P3) */
+const artPending = new Map();
+
 /** 포스터 그림 한 장 확보. 실패하면 null (호출부가 이모지로 대체) */
 export async function ensureArt(id) {
   const key = Number(id);
   if (!key) return null;
   if (artUrls.has(key)) return artUrls.get(key);
+  let p = artPending.get(key);
+  if (!p) {
+    p = loadArt(key).finally(() => artPending.delete(key)); // 실패해도 지워 다음 부름이 다시 시도
+    artPending.set(key, p);
+  }
+  return p;
+}
+
+async function loadArt(key) {
   const saved = (await getCharacters().catch(() => [])).find((c) => c.id === key && c.blob);
   if (saved) {
     const url = URL.createObjectURL(saved.blob);

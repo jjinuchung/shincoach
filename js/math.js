@@ -63,6 +63,9 @@ import { openCatch, isCatchOpen } from './catch.js';
 import { holdStore } from './throwhold.js'; // 🎯 뺀 던지기 예약 장부 (Codex 49차 #1·#2)
 import { openBattle, closeBattle, BATTLE, shouldBattle, pickFoe, winLine, lossCounts, rematchLoseLine, eligibleMine } from './battle.js';
 import { shouldCheer, pickCheerer, pickLine, pickSide, WALK_MS, COOLDOWN } from './cheer.js';
+// 🎉 맞힘 손맛·문제 속 포켓몬 그림 (v473)
+import { JOY_MS, joySay, castMonOf } from './mathjoy.js';
+import { characterUrl, artUrl, ensureArt } from './pokemon.js';
 import { animUrl, ensureAnims } from './sprite.js'; // 🕺 움직이는 도트 그림
 import { contentSummary, cueCountOf } from './stats.js';
 import { sfx } from './sfx.js';
@@ -93,6 +96,7 @@ const ui = {
   today: { d: '', q: 0, battles: 0 }, // 오늘 푼 문항 수·배틀 수 (등장 판정용, 화면을 열 때 저장소에서 읽는다)
   chars: [],            // 기기에 받아 둔 포켓몬 그림 (⚔️ 상대·내 편을 고를 때 동기로 필요하다 — 화면을 열 때 한 번 읽는다)
   cheer: { cd: 0, n: 0, d: '', last: '', timer: 0 }, // ✨ 응원 포켓몬 — 쿨다운·오늘 본 횟수·방금 한 말
+  joyN: 0, // 🎉 파트너 말을 돌려 쓰는 차례 (v473)
   // ⏹ 그만둔 개념 편 (v250) — locks: 이 창이 쥔 편 잠금 { rid: { release, dropped } } · unsaved: 적지 못한 그만둠(다음에 수학을 열 때 다시)
   lastRid: 0,
   locks: {},
@@ -927,7 +931,8 @@ function addChalButtons(box) {
       b.type = 'button';
       b.addEventListener('click', () => startChal(set));   // ⏳ 제한 밖이라 guardStart를 지나지 않는다
       slot.appendChild(b);
-      slot.appendChild(el('p', 'math-note math-chal-note', `${set.level} · ${set.pages} · ${chalNote(ui.state, set)}`));
+      // 레벨·쪽수는 문제를 열면 보인다 — 고르는 줄에는 진행만 (v473 · 시험지 말투를 덜기)
+      slot.appendChild(el('p', 'math-note math-chal-note', cleared ? '🏅 다 풀었어요' : chalNote(ui.state, set)));
     }
   }).catch(() => {});
 }
@@ -1814,6 +1819,7 @@ function renderQuestion(restore = false) {
   const draw = drawFor(q, spec, done);
   const qt = el('div', 'math-qt');
   qt.appendChild(qtNode(qTextOf(q, draw)));
+  castPic(qt, q, draw); // 🐾 문제 속 포켓몬 그림 (v473)
   card.appendChild(qt);
   if (q.figure) card.appendChild(svgBox(q.figure));
   if (q.expr) { const ex = el('p', 'math-expr'); ex.appendChild(richNode(q.expr)); card.appendChild(ex); }
@@ -1951,6 +1957,7 @@ function answer(i, list, card, typed = null) {
   });
   saveLive(); // ⏹ 앱을 닫아도 다음에 열 때 그만둔 편으로 남게 (v250)
   paintAnswer(i, list, card, false);
+  joyPop(card, !!ch.ok, !(r.rep && r.rep.pay === 0)); // 🎉 파트너 통통·별·⚡ / 「괜찮아!」 (v473) · 같은 날 셋째 편부터(문항 몫 0 — 그만둔 확인 칸·다른 창 편도 연습으로 정산될 수 있다)는 ⚡를 안 날림 (Codex 329·330 P2)
   maybeBattle(); // ⚔️ 아주 가끔 트레이너가 걸어온다 (다음 문항으로 넘어갈 때 열린다)
   maybeRocket(!!ch.ok); // 🚀 세 번 연속 맞히면 로켓단이 탐을 낸다 (다음 문항으로 넘어갈 때 열린다)
   maybeCheer(!ch.ok); // ✨ 포켓몬이 지나가며 응원 (틀린 직후에 더 자주)
@@ -2617,6 +2624,90 @@ function myCheerMons() {
 }
 
 /** 한 번 지나가게 한다 */
+/** 🐾 문제 글에 잡은 포켓몬이 나오면 그 그림을 글 옆에 (그림을 못 받으면 글만 · 영상 출연진은 글만 — v473) */
+function castPic(qt, q, draw) {
+  try {
+    // 이름 후보 = 문제 이름을 뽑는 목록과 같게(잡은 적 있는 포켓몬 — ui.opts.names)
+    const mon = castMonOf(qTextOf(q, draw), ROSTER.filter((r) => caughtCount(r.id) > 0));
+    if (!mon) return;
+    qt.insertBefore(monFigure('mj-cast', mon.id), qt.firstChild);
+    qt.classList.add('has-cast');
+  } catch { /* 그림은 덤 — 못 붙여도 문제는 그대로 */ }
+}
+
+/** 포켓몬 그림 한 칸 — 받아 둔 그림(움직이는 도트·꾸밈 포함) → 없으면 받아 와서 · 못 받으면 칸을 뺀다 (🐾 포켓몬 수학 monImg와 같은 길) */
+function monFigure(cls, id) {
+  const f = el('span', `mon-figure ${cls}`);
+  f.setAttribute('aria-hidden', 'true');
+  const img = el('img');
+  img.alt = '';
+  f.appendChild(img);
+  img.addEventListener('error', () => f.remove(), { once: true }); // 받다 만 그림이면 빈 네모 대신 뺀다
+  const known = myCheerMons().find((m) => m.id === id);
+  const look = known ? known.look : getLook(id);
+  const src = known ? (known.url || known.dot) : (characterUrl(id) || artUrl(id));
+  if (src) setFigure(f, src, known && !known.url ? null : look);
+  else ensureArt(id).then((u) => { if (!f.isConnected) return; if (u) setFigure(f, u, look); else f.remove(); }).catch(() => f.remove());
+  return f;
+}
+
+/** 지금 파트너 번호 (없으면 null) — 손맛 그림에 쓴다 */
+function joyPal() {
+  try { return Number(getPartner()) || null; } catch { return null; }
+}
+
+/**
+ * 🎉 답한 순간의 손맛 (v473) — 맞히면 파트너가 카드 옆에서 통통 + 별 반짝 + ⚡가 윗줄 칩으로 · 틀리면 파트너가 「괜찮아!」.
+ * 아무것도 막지 않는다(누름이 지나간다) · JOY_MS 뒤 사라진다 · 움직임 줄이기면 움직임 없이 · 보상 셈은 그대로(끝 화면)
+ */
+function joyPop(card, ok, bolt = true) {
+  if (!card || !card.isConnected) return;
+  const old = card.querySelector('.mj-pop');
+  if (old) old.remove();
+  const pop = el('div', `mj-pop ${ok ? 'is-ok' : 'is-no'}`);
+  pop.setAttribute('aria-hidden', 'true');
+  const pal = joyPal();
+  if (pal) pop.appendChild(monFigure('mj-pal', pal));
+  ui.joyN += 1;
+  pop.appendChild(el('span', 'mj-say', joySay(ok, ui.joyN)));
+  if (ok) for (let k = 0; k < 6; k++) { const s = el('span', 'mj-spark', '✦'); s.style.setProperty('--a', `${k * 60}deg`); pop.appendChild(s); }
+  // 답한 자리(숫자판 답 상자·고른 보기) 위 오른쪽에 — 답을 보던 눈 가까이 (카드가 position: relative)
+  const at = card.querySelector('.math-pad-answered, .math-choice.no, .math-choice.ok');
+  if (at && at.offsetParent === card) pop.style.top = `${Math.max(8, at.offsetTop - 100)}px`;
+  card.appendChild(pop);
+  setTimeout(() => pop.remove(), JOY_MS);
+  if (ok && bolt) flyBolt(card); // ⚡는 실제로 받는 판에서만 (칭찬·별은 늘)
+}
+
+/** ⚡ 하나가 답한 자리에서 윗줄 칩으로 날아가 칩이 통통 (숫자 없이 — 진짜 셈은 끝 화면) */
+function flyBolt(card) {
+  const chip = $('math-chip');
+  if (!chip || chip.hidden) return;
+  const from = card.querySelector('.math-pad-answered, .math-choice.ok, .math-feedback') || card;
+  const a = from.getBoundingClientRect();
+  const b = chip.getBoundingClientRect();
+  const bolt = el('span', 'mj-bolt', '⚡');
+  bolt.setAttribute('aria-hidden', 'true');
+  const x0 = a.left + a.width / 2;
+  const y0 = a.top + Math.min(a.height / 2, 30);
+  bolt.style.left = `${x0}px`;
+  bolt.style.top = `${y0}px`;
+  document.body.appendChild(bolt);
+  const pulse = () => { chip.classList.remove('pulse'); void chip.offsetWidth; chip.classList.add('pulse'); };
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still || typeof bolt.animate !== 'function') { setTimeout(() => bolt.remove(), 900); pulse(); return; }
+  const dx = b.left + Math.min(b.width / 2, 40) - x0;
+  const dy = b.top + b.height / 2 - y0;
+  const an = bolt.animate([
+    { transform: 'translate(-50%, -50%) scale(1.3)', opacity: 1 },
+    { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - 40}px)) scale(1.1)`, opacity: 1, offset: 0.5 },
+    { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.6)`, opacity: 0.8 },
+  ], { duration: 750, easing: 'ease-in-out' });
+  const end = () => { bolt.remove(); pulse(); };
+  an.onfinish = end;
+  an.oncancel = () => bolt.remove();
+}
+
 function runCheer(mon, wrong) {
   const box = $('cheer');
   if (!box) return;
@@ -3151,7 +3242,7 @@ function renderTwin(restore = false) {
   const done = restore && t.answered ? (t.typed ? 'typed' : 'choice') : null; // 답한 뒤 복원은 답할 때 방식으로 (Codex 22차 #4)
   const spec = padFor(q, done); // 🔢 원래 문항을 숫자판으로 풀었으면 쌍둥이도 숫자판 (같은 틀이라 같은 판정) — ✍️ 그리기도 그대로
   const draw = drawFor(q, spec, done);
-  const qt = el('div', 'math-qt'); qt.appendChild(qtNode(qTextOf(q, draw))); card.appendChild(qt);
+  const qt = el('div', 'math-qt'); qt.appendChild(qtNode(qTextOf(q, draw))); castPic(qt, q, draw); card.appendChild(qt);
   if (q.figure) card.appendChild(svgBox(q.figure));
   if (q.expr) { const ex = el('p', 'math-expr'); ex.appendChild(richNode(q.expr)); card.appendChild(ex); }
   const typedOn = spec || draw;
@@ -3193,6 +3284,7 @@ function answerTwin(i, list, card, typed = null) {
   if (ch.ok) { r.fixed = (r.fixed || 0) + 1; sfx.success(); } else { sfx.wrong(); if (ch.tag) r.missTags.push(ch.tag); }
   saveLive();
   paintTwin(i, list, card, false);
+  joyPop(card, !!ch.ok); // 🎉 (v473)
 }
 
 function paintTwin(i, list, card, restoring) {
@@ -3218,7 +3310,7 @@ function paintTwin(i, list, card, restoring) {
   // 결과만 말하고 아이의 마음(실수였나)은 넘겨짚지 않는다 (Codex 63차 #4)
   const slipOk = noteQ ? `🙈 확인 문제를 맞혔어요! ⚡+${REWARD.fix.xp} — 이번에는 '또 틀림'으로 세지 않아요` : `🙈 확인 문제를 맞혔어요! ⚡+${REWARD.fix.xp} — 실수로 보고 오답 노트에 안 남겨요`;
   if (ch.ok) {
-    fb.appendChild(el('p', 'math-fb ok', slip ? slipOk : `고쳤어요! 같은 방법으로 잘 풀었어요 ⚡+${REWARD.fix.xp} — 내일 한 번 더 물어볼게요`));
+    fb.appendChild(el('p', 'math-fb ok', slip ? slipOk : `고쳤어요! 같은 방법으로 잘 풀었어요 ⚡+${REWARD.fix.xp}`));
     // 💪 확인 차례 칸에서 틀린 것이 이 문제 하나뿐이면 — 칸을 지켰다고 (남은 문제가 있으면 끝까지) (v262)
     const left = r.qs.length - t.of - 1;
     const kl = r.answers.slice(0, t.of).every((x) => x && x.correct) ? (r.keep ? keepLine(r.keep, 'fixed', left) : slipRound(r) ? slipLine('fixed', left) : null) : null; // 💪 처음 배우기·연습은 통과 (v279)
@@ -3569,7 +3661,7 @@ async function finishRound() {
     : (result.practice
       ? '연습이라 기록은 그대로예요. 이야기를 다시 읽어 봐요.'
       : (result.kept && keepLine(stageIcon(state && state.concepts && state.concepts[r.id]), 'kept')) // 💪 (v262)
-        || '아직 조금 헷갈리나 봐요. 이야기를 다시 읽고 한 번 더 해 봐요 — 틀린 게 있으면 "안다"가 안 돼요.')));
+        || '아직 조금 헷갈리나 봐요. 이야기를 다시 읽고 한 번 더 풀면 🐣가 자라요.')));
   const shown = kidTags(r.missTags);
   if (shown.length) {
     const tags = el('p', 'math-tags');
@@ -3593,8 +3685,8 @@ async function finishRound() {
   if (result.repeat > 0) {
     const pay = roundPay(result);
     card.appendChild(el('p', 'math-practice-note math-repeat-note', pay >= 1
-      ? `🔁 오늘 이 개념 ${result.repeat + 1}번째 편이지만 ${result.slip ? '' : '다 맞혀 '}통과해서 ⚡💰를 다 받았어요` // 💪 고쳐서 통과면 "다 맞혀"를 빼고 (v279, Codex 87차)
-      : `🔁 오늘 이 개념 ${result.repeat + 1}번째 편이라 문항 ⚡💰가 ${pay ? '반이에요' : '없어요'}`));
+      ? `🔁 오늘 또 푼 판이지만 ${result.slip ? '' : '다 맞혀 '}통과해서 보상을 다 받았어요` // 💪 고쳐서 통과면 "다 맞혀"를 빼고 (v279, Codex 87차)
+      : '🎈 오늘 이 개념을 한 번 더 풀었어요')); // v473 (못 통과한 처음 배우기·확인 편도 여기 — 「연습 판」이라 부르지 않는다 · Codex 330 P3) — 몇 번째 편·⚡💰 얼마는 아이 화면에 안 쓴다(받은 양은 위 보상 줄 · Codex 329 P3)
   }
   if (rw.egg && rw.egg.ok) card.appendChild(el('p', 'math-note math-egg', rw.egg.hatched ? '🐣 수학 알이 부화했어요!' : `🥚 수학 알 ${eggProgress(rw.egg.egg).done}/${eggProgress(rw.egg.egg).need}일 — ☀️를 잘 푼 날이 쌓여요`));
   ticketNote(state, rw.ticket).then((t) => { if (t && card.isConnected) card.appendChild(t); }); // 🎟️ 다음 영상까지 (수학도 채운다)
@@ -3604,8 +3696,7 @@ async function finishRound() {
   const row = el('div', 'math-actions');
   if (!all) {
     // 🔁 다음 편이 받을 문항 몫을 단추에 미리 (v250)
-    const nx = repeatNote(state, r.id, today);
-    const again = el('button', 'btn btn-primary btn-big-wide', nx.pay >= 1 ? '🤔 한 번 더' : `🤔 한 번 더 (문항 ⚡💰 ${nx.pay ? '반' : '없음'}${nx.practice ? '' : ' · 통과하면 다'})`);
+    const again = el('button', 'btn btn-primary btn-big-wide', '🤔 한 번 더'); // v473 — 다음 편 몫(⚡💰 반·없음)은 단추에 안 쓴다 (Codex 329 P3)
     again.type = 'button';
     const wrong = r.answers.map((a, i) => ({ a, q: r.qs[i] })).filter((x) => x.a && !x.a.correct && x.q).map((x) => ({ q: x.q, chosen: x.q.choices.find((ch) => ch.text === x.a.chosen) || { text: x.a.chosen || '', ok: false, tag: x.a.tag } }));
     // ☀️ 묶음 기회가 남았으면 이 편을 다시 ☀️의 마지막 편으로 (v421 — d.marked를 풀어 끝낼 때 완주·묶음 판정을 한 번 더)

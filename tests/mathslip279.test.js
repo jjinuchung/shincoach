@@ -157,7 +157,7 @@ test('☀️ 완주 카드·같은 날 다시 푼 편의 말 — 고쳐서 통�
   const src = read('js/math.js');
   assert.ok(src.includes('d.roundInfo = { id: r.id, mode: r.mode, passed: result.passed, slip: !!result.slip, correct: r.correct, total: r.qs.length };'));
   assert.ok(src.includes("info.passed ? (info.slip ? '✅ 통과했어요 (💪 비슷한 문제로 고쳤어요)' : '✅ 다 맞았어요')"));
-  assert.ok(src.includes("${result.slip ? '' : '다 맞혀 '}통과해서 ⚡💰를 다 받았어요"));
+  assert.ok(src.includes("${result.slip ? '' : '다 맞혀 '}통과해서 보상을 다 받았어요")); // v473 말투 — 「⚡💰」 대신 「보상」 (고쳐서 통과면 「다 맞혀」를 빼는 규칙은 그대로)
   assert.ok(!src.includes('번째 편이지만 다 맞혀 통과해서'), '옛 말이 남지 않게');
   // P3: "끝까지 풀면"이 아니라 "다른 문제도 끝까지 맞히면"
   assert.ok(slipLine('wrong').includes('다른 문제도 끝까지 맞히면'));

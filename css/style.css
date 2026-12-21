@@ -476,7 +476,7 @@ button { font-family: inherit; }
 .math-choice:active:not(:disabled) { transform: scale(0.98); }
 .math-choice:disabled { cursor: default; }
 .math-choice.ok { border-color: var(--ok); background: #ecfdf5; }
-.math-choice.no { border-color: var(--danger); background: #fef2f2; }
+.math-choice.no { border-color: #fb923c; background: #fff7ed; } /* v473 — 틀림은 빨강 대신 부드러운 주황 */
 .math-choice-no { color: var(--muted); font-weight: 700; flex: 0 0 auto; }
 .math-choice-text { flex: 1; }
 /* 🔢 수학 숫자판 (2026-10-01) — 🎯 도전 문제 숫자판(.chal-pad)과 같은 계열, 분수 칸은 분자/분모 세로 */
@@ -496,16 +496,17 @@ button { font-family: inherit; }
 .math-pad-field.is-empty::after { content: "?"; color: #c6c2d6; }
 .math-pad-sign, .math-pad-colon, .math-pad-unit { font-size: 1.6rem; font-weight: 800; color: #4a5068; }
 .math-pad-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 320px; margin: 0 auto; }
-.math-pad-key { font-size: 1.4rem; font-weight: 800; padding: 14px 0; }
+.math-pad-key { font-size: 1.4rem; font-weight: 800; padding: 11px 0; } /* v473 — 14→11px: 태블릿 높이에서 확인이 잘리던 것 */
 .math-pad-key.is-del { background: #ffe9e9; }
 .math-pad-key.is-sign { font-size: 1.05rem; }
 .math-pad-key.is-sign.on { background: #6366f1; color: #fff; border-color: #6366f1; }
-.math-pad-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; }
+.math-pad-actions { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-top: 10px; } /* v473 — 확인 · 🤷 모르겠어요를 한 줄에 */
+.math-pad-actions .math-pad-ok { width: auto; flex: 1 1 180px; max-width: 240px; }
 .math-pad-ok:disabled { opacity: .45; }
 .math-pad-idk { color: var(--muted); }
 .math-pad-answered { font-size: 1.3rem; font-weight: 800; text-align: center; padding: 12px; border-radius: 14px; margin: 0; }
 .math-pad-answered.ok { background: #ecfdf5; color: #047857; border: 2px solid var(--ok); }
-.math-pad-answered.no { background: #fef2f2; color: #b91c1c; border: 2px solid var(--danger); }
+.math-pad-answered.no { background: #fff7ed; color: #c2410c; border: 2px solid #fb923c; }
 .math-pad-note { font-weight: 700; border-radius: 10px; padding: 8px 12px; margin: 4px 0 8px; }
 .math-pad-note.ok { background: #fffbe8; color: #7a5b00; }
 .math-pad-note.no { background: #fef2f2; color: #b91c1c; }
@@ -549,8 +550,29 @@ button { font-family: inherit; }
 .math-feedback { margin-top: 12px; }
 .math-fb { font-size: 1.05rem; font-weight: 700; margin: 4px 0 6px; line-height: 1.6; }
 .math-fb.ok { color: #047857; }
-.math-fb.no { color: #b91c1c; }
-.math-fb.soft { color: #0f766e; } /* 🌱 첫 오답은 가볍게 (v377) — 빨간 글씨 대신 차분한 청록 */
+.math-fb.no { color: #c2410c; }
+.math-fb.soft { color: #0f766e; }
+/* 🎉 맞힘 손맛·문제 속 포켓몬 그림 (v473) — 답한 순간 파트너가 카드 옆에서 통통·별·⚡ 날기 / 틀리면 「괜찮아!」 · 누름은 지나간다 */
+.math-q { position: relative; }
+.math-qt.has-cast::after { content: ''; display: block; clear: both; }
+.mj-cast { float: right; width: 72px; height: 72px; margin: -4px 0 4px 12px; display: block; position: relative; }
+.mj-cast img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .18)); }
+.mj-pop { position: absolute; right: 12px; top: 40px; z-index: 5; display: flex; flex-direction: column; align-items: center; pointer-events: none; animation: mj-in .22s ease-out; }
+.mj-pal { width: 84px; height: 84px; position: relative; display: block; }
+.mj-pal img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .2)); }
+.mj-pop.is-ok .mj-pal { animation: mj-hop .45s ease-out 2; }
+.mj-pop.is-no .mj-pal { animation: mj-sway .5s ease-in-out 2; }
+.mj-say { margin-top: 2px; padding: 4px 12px; border-radius: 12px; font-weight: 800; font-size: .95rem; white-space: nowrap; box-shadow: 0 3px 8px rgba(0, 0, 0, .12); }
+.mj-pop.is-ok .mj-say { background: #fef9c3; color: #854d0e; }
+.mj-pop.is-no .mj-say { background: #ffedd5; color: #9a3412; }
+.mj-spark { position: absolute; left: 50%; top: 42px; color: #f59e0b; font-size: 1.25rem; opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)); animation: mj-spark .7s ease-out forwards; }
+.mj-bolt { position: fixed; z-index: 70; font-size: 1.9rem; pointer-events: none; transform: translate(-50%, -50%); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .25)); }
+@keyframes mj-in { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
+@keyframes mj-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-16px) scale(1.06); } }
+@keyframes mj-sway { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-7deg); } 70% { transform: rotate(7deg); } }
+@keyframes mj-spark { 0% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--a)) translateY(0) scale(.6); } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(-48px) scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .mj-pop, .mj-pop.is-ok .mj-pal, .mj-pop.is-no .mj-pal { animation: none; } .mj-spark { display: none; } } /* 통통·흔들 규칙과 같은 무게로 — 낮으면 움직임 줄이기가 안 먹는다(걷기가 잡음) */
+ /* 🌱 첫 오답은 가볍게 (v377) — 빨간 글씨 대신 차분한 청록 */
 .math-soft-answer { margin: 0 0 6px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 /* 📖 풀이 카드 — 틀린 직후 보기 아래 (진우 2026-09-21: "한 문장 말고 그림이랑 풀이를") */
