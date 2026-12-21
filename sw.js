@@ -1,7 +1,7 @@
 // 서비스워커: 앱 셸(HTML/CSS/JS/아이콘)을 버전별로 통째로 캐시 → 오프라인 실행 + 홈 화면 설치
 // ★ 코드를 수정해 배포할 때마다 CACHE_VERSION을 올릴 것 (안 올리면 기기에 예전 코드가 남음)
 // 전략: 앱 셸은 cache-first (한 버전의 파일이 항상 함께 제공되어 새 HTML + 옛 JS 섞임 방지)
-const CACHE_VERSION = 'v470';
+const CACHE_VERSION = 'v471';
 const CACHE_PREFIX = 'shincoach-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const APP_SHELL = [
@@ -307,6 +307,39 @@ const APP_SHELL = [
   './img/cook/tomegg_e.webp',
   './img/cook/vegsalad_e.webp',
   './img/cook/yakionigiri_e.webp',
+  // 🧅 라면·떡볶이 재료 · 새 요리 넷(다 먹은 그림까지) · 라면 위 고명 · 라면 냄비 손놀이 (v471)
+  './img/cook/tteokbokki.webp',
+  './img/cook/kimchirice.webp',
+  './img/cook/eomuktang.webp',
+  './img/cook/kongnamulguk.webp',
+  './img/cook/tteokbokki_e.webp',
+  './img/cook/kimchirice_e.webp',
+  './img/cook/eomuktang_e.webp',
+  './img/cook/kongnamulguk_e.webp',
+  './img/cook/tp_scallion.webp',
+  './img/cook/tp_onion.webp',
+  './img/cook/tp_sprout.webp',
+  './img/cook/tp_kimchi.webp',
+  './img/cook/tp_tteok.webp',
+  './img/cook/tp_fishcake.webp',
+  './img/cook/tp_scallion_cut.webp',
+  './img/cook/tp_onion_cut.webp',
+  './img/cook/tp_kimchi_cut.webp',
+  './img/cook/tp_fishcake_cut.webp',
+  './img/cook/to_egg.webp',
+  './img/cook/to_eggbeat.webp',
+  './img/cook/to_scallion.webp',
+  './img/cook/to_onion.webp',
+  './img/cook/to_sprout.webp',
+  './img/cook/to_kimchi.webp',
+  './img/cook/to_tteok.webp',
+  './img/cook/to_fishcake.webp',
+  './img/cook/to_cheese.webp',
+  './img/cook/to_dumpling.webp',
+  './img/cook/to_shrimp.webp',
+  './img/cook/rm_block.webp',
+  './img/cook/rm_noodle.webp',
+  './img/cook/rm_soup.webp',
   './img/cook/sp_salt.webp',
   './img/cook/sp_honey.webp',
   './img/cook/sp_garlic.webp',

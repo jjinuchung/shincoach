@@ -158,7 +158,8 @@ test('🍜 라면 요리 — 🍲 라면 하나(+ 재료는 이름 앞에) · �
   const show = (t, ids) => { const d = dishOf(t, ids); return d && [d.kind, d.ko, d.fl, d.img, d.book]; };
   assert.deepEqual(show('pot', ['ramen_gana']), ['ramen', '가나라면', 'spicy', 'img/cook/ramen_red.webp', 'ramen:gana']);
   assert.deepEqual(show('pot', ['ramen_gana', 'food_egg', 'food_cheese']), ['ramen', '달걀 치즈 가나라면', 'spicy', 'img/cook/ramen_red.webp', 'ramen:gana']);
-  assert.deepEqual(dishOf('pot', ['ramen_gana', 'food_egg']).tops, ['food_egg'], '넣은 재료는 그림 위에');
+  assert.deepEqual(dishOf('pot', ['ramen_gana', 'food_egg']).tops, [], '🥚 달걀은 v471부터 진짜 고명 그림으로(재료 표엔 없음)');
+  assert.deepEqual(dishOf('pot', ['ramen_gana', 'food_carrot']).tops, ['food_carrot'], '고명 그림이 없는 재료는 재료 표로');
   assert.equal(dishOf('pot', ['ramen_gana']).ramen, 'gana', '봉지 그림을 얹을 라면');
   assert.deepEqual(show('pot', ['ramen_gana', 'spice_mayo']), ['ramen', '마요네즈 가나라면', 'savory', 'img/cook/ramen_red.webp', 'ramen:gana'], '양념은 이름 앞 · 맛은 마지막 양념');
   assert.deepEqual(show('pot', ['ramen_maba', 'ramen_dara']), ['ramen', '다라마 짝', 'savory', 'img/cook/ramen_jjajang.webp', 'ramen:darama']);

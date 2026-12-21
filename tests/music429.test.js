@@ -268,7 +268,7 @@ test('xp — 던진 결과 줄(pianoJudged)은 저장된 프로필에 · 잡음 
 
 test('🗄️ 저장소 판 번호 5(v429 · 아버님 11-16) — 옛 v428 창은 새 판이 열리면 스스로 닫혀 새 장부(ball)를 지우지 못한다 · 업그레이드는 없는 스토어만 만든다', () => {
   const d = src('js/db.js');
-  assert.match(d, /const DB_VERSION = 5;/);
+  assert.ok(Number((/const DB_VERSION = (\d+);/.exec(d) || [])[1]) >= 5, '5부터 (v471에서 6 — 옛 v470 창이 새 요리 칸을 지우지 못하게)');
   assert.match(d, /db\.onversionchange = \(\) => \{ db\.close\(\); dbPromise = null; window\.dispatchEvent\(new CustomEvent\('shincoach:dbversionchange'\)\); \};/);
   assert.match(src('js/app.js'), /shincoach:dbversionchange', \(\) => showError\('새 버전이 열렸어요/);
   const up = /req\.onupgradeneeded = \(\) => \{([\s\S]*?)\n {4}\};/.exec(d)[1];

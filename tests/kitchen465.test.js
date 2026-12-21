@@ -4,8 +4,8 @@ import { fakeIdb } from './fakeidb.js'; // ★ db.js·xp.js보다 먼저
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { BASE, BOARD_MAX, SEASON_MAX, BOX_MAX, FLAVORS, ODD_FLAVOR, flavorOf, TOOL_IDS, RECIPES, TYPE_FLAVOR, MESS_ID, MESS_KO, dishImg, seasonById, isSeason, splitIds, ingById, recipeById, prepOf, canUse, usableIngs, matchRecipe, mixDish, dishOf, isMess, favFlavor, hintIng, cookOf, mergeCook, cookRule, cookGiveRule, cookKeepRule, cookEatRule, cookGiveBoxRule } from '../js/cook.js';
-import { FOODS, SPICES, spiceById, foodById, zoneOwned } from '../js/food.js';
+import { BASE, BOARD_MAX, SEASON_MAX, BOX_MAX, FLAVORS, ODD_FLAVOR, flavorOf, TOOL_IDS, RECIPES, TYPE_FLAVOR, MESS_ID, MESS_KO, dishImg, seasonById, isSeason, splitIds, ingById, recipeById, prepOf, canUse, usableIngs, matchRecipe, mixDish, dishOf, isMess, favFlavor, hintIng, cookOf, mergeCook, cookRule, cookGiveRule, cookKeepRule, cookEatRule, cookGiveBoxRule, TOP_OVER } from '../js/cook.js';
+import { FOODS, SPICES, TOPS, spiceById, foodById, zoneOwned } from '../js/food.js';
 import { KITCHEN_ID, FRIDGE_ID, spiceBuyCheck, spiceBuyRule, foodBuyCheck, houseStartRule, houseBuyRule, placeRule } from '../js/house.js';
 import { bondOf } from '../js/homeplay.js';
 import { dayNum } from '../js/korean.js';
@@ -102,7 +102,7 @@ test('🧂 마트 — 조리대가 있어야 · 한 번만(있으면 「벌써 �
 });
 
 test('🍳 양념 요리 — 열네 가지 제 재료로 바로 · 양념이 빠지면 재료만 맞는 요리 · 더 넣은 양념은 이름 앞에 · 맛은 마지막 양념', () => {
-  const added = RECIPES.slice(30);
+  const added = RECIPES.slice(30, 44); // v465 양념 요리 열넷 (v471 새 요리 넷은 kitchen471)
   assert.deepEqual(added.map((r) => r.id), ['chocomilk', 'lemonade', 'bibimbap', 'soyeggrice', 'omurice', 'teriyaki', 'spicychicken', 'bulgogi', 'garlicshrimp', 'garlicbread', 'pizzatoast', 'curryrice', 'chocobanana', 'mintbar']);
   for (const r of added) {
     const { main, seas } = splitIds(r.need);
@@ -276,6 +276,8 @@ test('🖼️ 그림 — 표의 요리·뒤죽박죽·나만의 요리 바탕·�
     ...['grill', 'butter', 'braise', 'spicy', 'clear', 'sukhoe', 'stir'].map((f) => `fish_${f}`), ...['red', 'white', 'jjajang', 'fried', 'bibim', 'udon', 'cream', 'raw'].map((b) => `ramen_${b}`)];
   // 😋 다 먹은 그림 — 양념 그림 말고 요리 그림마다 하나 (v470)
   want.push(...want.filter((k) => !k.startsWith('sp_')).map((k) => `${k}_e`));
+  // 🧅 라면·떡볶이 재료 그림(통째 · 썬 것) · 라면 위 고명 · 냄비 손놀이(면 덩이·풀린 면·수프 봉지) (v471)
+  want.push(...TOPS.flatMap((t) => [`tp_${t.key}`, ...(t.cut ? [`tp_${t.key}_cut`] : [])]), ...[...new Set(Object.values(TOP_OVER))].map((k) => `to_${k}`), 'rm_block', 'rm_noodle', 'rm_soup');
   want = want.map((k) => `${k}.webp`).sort();
   assert.deepEqual(have, want);
   for (const f of have) {
@@ -328,7 +330,7 @@ test('🔗 잇기 — 주방(양념 접시 · 🍱 내 요리 · 보관하기 ·
   assert.match(cv, /<button type="button" class="btn ck-boxbtn">🍱 내 요리<\/button><button type="button" class="btn ck-bookbtn">📖 요리책<\/button>/);
   assert.match(cv, /<div class="ck-seas" aria-label="양념 접시"><\/div>/);
   assert.match(fn(cv, 'function addItem('), /if \(isSeason\(id\)\) \{ addSea\(id\); return; \}/);
-  assert.match(fn(cv, 'async function cook('), /const ids = \[\.\.\.main, \.\.\.seas\];/);
+  assert.match(fn(cv, 'async function cook('), /let ids = \[\.\.\.main, \.\.\.seas\];/);
   assert.match(fn(cv, 'async function cook('), /if \(sp\.act === 'shake'\) \{[^\n]*await waitShake\(\); \} else \{[^\n]*await waitPress\(SQUEEZE_MS\); \}/);
   assert.match(fn(cv, 'function doneButtons('), /data-do="keep">🍱 보관하기/);
   assert.match(fn(cv, 'async function onBoxTap('), /if \(ea\.anim \|\| ea\.bites >= BITES\) return;/, '😋 v470 — 한 입 그림 중·다 먹은 뒤엔 그대로');

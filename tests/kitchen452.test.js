@@ -36,8 +36,8 @@ const M = 'food_milk';
 const S = 'food_strawberry';
 
 test('🍳 자료 — 요리 서른(그릇 7 · 팬 13 · 냄비 5 · 얼음틀 5 · v465부터 양념 요리 14가지 더) · id 겹침 없음 · 재료는 아는 것 · 맛(v465부터 여섯) · 그림은 Emoji 12 이하 · 도구 넷 영어 한 단어', () => {
-  assert.equal(RECIPES.length, 44);
-  assert.deepEqual(TOOL_IDS.map((t) => RECIPES.filter((r) => r.tool === t).length), [11, 20, 6, 7]);
+  assert.equal(RECIPES.length, 48); // v471 떡볶이·김치볶음밥·어묵탕·콩나물국
+  assert.deepEqual(TOOL_IDS.map((t) => RECIPES.filter((r) => r.tool === t).length), [11, 21, 9, 7]);
   assert.deepEqual(TOOL_IDS.map((t) => RECIPES.slice(0, 30).filter((r) => r.tool === t).length), [7, 13, 5, 5], 'v452 서른 그대로 앞에');
   assert.equal(new Set(RECIPES.map((r) => r.id)).size, RECIPES.length);
   assert.deepEqual(Object.keys(FLAVORS), ['sweet', 'sour', 'savory', 'salty', 'spicy', 'cool']);
@@ -116,7 +116,7 @@ test('🔪 손질 — 쓱 두 번 자를 재료 열하나 · 🥚 톡 · 나머�
 
 test('🧊 재료 — 가진 음식(넣은 것 + 바구니)만 · 기본 재료는 늘 · 줄지 않는다(요리해도 가방 그대로)', () => {
   const items = { [E]: 1, [M]: 0, food_apple: 2, f_bed: 1 };
-  assert.deepEqual(usableIngs(items), { foods: ['food_apple', E], base: ['base_rice', 'base_bread'], seas: ['base_salt', 'base_honey'], fish: [], ramen: [] }, '마트 차례 · 0개·가구는 뺀다 · 🧂 소금·🍯 꿀은 v465부터 양념 줄');
+  assert.deepEqual(usableIngs(items), { foods: ['food_apple', E], base: ['base_rice', 'base_bread'], seas: ['base_salt', 'base_honey'], fish: [], ramen: [], tops: [] }, '마트 차례 · 0개·가구는 뺀다 · 🧂 소금·🍯 꿀은 v465부터 양념 줄');
   assert.equal(canUse(items, E), true);
   assert.equal(canUse(items, M), false);
   assert.equal(canUse({}, 'base_salt'), true);

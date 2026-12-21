@@ -3867,6 +3867,40 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .ck-sf .is-pic { display: inline-grid; place-items: center; }
 .ck-sf .is-pic .ck-fimg { width: 1.7em; height: 0.95em; }
 .ck-sf .is-pic .ck-fimg.is-bag { width: 0.8em; height: 1.05em; }
+/* 🧅 라면·떡볶이 재료 그림 (v471 — 정사각 그림) · 라면 위 고명 그림 */
+.ck-fimg.is-top { object-fit: contain; }
+.ck-pc.is-pic .ck-fimg.is-top { width: 88%; height: 88%; }
+.ck-sf .is-pic .ck-fimg.is-top { width: 1.1em; height: 1.1em; }
+.ck-pic img.ck-tpo { top: auto; left: auto; height: auto; transform: translate(-50%, -50%); filter: drop-shadow(0 1px 1px rgba(60, 30, 0, 0.25)); }
+/* 🍜 라면 냄비 (v471) — 위에서 내려다본 냄비 안: 물(국물) · 면 · 비빔 소스 · 고명 · 냄비 위 봉지 · 🥚 고르기 */
+.ck-sv.is-ramen .ck-sf { display: none; }
+.ck-rp { position: absolute; left: 17.27%; width: 65.45%; top: 17%; height: 50%; clip-path: ellipse(50% 50% at 50% 50%); }
+.ck-rw { position: absolute; inset: 0; background: radial-gradient(ellipse at 42% 38%, #eaf5ff, #9cc9ef 70%); transition: background 0.6s, opacity 0.6s; }
+.ck-rp.is-soup .ck-rw { background: radial-gradient(ellipse at 42% 38%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 55%), var(--soup, #e8590c); }
+.ck-rp.is-drained .ck-rw { opacity: 0; }
+.ck-rn { position: absolute; left: 50%; top: 50%; width: 46%; transform: translate(-50%, -50%); transition: width 0.45s ease-out; }
+.ck-rn[hidden] { display: none; }
+.ck-rn.is-drop { animation: ck-rdrop 0.45s ease-in 1 both; }
+.ck-rn.is-loose { width: 96%; }
+.ck-rs { position: absolute; inset: 0; background: var(--sauce, #3b2412); mix-blend-mode: multiply; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+.ck-rp.is-sauce .ck-rs { opacity: 0.82; }
+.ck-rts { position: absolute; inset: 0; }
+.ck-rts .ck-tpo { position: absolute; height: auto; transform: translate(-50%, -50%); filter: drop-shadow(0 1px 1px rgba(60, 30, 0, 0.3)); }
+.ck-rts .ck-tpo.is-new { animation: ck-tdrop 0.4s ease-in 1 both; }
+@keyframes ck-rdrop { from { transform: translate(-50%, -160%) scale(0.85); opacity: 0; } to { transform: translate(-50%, -50%); opacity: 1; } }
+@keyframes ck-tdrop { from { transform: translate(-50%, -150%) scale(0.85); opacity: 0; } to { transform: translate(-50%, -50%); opacity: 1; } }
+.ck-rbag { position: absolute; left: 50%; top: -26%; z-index: 3; width: 22%; display: grid; justify-items: center; transform: translateX(-50%); transition: transform 0.32s ease-in, opacity 0.32s; pointer-events: none; }
+.ck-rbag[hidden] { display: none; }
+.ck-rbag img { width: 100%; height: auto; filter: drop-shadow(0 3px 3px rgba(80, 40, 0, 0.25)); }
+.ck-rbag b { font-size: min(64px, 14cqw); font-weight: 400; }
+.ck-rbag i { font-style: normal; font-size: min(34px, 8cqw); }
+.ck-rbag.is-torn { transform: translate(-50%, 40%) rotate(-24deg) scale(0.8); opacity: 0; }
+.ck-sv.is-tilt .ck-svin { transform: rotate(16deg); }
+.ck-eggq { position: absolute; left: 0; right: 0; bottom: -4%; z-index: 4; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.ck-eggq[hidden] { display: none; }
+.ck-eggq .btn { display: grid; justify-items: center; gap: 2px; min-height: 56px; padding: 8px 14px; font-weight: 800; box-shadow: 0 4px 10px rgba(80, 40, 0, 0.18); }
+.ck-eggq small { font-size: 0.78rem; font-weight: 700; opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) { .ck-rn.is-drop, .ck-rts .ck-tpo.is-new { animation: none; } .ck-rbag, .ck-rn { transition: none; } }
 .ck-pic img.ck-sub { top: auto; left: auto; right: -6%; bottom: -4%; width: 50%; height: 26%; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25)); }
 .ck-pic img.ck-sub.is-bag { right: auto; left: -4%; width: 28%; height: 38%; } /* 봉지는 왼쪽 아래 — 오른쪽 아래는 넣은 재료(🥚·🧀) 자리 */
 .ck-pic.is-bagbig img { filter: drop-shadow(0 3px 3px rgba(80, 40, 0, 0.22)); }

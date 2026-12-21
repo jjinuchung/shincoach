@@ -50,6 +50,23 @@ export function spiceById(id) {
 }
 
 /**
+ * 🧅 라면·떡볶이 재료 여섯 (v471 · 2026-12-21 아버님 「라면에 달걀 풀기·파 썰기·양파 같은 것도」 → 기본안 「재료 여섯 · 요리 넷」)
+ * 🥕 마트에서 💰50 · **한 번 사면 계속**(양념·라면과 같은 길 · 냉장고 칸을 안 쓴다 — 냉장실 22칸이 음식 22가지로 꼭 맞아서) · 🍳 조리대가 있어야 산다
+ * id · 이름 · 값 · 손질(cut 쓱 그어 썰기 | '' 바로) · 맛 — 그림은 img/cook/tp_<id>.webp(통째) · tp_<id>_cut.webp(다 썬 것 — cut만)
+ * 가진 재료 = profile.items['top_…'] — 음식·양념과 같은 가방 · ITEMS 등록부(items.js)에는 넣지 않는다
+ */
+export const TOPS = [
+  ['scallion', '대파', 50, 'cut', 'savory'], ['onion', '양파', 50, 'cut', 'sweet'], ['sprout', '콩나물', 50, '', 'cool'],
+  ['kimchi', '김치', 50, 'cut', 'spicy'], ['tteok', '떡', 50, '', 'savory'], ['fishcake', '어묵', 50, 'cut', 'salty'],
+].map(([k, ko, price, prep, fl]) => ({ id: `top_${k}`, key: k, emoji: '', ko, price, prep, fl, img: `img/cook/tp_${k}.webp`, cut: prep === 'cut' ? `img/cook/tp_${k}_cut.webp` : '' }));
+const TOP_BY = {};
+for (const t of TOPS) TOP_BY[t.id] = t;
+/** 🧅 라면·떡볶이 재료 정의 (없으면 null · v471) */
+export function topById(id) {
+  return typeof id === 'string' && Object.prototype.hasOwnProperty.call(TOP_BY, id) ? TOP_BY[id] : null;
+}
+
+/**
  * 냉장고 안 칸 — 줄마다 [열쇠 머리, 칸 수(, 이름표)] · 칸 열쇠 = `${머리}:${차례}` (예: 'c:s1:0')
  * 냉장실: 선반 셋(4칸씩) · 채소·과일 칸(4) · 문 칸 셋(2칸씩) = 22 / 냉동실: 위 선반(4) · 서랍 둘(3칸씩) · 왼쪽·오른쪽 문 칸 둘씩(2칸씩) = 18
  */

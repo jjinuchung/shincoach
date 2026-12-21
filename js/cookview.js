@@ -8,11 +8,13 @@
 // v467: 🎣 내가 낚은 물고기(낚시터 그림 그대로 · 쓱 한 번 손질) · 🍜 라면(받아 둔 진짜 봉지 그림) · 📖 「🎣 생선 요리」·「🍜 라면」 쪽
 // v468: 🎵 주방 음악 — 창이 열린 동안 「보글보글 주방」(cookbgm.js) · 손놀이 중엔 다음 마디부터 신나게 · 위 🎵 단추로 끄고 켬
 // v469: 📝 요리 중 학습 문제 — 도구를 누르면 손놀이 앞에 📋 주문서(cookquiz.js · 그날 첫 요리 + 두 판에 한 번 · 하루 10문제) · 맞히면 ✨ 정성 가득
+// v471: 🍜 라면 고명 — 🧅 라면·떡볶이 재료 여섯(재료 줄 · 도마에서 썬 그림) · 라면은 진짜 차례(봉지 뜯기 → 수프 → 고명 → 🥢 면 풀기 → 물 버리기·소스 → 🥚 그대로/풀어서 → 🧀 → 송송 파) · 라면 위 고명 그림
 // v470: 😋 먹기 — 아래 다 먹은 그림 · 위 요리가 한 입씩(남은 음식 가장자리부터 · 국물은 낮아지고 · 마실 것은 빨대로) · 🍴🥄🥢 도구 · 부스러기·국물·거품 · 김 · 먹는 소리 · 「잘 먹었습니다!」
 // 규칙·자료는 cook.js(순수), 저장은 xp.cookDone·cookGive(저장된 프로필로 한 트랜잭션) — 이 파일은 그리고 잇기만.
 // 그림판은 처음 열 때 만들어 body에 붙인다(냉장고 fridgeview와 같은 꼴 · 🏠 집 창 위) · 닫으면 안을 비운다(v451에서 배운 것 — 숨은 채 남지 않게)
 // 움직임은 끝나면 멈춘다 — 불·거품만 요리하는 동안 돌고 무대를 비우면 사라진다
-import { BOARD_MAX, SEASON_MAX, BOX_MAX, FLAVORS, TOOLS, TOOL_IDS, CHOP_EN, RECIPES, ICE_COLOR, MESS_ID, MESS_KO, ingById, recipeById, prepOf, usableIngs, canUse, dishOf, dishImg, favFlavor, flavorOf, hintIng, cookOf, kitchenPlaced, seasonById, isSeason, splitIds, FISH_FORMS, fishFormsOf, fishBookKey, ramenBookKey, RAMEN_SNACK, dexOf, FISH_PRE } from './cook.js';
+import { BOARD_MAX, SEASON_MAX, BOX_MAX, FLAVORS, TOOLS, TOOL_IDS, CHOP_EN, RECIPES, ICE_COLOR, MESS_ID, MESS_KO, ingById, recipeById, prepOf, usableIngs, canUse, dishOf, dishImg, favFlavor, flavorOf, hintIng, cookOf, kitchenPlaced, seasonById, isSeason, splitIds, FISH_FORMS, fishFormsOf, fishBookKey, ramenBookKey, RAMEN_SNACK, dexOf, FISH_PRE, RAMEN_DRY, ramenOver, TOP_OVER, EGG_BEAT } from './cook.js';
+import { topById } from './food.js'; // 🧅 라면·떡볶이 재료 (v471 — 썬 그림)
 import { ramenList, pairList, ramenInfo, ramenId, ramenSig } from './ramenlist.js'; // 🍜 받아 둔 라면 목록 (v467)
 import { bagUrl, syncRamen } from './ramen.js'; // 🍜 받아 둔 봉지 그림 (v467)
 import { cookMusicStart, cookMusicStop, toggleCookMusic, cookMusicOn, cookMusicAllowed, cookMusicWake } from './cookbgm.js'; // 🎵 주방 음악 (v468)
@@ -133,7 +135,7 @@ export function dishPicHtml(dish, sil = false) {
   const tops = sil ? [] : (Array.isArray(d.tops) ? d.tops : []).slice(0, 3).map((id) => ing(id).emoji).filter(Boolean);
   // 🎣 생선 요리엔 낚은 물고기 그림 · 🍜 라면엔 봉지 그림을 작게 (v467)
   const sub = sil ? '' : subPic({ fish: d.fish, ramen: d.ramen });
-  return `<span class="ck-pic${sil ? ' is-sil' : ''}">${src ? `<img src="${src}" alt="" draggable="false" decoding="async">` : ''}${sil ? '' : toppingSvg(d.extra)}`
+  return `<span class="ck-pic${sil ? ' is-sil' : ''}">${src ? `<img src="${src}" alt="" draggable="false" decoding="async">` : ''}${sil ? '' : `${overHtml(d.over)}${toppingSvg(d.extra)}`}`
     + `${tops.length ? `<span class="ck-tops">${tops.map((e) => `<b>${esc(e)}</b>`).join('')}</span>` : ''}${sub ? `<img class="ck-sub ${d.fish ? 'is-fish' : 'is-bag'}" src="${esc(sub)}" alt="" draggable="false" decoding="async">` : ''}</span>`;
 }
 /**
@@ -152,7 +154,7 @@ export function eatPicHtml(dish, step = 0, plan = null) {
   const sub = subPic({ fish: d.fish, ramen: d.ramen });
   const left = Math.max(0, BITES - (Number(step) || 0)) / BITES;
   return `<span class="ck-pic ck-eatp is-${style}">${picOk(under) ? `<img class="ck-eate" src="${under}" alt="" draggable="false" decoding="async">` : ''}`
-    + `<span class="ck-eatf" style="${esc(css)}">${src ? `<img src="${src}" alt="" draggable="false" decoding="async">` : ''}${toppingSvg(d.extra)}</span>`
+    + `<span class="ck-eatf" style="${esc(css)}">${src ? `<img src="${src}" alt="" draggable="false" decoding="async">` : ''}${overHtml(d.over)}${toppingSvg(d.extra)}</span>`
     + `${style === 'sip' ? STRAW_SVG : ''}${isHot(key) && left > 0 ? `<span class="ck-steam" style="opacity:${left.toFixed(2)}" aria-hidden="true"><i></i><i></i><i></i></span>` : ''}`
     + `${tops.length ? `<span class="ck-tops">${tops.map((e) => `<b>${esc(e)}</b>`).join('')}</span>` : ''}${sub ? `<img class="ck-sub ${d.fish ? 'is-fish' : 'is-bag'}" src="${esc(sub)}" alt="" draggable="false" decoding="async">` : ''}`
     + '<span class="ck-eatfx" aria-hidden="true"></span></span>';
@@ -192,7 +194,12 @@ export function ingIconHtml(id) {
   const g = ing(id);
   const sub = subPic(g);
   if (sub) return `<img class="ck-fimg ${g.fish ? 'is-fish' : 'is-bag'}" src="${esc(sub)}" alt="" draggable="false" decoding="async">`;
-  return g.img && picOk(g.img) ? `<img class="ck-fimg" src="${g.img}" alt="" draggable="false" decoding="async">` : `<span class="ck-fe">${esc(g.emoji)}</span>`;
+  return g.img && picOk(g.img) ? `<img class="ck-fimg${g.top ? ' is-top' : ''}" src="${g.img}" alt="" draggable="false" decoding="async">` : `<span class="ck-fe">${esc(g.emoji)}</span>`;
+}
+/** 라면 위 고명 그림 (순수 — 글자 · v471) — ramenOver 결과(놓을 자리 %) → <img class="ck-tpo"> · 꼴·숫자가 이상하면 뺀다 · fresh = 방금 넣은 꼴(떨어지는 움직임) */
+export function overHtml(list, fresh = '') {
+  return (Array.isArray(list) ? list : []).filter((o) => o && /^[a-z]{2,12}$/.test(String(o.k)) && [o.x, o.y, o.w].every((v) => Number.isFinite(v) && v >= 0 && v <= 100))
+    .map((o) => `<img class="ck-tpo${o.k === fresh ? ' is-new' : ''}" src="img/cook/to_${o.k}.webp" style="left:${o.x}%;top:${o.y}%;width:${o.w}%" alt="" draggable="false" decoding="async">`).join('');
 }
 
 /** 두 각의 차이를 -π ~ π로 (순수) — 빙글빙글 한 걸음 · 한 바퀴를 넘어가도 끊기지 않게 */
@@ -447,7 +454,7 @@ export function isCookOpen() {
 function drawStrip() {
   if (profileLoading()) return;
   const pf = getProfileSnapshot();
-  const { foods, base, seas, fish, ramen } = usableIngs(pf.items, dexOf(pf));
+  const { foods, base, seas, fish, ramen, tops } = usableIngs(pf.items, dexOf(pf));
   const btn = (id, cls) => `<button type="button" class="ck-fi${cls}" data-id="${esc(id)}" aria-label="${esc(ing(id).ko)} ${isSeason(id) ? '양념 접시에' : '도마에'} 올리기">${ingIconHtml(id)}<span class="ck-fn">${esc(ing(id).ko)}</span></button>`;
   const bought = seas.some((id) => !ing(id).base);
   $q('.ck-strip').innerHTML = `<p class="ck-sl">🧊 냉장고에서</p>${foods.length ? `<div class="ck-sg">${foods.map((id) => btn(id, '')).join('')}</div>` : '<p class="ck-none">🥕 마트에서 음식을 사 오면 더 많이 만들 수 있어요</p>'}`
@@ -455,7 +462,9 @@ function drawStrip() {
     + `<p class="ck-sl">🧂 양념</p><div class="ck-sg">${seas.map((id) => btn(id, ' is-sea')).join('')}</div>${bought ? '' : '<p class="ck-none">🥕 마트에서 케첩·간장 같은 양념도 살 수 있어요</p>'}`
     // 🎣 내가 낚은 물고기 · 🍜 라면 (v467)
     + `<p class="ck-sl">🎣 내가 낚은 물고기</p>${fish.length ? `<div class="ck-sg">${fish.map((id) => btn(id, ' is-fish')).join('')}</div>` : '<p class="ck-none">🎣 학습 낚시터에서 낚은 물고기로 생선 요리를 할 수 있어요</p>'}`
-    + (ramen.length ? `<p class="ck-sl">🍜 라면</p><div class="ck-sg">${ramen.map((id) => btn(id, ' is-ramen')).join('')}</div>` : ramenList().length ? '<p class="ck-sl">🍜 라면</p><p class="ck-none">🥕 마트에서 라면도 살 수 있어요</p>' : '');
+    + (ramen.length ? `<p class="ck-sl">🍜 라면</p><div class="ck-sg">${ramen.map((id) => btn(id, ' is-ramen')).join('')}</div>` : ramenList().length ? '<p class="ck-sl">🍜 라면</p><p class="ck-none">🥕 마트에서 라면도 살 수 있어요</p>' : '')
+    // 🧅 라면·떡볶이 재료 (v471)
+    + `<p class="ck-sl">🧅 라면·떡볶이 재료</p>${tops.length ? `<div class="ck-sg">${tops.map((id) => btn(id, ' is-top')).join('')}</div>` : '<p class="ck-none">🥕 마트에서 대파·떡 같은 재료도 살 수 있어요</p>'}`;
 }
 function wireStrip() {
   const strip = $q('.ck-strip');
@@ -541,6 +550,12 @@ function onRemoveSea(i) {
 function pieces(it) {
   const g = ing(it.id);
   if (g.fish || g.ramen) return `<span class="ck-pc is-pic${it.st === 'piece' ? ' is-gut' : ''}">${ingIconHtml(it.id)}</span>`; // 🎣·🍜 그림 그대로 (v467 — 손질하면 칼집)
+  if (g.top) { // 🧅 (v471) 통째 → 반으로 → 다 썬 그림
+    const t = topById(it.id);
+    const pic = (src) => `<img class="ck-fimg is-top" src="${esc(src)}" alt="" draggable="false" decoding="async">`;
+    if (it.st === 'half') return `<span class="ck-pc is-pic is-h1">${pic(g.img)}</span><span class="ck-pc is-pic is-h2">${pic(g.img)}</span>`;
+    return `<span class="ck-pc is-pic">${pic(it.st === 'piece' && t && t.cut ? t.cut : g.img)}</span>`;
+  }
   const e = esc(g.emoji);
   if (it.st === 'half') return `<span class="ck-pc is-h1">${e}</span><span class="ck-pc is-h2">${e}</span>`;
   if (it.st === 'piece') return [1, 2, 3, 4].map((q) => `<span class="ck-pc is-q${q}">${e}</span>`).join('');
@@ -625,7 +640,7 @@ function wireBoard() {
       say(allReady() ? `톡! 🥚 달걀을 깼어요. ${READY_LINE}` : '톡! 🥚 달걀을 깼어요.');
       return;
     }
-    if ((prepOf(it.id) === 'cut' || prepOf(it.id) === 'gut') && it.st !== 'piece') say(`누르지 말고, ${ing(it.id).emoji} 위를 손가락으로 쓱 그어요 ↔️`);
+    if ((prepOf(it.id) === 'cut' || prepOf(it.id) === 'gut') && it.st !== 'piece') say(`누르지 말고, ${ing(it.id).emoji || ing(it.id).ko} 위를 손가락으로 쓱 그어요 ↔️`);
   };
   board.addEventListener('pointerup', end);
   board.addEventListener('pointercancel', end);
@@ -642,8 +657,9 @@ function cutAt(i) {
   it.st = it.st === 'whole' ? 'half' : 'piece';
   sound('tick');
   drawBoard();
-  if (it.st === 'half') { say(`싹둑! ${ing(it.id).emoji} 반으로 — 한 번 더 쓱!`); return; }
-  say(allReady() ? `싹둑! ${named(it.id)} 다 잘랐어요. ${READY_LINE}` : `싹둑! ${named(it.id)} 다 잘랐어요.`);
+  if (it.st === 'half') { say(`싹둑! ${ing(it.id).emoji || ing(it.id).ko} 반으로 — 한 번 더 쓱!`); return; }
+  const done = it.id === 'top_scallion' ? '대파를 송송 썰었어요' : `${named(it.id)} 다 잘랐어요`; // 🧅 대파는 송송 (v471)
+  say(allReady() ? `싹둑! ${done}. ${READY_LINE}` : `싹둑! ${done}.`);
 }
 
 // ───────────────────── 도구 · 손놀이 ─────────────────────
@@ -817,13 +833,121 @@ function waitPress(ms) {
   });
 }
 
+// ───────────────────── 🍜 라면 끓이기 (v471) ─────────────────────
+
+/** 라면 냄비 — 위에서 내려다본 넓은 냄비(안이 보이게) · 불 */
+const RAMEN_POT = '<svg viewBox="0 0 120 100" aria-hidden="true"><rect x="10" y="40" width="100" height="46" rx="12" fill="#c7d0d9" stroke="#7b8794" stroke-width="3"/>'
+  + '<rect x="-2" y="50" width="14" height="8" rx="4" fill="#7b8794"/><rect x="108" y="50" width="14" height="8" rx="4" fill="#7b8794"/>'
+  + `<ellipse cx="60" cy="41" rx="52" ry="28" fill="#aab4bf" stroke="#7b8794" stroke-width="3"/><ellipse cx="60" cy="42" rx="48" ry="25" fill="#5c6670"/>${FIRE}</svg>`;
+/** 국물 색 · 비빔 소스 색 (라면 그릇 꼴마다) */
+const SOUP_C = { red: '#e8590c', white: '#eadcbc', udon: '#d4a04a' };
+const SAUCE_C = { jjajang: '#3b2412', fried: '#c2410c', bibim: '#d9480f', cream: '#f0c89c' };
+/** 냄비 안 — 물(국물) · 면 · 비빔 소스 · 고명 그림 / 냄비 위 — 라면 봉지(받아 둔 진짜 봉지 · 없으면 🍜) */
+function ramenLayer(main) {
+  const rid = main.find((id) => ing(id).ramen);
+  const bag = rid ? bagUrl(ing(rid).ramen) : '';
+  return '<div class="ck-rp"><i class="ck-rw"></i><img class="ck-rn" src="img/cook/rm_block.webp" alt="" draggable="false" decoding="async" hidden><i class="ck-rs"></i><span class="ck-rts"></span></div>'
+    + `<span class="ck-rbag" hidden>${bag ? `<img src="${esc(bag)}" alt="" draggable="false" decoding="async">` : '<b>🍜</b>'}<i>⬇️</i></span>`;
+}
+/** 🥚 달걀 넣는 법 고르기 */
+const EGG_ASK = '<div class="ck-eggq" hidden><button type="button" class="btn" data-egg="whole">🍳 톡 깨서 그대로<small>반숙 달걀</small></button><button type="button" class="btn" data-egg="beat">🥢 휘휘 풀어서<small>몽글몽글 달걀</small></button></div>';
+/** 🥚 고를 때까지 (닫히면 그대로 — 다른 손놀이와 같다) */
+function waitEgg() {
+  const box = $q('.ck-eggq');
+  box.hidden = false;
+  try { box.querySelector('button').focus({ preventScroll: true }); } catch { /* 옛 브라우저 */ }
+  return new Promise((res) => {
+    const on = (e) => {
+      const b = e.target.closest('[data-egg]');
+      if (!b) return;
+      box.removeEventListener('click', on);
+      box.hidden = true;
+      res(b.dataset.egg);
+    };
+    box.addEventListener('click', on);
+  });
+}
+/** 냄비 안 고명 그림 다시 — 넣은 차례 그대로 · 방금 넣은 것은 떨어지는 움직임 */
+function drawPot(added, fresh) {
+  const box = $q('.ck-rts');
+  if (box) box.innerHTML = overHtml(ramenOver('pot', added), TOP_OVER[fresh] || '');
+}
+/** 흔들어 넣기(수프·소스·송송 파) — 손에 든 그림 */
+async function shakeIn(src, line) {
+  const spx = $q('.ck-spx');
+  spx.innerHTML = `<img class="ck-fimg" src="${esc(src)}" alt="" draggable="false" decoding="async">`;
+  spx.className = 'ck-spx is-shake';
+  spx.style.transform = '';
+  spx.hidden = false;
+  guide(line);
+  setBar(0);
+  await waitShake();
+  spx.hidden = true;
+}
+/**
+ * 🍜 라면 끓이기 — 진짜 차례: 물 끓이기 → 봉지 뜯어 면 → 수프(국물 라면) → 단단한 고명 퐁당 → 🥢 면 풀기 →
+ * (국물 없는 라면: 물 따라 버리기 → 소스 → 비비기) → 🥚 달걀(톡 그대로 / 휘휘 풀어서) → 🧀 치즈 → 송송 파
+ * → { beat: 달걀을 풀었나 } · 닫혔으면 null
+ */
+async function cookRamen(alive, main, dish) {
+  const sv = $q('.ck-sv');
+  const rp = $q('.ck-rp');
+  const rn = $q('.ck-rn');
+  const dry = RAMEN_DRY.has(dish.bowl);
+  const others = main.filter((id) => !ing(id).ramen);
+  const LATE = new Set(['food_egg', 'food_cheese', 'top_scallion']);
+  const added = [];
+  sv.classList.add('is-hot'); guide('보글보글… 물이 끓어요'); await fill(COOK_MS.boil); if (!alive()) return null;
+  const bag = $q('.ck-rbag');
+  bag.hidden = false;
+  guide('🍜 봉지를 아래로 쓱! 뜯어서 면을 넣어요 ⬇️'); setBar(0); await waitSwipe(1); if (!alive()) return null;
+  bag.classList.add('is-torn'); sound('whoosh'); await wait(320); if (!alive()) return null;
+  bag.hidden = true;
+  rn.hidden = false; rn.classList.add('is-drop'); sound('plop'); guide('면이 퐁당!'); await wait(450); if (!alive()) return null;
+  if (!dry) {
+    await shakeIn('img/cook/rm_soup.webp', '수프 봉지를 좌우로 흔들어 솔솔 넣어요 ↔️'); if (!alive()) return null;
+    rp.style.setProperty('--soup', SOUP_C[dish.bowl] || SOUP_C.red); rp.classList.add('is-soup'); sound('plop'); await wait(300); if (!alive()) return null;
+  }
+  for (const id of others) {
+    if (LATE.has(id)) continue;
+    added.push(id); drawPot(added, id); sound('plop'); guide(`${named(id)} 퐁당!`); await wait(420); if (!alive()) return null;
+  }
+  guide('🥢 젓가락으로 면을 휘휘 풀어요'); setBar(0); await waitStir(1); if (!alive()) return null;
+  rn.src = 'img/cook/rm_noodle.webp'; rn.classList.remove('is-drop'); rn.classList.add('is-loose');
+  if (dry) {
+    guide('냄비를 기울여 물을 따라 버려요 — 아래로 쓱 ⬇️'); setBar(0); await waitSwipe(1); if (!alive()) return null;
+    sv.classList.add('is-tilt'); rp.classList.add('is-drained'); sound('splash'); await wait(650); if (!alive()) return null;
+    sv.classList.remove('is-tilt');
+    await shakeIn('img/cook/rm_soup.webp', '소스를 넣어요 — 좌우로 흔들어요 ↔️'); if (!alive()) return null;
+    rp.style.setProperty('--sauce', SAUCE_C[dish.bowl] || SAUCE_C.jjajang); rp.classList.add('is-sauce'); sound('plop');
+    guide('🥢 빙글빙글 비벼요'); setBar(0); await waitStir(1); if (!alive()) return null;
+  }
+  let beat = false;
+  if (others.includes('food_egg')) {
+    guide('🥚 달걀은 어떻게 넣을까요?');
+    const how = await waitEgg(); if (!alive()) return null;
+    if (how === 'beat') {
+      guide('🥢 빙글빙글 저어 달걀을 풀어요'); setBar(0); await waitStir(0.75); if (!alive()) return null;
+      beat = true; added.push(EGG_BEAT); drawPot(added, EGG_BEAT); guide('몽글몽글 달걀 완성!');
+    } else { added.push('food_egg'); drawPot(added, 'food_egg'); guide('톡! 달걀을 그대로 넣었어요'); }
+    sound('plop'); await wait(420); if (!alive()) return null;
+  }
+  if (others.includes('food_cheese')) { added.push('food_cheese'); drawPot(added, 'food_cheese'); guide('🧀 치즈 한 장 쏙!'); sound('plop'); await wait(420); if (!alive()) return null; }
+  if (others.includes('top_scallion')) {
+    await shakeIn('img/cook/tp_scallion_cut.webp', '마지막으로 송송 썬 파를 솔솔 — 좌우로 흔들어요 ↔️'); if (!alive()) return null;
+    added.push('top_scallion'); drawPot(added, 'top_scallion'); sound('plop'); await wait(320); if (!alive()) return null;
+  }
+  sv.classList.remove('is-hot');
+  return { beat };
+}
+
 async function cook(tool) {
   ui.phase = 'cook';
   ui.seq += 1;
   const seq = ui.seq;
   const main = ui.board.map((x) => x.id);
   const seas = ui.seas.slice();
-  const ids = [...main, ...seas];
+  let ids = [...main, ...seas];
   ui.tool = tool;
   ui.ids = ids;
   $q('.ck-tools').classList.remove('is-ready');
@@ -846,14 +970,16 @@ async function cook(tool) {
     quizAsked = !!r.asked;
   }
   const T = TOOLS[tool];
+  const pre = dishOf(tool, ids);
+  const isRamen = tool === 'pot' && !!pre && pre.kind === 'ramen'; // 🍜 냄비 라면은 진짜 끓이는 차례로 (v471)
   const extra = tool === 'pot' ? '<span class="ck-bub" style="left:30%"></span><span class="ck-bub" style="left:52%;animation-delay:.3s"></span><span class="ck-bub" style="left:68%;animation-delay:.6s"></span>'
     : tool === 'pan' ? '<span class="ck-sz" style="left:16%;top:16%">지글</span><span class="ck-sz" style="right:22%;top:8%;animation-delay:.35s">지글</span>' : '';
   const st = $q('.ck-stage');
   st.className = 'ck-stage';
   st.innerHTML = `<div class="ck-sw"><span class="ck-en">${T.en}</span><span>${T.emoji} ${T.ko}</span></div>`
-    + `<div class="ck-sv is-${tool}"><div class="ck-svin">${toolSvg(tool, true)}${tool === 'pot' || tool === 'bowl' ? '<span class="ck-ring"></span>' : ''}`
-    + `<div class="ck-sf">${main.map((id) => { const g = ing(id); return g.fish || g.ramen ? `<span class="is-pic">${ingIconHtml(id)}</span>` : `<span>${esc(g.emoji)}</span>`; }).join('')}</div><div class="ck-stop"></div>${extra}<span class="ck-up">⬆️</span><span class="ck-spx" hidden></span></div>`
-    + `${tool === 'ice' ? '<div class="ck-frz">❄️ 냉동실</div>' : ''}</div>`
+    + `<div class="ck-sv is-${tool}${isRamen ? ' is-ramen' : ''}"><div class="ck-svin">${isRamen ? RAMEN_POT : toolSvg(tool, true)}${tool === 'pot' || tool === 'bowl' ? '<span class="ck-ring"></span>' : ''}${isRamen ? ramenLayer(main) : ''}`
+    + `<div class="ck-sf">${main.map((id) => { const g = ing(id); return g.fish || g.ramen || g.top ? `<span class="is-pic">${ingIconHtml(id)}</span>` : `<span>${esc(g.emoji)}</span>`; }).join('')}</div><div class="ck-stop"></div>${extra}<span class="ck-up">⬆️</span><span class="ck-spx" hidden></span></div>`
+    + `${tool === 'ice' ? '<div class="ck-frz">❄️ 냉동실</div>' : ''}${isRamen ? EGG_ASK : ''}</div>`
     + '<p class="ck-guide" aria-live="polite"></p><div class="ck-bar"><i></i></div><span class="ck-spoon" hidden>🥄</span>';
   st.hidden = false;
   say('');
@@ -866,6 +992,9 @@ async function cook(tool) {
     sv.classList.remove('is-askup'); sf.classList.add('is-flip'); sound('whoosh'); guide('휙!'); await wait(600); if (!alive()) return;
     guide('조금만 더…'); await fill(COOK_MS.after); if (!alive()) return;
     sv.classList.remove('is-hot');
+  } else if (tool === 'pot' && isRamen) {
+    const r = await cookRamen(alive, main, pre); if (!r || !alive()) return;
+    if (r.beat) { ids = ids.map((id) => (id === 'food_egg' ? EGG_BEAT : id)); ui.ids = ids; } // 🥚 휘휘 풀었으면 푼 달걀로 — 보관·주기도 같은 요리
   } else if (tool === 'pot') {
     sv.classList.add('is-hot'); guide('보글보글… 물이 끓어요'); await fill(COOK_MS.boil); if (!alive()) return;
     guide('🥄 빙글빙글 저어요'); setBar(0); await waitStir(STIR_TURNS.pot); if (!alive()) return;

@@ -18,10 +18,10 @@ const GROUPS = {
   sip: ['strawmilk', 'bananamilk', 'orangeade', 'shake', 'chocomilk', 'lemonade'],
   bar: ['strawbar', 'orangebar', 'melonbar', 'chocobanana', 'mintbar', 'mix_ice'],
   slurp: ['ramen_red', 'ramen_white', 'ramen_udon', 'ramen_jjajang', 'ramen_fried', 'ramen_cream', 'ramen_bibim'],
-  soup: ['hwachae', 'manduguk', 'mix_pot', 'fish_spicy', 'fish_clear'],
-  scoop: ['fruitsalad', 'vegsalad', 'boiledegg', 'eggjjim', 'milkbingsu', 'bibimbap', 'soyeggrice', 'grapejelly', 'curryrice', 'mix_bowl', 'ramen_raw', 'eggrice', 'omurice'],
+  soup: ['hwachae', 'manduguk', 'mix_pot', 'fish_spicy', 'fish_clear', 'eomuktang', 'kongnamulguk'],
+  scoop: ['fruitsalad', 'vegsalad', 'boiledegg', 'eggjjim', 'milkbingsu', 'bibimbap', 'soyeggrice', 'grapejelly', 'curryrice', 'mix_bowl', 'ramen_raw', 'eggrice', 'omurice', 'kimchirice'],
   hand: ['cheesetoast', 'garlicbread', 'pizzatoast', 'hotpizza', 'yakionigiri', 'chickenjorim', 'teriyaki', 'spicychicken'],
-  pick: ['gunmandu', 'bulgogi', 'broccoli', 'garlicshrimp', 'shrimpbutter', 'grillfish', 'fish_grill', 'fish_braise', 'fish_butter', 'fish_stir', 'fish_sukhoe', 'tomegg', 'mix_pan'],
+  pick: ['gunmandu', 'bulgogi', 'broccoli', 'garlicshrimp', 'shrimpbutter', 'grillfish', 'fish_grill', 'fish_braise', 'fish_butter', 'fish_stir', 'fish_sukhoe', 'tomegg', 'mix_pan', 'tteokbokki'],
   fork: ['steak', 'omelet', 'friedegg', 'frenchtoast', 'pancake', 'mess'],
 };
 /** 먹는 꼴 여덟 */
@@ -32,7 +32,7 @@ for (const s of EAT_STYLES) for (const k of GROUPS[s]) STYLE_OF[k] = s;
 export const EAT_KEYS = Object.freeze(Object.keys(STYLE_OF));
 /** 먹는 동안 김이 나는 요리 */
 const HOT = new Set(['manduguk', 'mix_pot', 'fish_spicy', 'fish_clear', 'fish_braise', 'eggjjim', 'curryrice', 'chickenjorim', 'gunmandu', 'hotpizza',
-  'ramen_red', 'ramen_white', 'ramen_udon', 'ramen_jjajang', 'ramen_fried', 'ramen_cream']);
+  'ramen_red', 'ramen_white', 'ramen_udon', 'ramen_jjajang', 'ramen_fried', 'ramen_cream', 'tteokbokki', 'kimchirice', 'eomuktang', 'kongnamulguk']);
 /** 손으로 들지만 부드러운 것(바삭 대신 냠냠) · 그릇이지만 바삭한 것 */
 const SOFT_HAND = new Set(['chickenjorim', 'teriyaki', 'spicychicken', 'yakionigiri']);
 const CRISP = new Set(['ramen_raw']);
