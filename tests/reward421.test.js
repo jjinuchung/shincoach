@@ -344,7 +344,10 @@ test('☀️ 화면 — 두 갈래 모두 markDaily 바로 뒤 sunPrizeRule · �
   assert.ok(m.includes("'🎯·🥚·✨는 처음에 많이 맞히면 나와요 — 🎲 새 문제로 한 번 더 해 볼까요?'"));
   assert.ok(m.includes("'🎯·🥚·✨는 처음에 많이 맞히면 나와요 — 🤔 한 번 더 해 볼까요?'"));
   assert.equal((m.match(/'🎯·🥚·✨는 내일 또 기회가 있어요!'/g) || []).length, 2);
-  assert.ok(m.includes('— ☀️에서 처음에 잘 맞히면 받아요`') && m.includes('— 내일 또 기회가 있어요`'), '머리줄 ✨');
+  // v475 — 사다리 머리줄 ✨는 ☀️ 큰 카드 칩(mathhome.bonusChip) · 받았으면 받았다고 · 기회가 남았으면 「처음에 잘 맞히면」 · 지났으면 내일
+  assert.ok(m.includes('bonusChip(sp, bonusText(dailyBonus(today)))') && m.includes('const sp = sunPrizeOf(state, today);'), '머리줄 ✨');
+  const hm = src('js/mathhome.js');
+  assert.ok(hm.includes('if (sp && sp.won) return `✅ 보너스 ${text} 받았어요`;') && hm.includes('if (sp && sp.left) return `✨ 처음에 잘 맞히면 ${text}`;') && hm.includes('return `✨ 보너스 ${text} — 내일 또 기회가 있어요`;'));
   assert.ok(!m.includes('☀️ 완주하면 받아요') && !m.includes('완주한 날이 쌓여요') && !m.includes('☀️ 완주한 날마다'), '옛 약속 글은 없다');
   const h = src('js/home.js');
   assert.ok(h.includes("'☀️ 오늘의 수학에서 처음에 잘 맞히면 받아요'") && h.includes('if (!subject.bonus.got && !subject.bonus.rest)'));
@@ -360,14 +363,17 @@ test('🧩·🕵️ 화면 — 판 열쇠(rid)를 답과 판 끝에 · 판 끝 �
   assert.ok(pv.includes("const more = el('button', `btn${retry ? ' btn-primary' : ''} mpz-more`, '🧩 한 판 더');"));
   for (const v of [pv, src('js/detectiveview.js')]) assert.ok(v.includes("  const st = (d.ball && d.ball.s) || 'd';\n  const retry = st === 'm' && !!d.again;"), '못 미쳤고 기회가 남았을 때만 「한 판 더」를 앞으로');
   assert.ok(pv.includes("'🎯는 한 번에 많이 맞히면 나와요 — 🧩 한 판 더 해 볼까요?'"));
-  assert.ok(pv.includes('puzzleTodayLine(got, puzzlePrizeOf(raw, today))'));
+  // v475 — 칸에는 상 그림(stonePrize — 🎯는 기회가 있을 때만) · 규칙 줄은 첫 퍼즐 위(판을 연 때의 오늘 🎯)
+  assert.ok(pv.includes('stonePrize(got, puzzlePrizeOf(raw, today))') && pv.includes('puzzleTodayLine(st.day[today] || 0, puzzlePrizeOf(raw, today))'));
+  const dv0 = src('js/detectiveview.js');
+  assert.ok(dv0.includes('stonePrize(got, detectPrizeOf(raw, today))') && dv0.includes('return detectTodayLine(detectOf(raw).day[today] || 0, detectPrizeOf(raw, today));'));
   const dv = src('js/detectiveview.js');
   assert.ok(dv.includes('    rid: Date.now() * 1000 + Math.floor(Math.random() * 1000), day: todayKey(),\n    seed, items:'));
   assert.ok(dv.includes('  Q.push({ ...ans, d: ds.day, rid: ds.rid })') && dv.includes('{ rid: ds.rid, day: ds.day }'), '답·판 끝 모두 판을 연 날로');
   assert.ok(dv.includes("applyDailyDelta(today, { mathPrize: [prizeKey('detect', ds.rid, b.idx, b.ok, b.total, b.s)] })"));
   assert.ok(dv.includes("const more = el('button', `btn${retry ? ' btn-primary' : ''} dtv-more`, '🕵️ 한 판 더');"));
   assert.ok(dv.includes("'🎯는 한 번에 많이 맞히면 나와요 — 🕵️ 한 판 더 해 볼까요?'"));
-  assert.ok(dv.includes('detectTodayLine(got, detectPrizeOf(raw, today))'));
+  // v475 — 칸·규칙 줄이 오늘 🎯 판정을 쓰는 것은 위(dv0)에서 본다
   for (const f of ['js/mathpuzzle.js', 'js/detective.js']) assert.equal(/^import /m.test(src(f)), false, `${f} 규칙 파일은 import 없음`);
   assert.ok(Number((/const CACHE_VERSION = 'v(\d+)';/.exec(src('sw.js')) || [])[1]) >= 421 && Number((/export const APP_VERSION = 'v(\d+)';/.exec(src('js/version.js')) || [])[1]) >= 421, 'v421 이상');
 });

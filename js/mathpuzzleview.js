@@ -10,6 +10,7 @@ import { commitChalRound } from './xp.js';
 import { addPending, prizeKey } from './mathprog.js';
 import { todayKey } from './track.js';
 import { guardStart } from './timeup.js';
+import { homeTile, stonePrize } from './mathhome.js'; // 🏠 첫 화면 작은 칸 (v475)
 import { sfx, unlock as sfxUnlock } from './sfx.js';
 
 const el = (tag, cls, text) => {
@@ -33,23 +34,18 @@ export function endPuzzle() {
 
 /** 사다리 머리의 🧩 단추 + 오늘 보상 줄 + 꼴마다 단계 */
 export function puzzleButton(ctx) {
-  const box = el('div', 'mpz-slot');
   const raw = (ctx.getState() || {}).puzzle;
-  const st = puzzleOf(raw);
   const today = todayKey();
-  const got = st.day[today] || 0;
-  const b = el('button', `btn btn-big-wide mpz-btn${got ? ' is-done' : ''}`, got ? '🧩 수학 퍼즐 한 판 더' : '🧩 오늘의 수학 퍼즐');
-  b.type = 'button';
-  b.addEventListener('click', () => guardStart('math', () => startPuzzle(ctx)));
-  box.appendChild(b);
-  box.appendChild(el('p', 'math-note mpz-note', `${KIND_LIST.map((k) => `${KINDS[k].icon} ${KINDS[k].ko} ${st.lv[k]}단계`).join(' · ')} — ${puzzleTodayLine(got, puzzlePrizeOf(raw, today))}`));
-  return box;
+  const got = puzzleOf(raw).day[today] || 0;
+  // 🏠 작은 칸 (v475) — 상 그림만 · 꼴마다 단계와 규칙 줄은 판을 열면 첫 퍼즐 위에(ps.rule)
+  return homeTile({ cls: 'mpz-btn', icon: '🧩', name: '수학 퍼즐', prize: stonePrize(got, puzzlePrizeOf(raw, today)), done: got > 0, onClick: () => guardStart('math', () => startPuzzle(ctx)) });
 }
 
 /** 새 판 — 꼴마다 지금 단계의 새 문제 하나 (씨앗은 판을 열 때 정해 🎒를 다녀와도 같은 문제) */
 export function startPuzzle(ctx) {
   sfxUnlock();
-  const st = puzzleOf((ctx.getState() || {}).puzzle);
+  const raw = (ctx.getState() || {}).puzzle;
+  const st = puzzleOf(raw);
   const base = Date.now() % 2147483647;
   const items = KIND_LIST.map((kind, k) => {
     const seed = (base + k * 7919) % 2147483647 || 1;
@@ -57,7 +53,9 @@ export function startPuzzle(ctx) {
   }).filter((x) => x.p);
   if (!items.length) { ctx.back(); return; }
   // 판 열쇠 = 시각 × 1000 + 무작위 세 자리(두 창이 같은 밀리초에 열어도 안 겹치게 — 개념 편과 같은 꼴) · day = 판을 연 날(판은 연 날의 것 · Codex 224차)
-  S.ps = { rid: Date.now() * 1000 + Math.floor(Math.random() * 1000), day: todayKey(), items, i: 0, input: [], sel: 0, picked: [], grade: null, saving: false, saveErr: false, results: [], finishing: false, finishErr: false, done: null };
+  const today = todayKey();
+  const rule = puzzleTodayLine(st.day[today] || 0, puzzlePrizeOf(raw, today)); // 🏠 첫 화면 칸에서 옮긴 규칙 줄 — 판을 연 때의 것 (v475)
+  S.ps = { rid: Date.now() * 1000 + Math.floor(Math.random() * 1000), day: todayKey(), items, i: 0, input: [], sel: 0, picked: [], grade: null, saving: false, saveErr: false, results: [], finishing: false, finishErr: false, done: null, rule };
   render(ctx);
 }
 /** 🎒·📊에서 돌아왔다 — 하던 자리 그대로 */
@@ -92,6 +90,7 @@ function render(ctx, keep = false) {
   const eye = el('div', 'math-eyebrow');
   eye.textContent = `🧩 수학 퍼즐 · ${ps.i + 1} / ${ps.items.length} · ${KINDS[it.kind].icon} ${KINDS[it.kind].ko} · ${it.from}단계`;
   card.appendChild(eye);
+  if (ps.i === 0 && ps.rule) card.appendChild(el('p', 'math-note mh-rule', ps.rule)); // 첫 퍼즐에서만 (v475)
   card.appendChild(el('p', 'math-qtext mpz-ask', p.kind === 'cards' ? cardsAsk(p) : KINDS[p.kind].ask));
   if (p.kind === 'cards') card.appendChild(cardsEl(ctx, p));
   else {

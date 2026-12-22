@@ -472,15 +472,15 @@ test('🕵️ 📤 수학 요약 줄 — 끝낸 판 · 고친 숙제 · 처음 �
 test('🕵️ 화면 연결 — 사다리 머리 🧩 아래·줄기 고르기에 단추 · ⏳ guardStart · 처음 답은 그 순간 updateMath(answerRule) · 판 끝은 commitChalRound(finishRule + 🎯 addPending) · 🎒에서 돌아오면 이어서 · 사다리·홈으로 나가면 판을 버림(못 적은 처음 답은 뒤에서) · sw v299·셸·check.mjs·css', () => {
   const math = read('js/math.js');
   assert.ok(math.includes("import { detectButton, detectActive, resumeDetect, endDetect } from './detectiveview.js';"));
-  assert.ok(math.includes('  head.appendChild(detectButton(detectCtx())); // 🕵️ 나옹의 숙제 봐 주기 — 🧩 아래 (v299)'));
-  assert.ok(math.indexOf('head.appendChild(detectButton(detectCtx()))') > math.indexOf('head.appendChild(puzzleButton(puzzleCtx()))'), '🧩 아래');
-  assert.ok(math.includes('  card.appendChild(detectButton(detectCtx())); // 🕵️ 나옹의 숙제도 줄기와 상관없이 (v299)'));
+  // v475 — 사다리 머리 단추 → 첫 화면 작은 칸 그물(⚡ 🐾 🧩 🕵️ 차례) · 줄기 고르기도 같은 칸
+  assert.ok(math.includes('head.appendChild(tilesEl([quickButton(state, today), pokeButton(puzzleCtx()), puzzleButton(puzzleCtx()), detectButton(detectCtx())]));'), '🧩 다음 칸');
+  assert.ok(math.includes('card.appendChild(tilesEl([pokeButton(puzzleCtx()), puzzleButton(puzzleCtx()), detectButton(detectCtx())]));'), '줄기 고르기에도');
   assert.ok(math.includes('  if (detectActive()) { ui.run++; resumeDetect(detectCtx()); return; }'));
   assert.ok(math.includes('  endDetect(); // 🕵️ 나옹의 숙제 판도 (v299'));
   assert.ok(math.includes('ui.daily = null; endDetect(); endChal(); endPuzzle(); ui.run++; showView(\'home\'); });'), '← 홈도 판을 버린다');
   assert.ok(math.includes('rich: richNode,') && math.includes('cells: detectCells'), '글은 richNode · 칸 원고');
   const v = read('js/detectiveview.js');
-  assert.ok(v.includes("b.addEventListener('click', () => guardStart('math', () => startDetect(ctx)));"));
+  assert.ok(v.includes("onClick: () => guardStart('math', () => startDetect(ctx))"), '⏳ guardStart (v475 작은 칸)');
   assert.ok(v.includes('  (batch) => updateMath((mm) => { for (const a of batch) answerRule(mm, a, todayKey()); }),'), '처음 답 줄은 판과 따로 하나 (Codex 105차 #2)');
   assert.ok(v.includes('  Q.push({ ...ans, d: ds.day, rid: ds.rid }).then((ok) => {'), '날을 붙인다 (Codex 105차 #7 → v421 Codex 224차: 판을 연 날 — 판은 연 날의 것) · 판 열쇠도');
   assert.ok(v.includes("if (ds.firstLine === null) { ds.firstLine = ok; enqueue(ctx, { id: it.id, cell: it.cell, step: 'line', ok }); }"), '처음 누른 줄은 그 순간 저장');
@@ -496,7 +496,8 @@ test('🕵️ 화면 연결 — 사다리 머리 🧩 아래·줄기 고르기�
   assert.equal(/from '\.\/math\.js'/.test(v), false, 'math.js를 import하지 않는다');
   assert.equal(/^import /m.test(read('js/detective.js')), false, '규칙 파일은 import 없음');
   // 헤드리스 390 — 단추 아래 안내 글이 공책(.dtv-note)으로 그려졌다 · 찾는 단계에서 첫 줄에 초점 테두리가 생기면 고른 줄처럼 보였다
-  assert.ok(v.includes("'math-note dtv-slot-note'") && !v.includes("'math-note dtv-note'"));
+  // v475 — 단추 아래 안내 글은 없어지고(규칙 줄은 첫 숙제 위) 칸 자리는 display: contents(.mh-slot)
+  assert.ok(v.includes("const slot = el('div', 'mh-slot');") && !v.includes("'math-note dtv-note'"));
   assert.ok(v.includes(": ds.phase === 'fix' ? card.querySelector('.dtv-opt:not(:disabled)') : null;"));
   const sw = read('sw.js');
   assert.ok(Number((/const CACHE_VERSION = 'v(\d+)';/.exec(sw) || [])[1]) >= 299, 'sw v299 이상');

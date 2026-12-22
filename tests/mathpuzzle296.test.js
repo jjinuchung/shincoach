@@ -188,15 +188,15 @@ test('🧩 화면 연결 — 사다리 머리(☀️ 아래)·줄기 고르기�
   const math = read('js/math.js');
   assert.ok(math.includes("import { puzzleButton, puzzleActive, resumePuzzle, endPuzzle } from './mathpuzzleview.js';"));
   // v299부터 🧩 바로 아래에 🕵️ 나옹의 숙제 단추가 한 줄 끼어든다 (tests/detective299)
-  assert.ok(math.includes('  head.appendChild(puzzleButton(puzzleCtx())); // 🧩 오늘의 수학 퍼즐 — ☀️ 오늘의 수학 아래 (v296)\n  head.appendChild(detectButton(detectCtx())); // 🕵️ 나옹의 숙제 봐 주기 — 🧩 아래 (v299)\n  // ❓ 아빠 답을 기다리는 질문'));
-  // v331 — ☀️ 단추 글에서 「— 한 번에 다 하기」를 뺐다 (없는 글을 찾으면 -1이라 늘 통과했다 — 새 글로 · tests/sun331)
-  assert.ok(math.indexOf("'☀️ 오늘의 수학');") > 0 && math.indexOf('head.appendChild(puzzleButton(puzzleCtx()))') > math.indexOf("'☀️ 오늘의 수학');"), '☀️ 아래');
-  assert.ok(math.includes('  card.appendChild(puzzleButton(puzzleCtx())); // 🧩 수학 퍼즐도 줄기와 상관없이 (v296)'));
+  // v475 — 사다리 머리 단추 → 첫 화면 작은 칸 그물(⚡ 🐾 🧩 🕵️) · ☀️ 큰 카드 아래 · 줄기 고르기도 같은 칸
+  assert.ok(math.includes('head.appendChild(tilesEl([quickButton(state, today), pokeButton(puzzleCtx()), puzzleButton(puzzleCtx()), detectButton(detectCtx())]));'));
+  assert.ok(math.indexOf('if (sun) head.appendChild(sunCard(') > 0 && math.indexOf('head.appendChild(tilesEl([quickButton(state, today), pokeButton(puzzleCtx()), puzzleButton(puzzleCtx()), detectButton(detectCtx())]));') > math.indexOf('if (sun) head.appendChild(sunCard('), '☀️ 아래');
+  assert.ok(math.includes('card.appendChild(tilesEl([pokeButton(puzzleCtx()), puzzleButton(puzzleCtx()), detectButton(detectCtx())]));'));
   assert.ok(math.includes('  if (puzzleActive()) { ui.run++; resumePuzzle(puzzleCtx()); return; }'));
   assert.ok(math.includes('  endPuzzle(); // 🧩 수학 퍼즐 판도 (v296)'));
   assert.ok(math.includes("endChal(); endPuzzle(); ui.run++; showView('home'); });"), '← 뒤로(홈)도 판을 버린다');
   const pv = read('js/mathpuzzleview.js');
-  assert.ok(pv.includes("b.addEventListener('click', () => guardStart('math', () => startPuzzle(ctx)));"));
+  assert.ok(pv.includes("onClick: () => guardStart('math', () => startPuzzle(ctx))"), '⏳ guardStart (v475 작은 칸)');
   assert.ok(pv.includes('const m = await updateMath((mm) => { res = answerRule(mm, it.kind, ps.grade.ok, it.from, todayKey(), ps.rid, ps.day); });')); // 판 열쇠·판을 연 날 (v421)
   assert.ok(pv.includes('      const r = finishRule(s, today, { rid: ps.rid, ok, total: ps.items.length, day: ps.day });\n      if (r.throws) addPending(s, r.throws);\n      return { result: r, reward: { xp: 0, coin: r.coin, items: {}, stone: r.stone, throws: r.throws } };'));
   assert.ok(pv.includes('  if (!ps || ps.grade) return;'), '확인은 한 번');

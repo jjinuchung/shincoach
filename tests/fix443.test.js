@@ -394,7 +394,8 @@ test('📬 읽어야 ☀️가 열린다 — 뒤에서 붙은 답장을 모르�
   assert.deepEqual(t.calls, [['ladder', true]]);
   assert.equal(t.ui.daily, null);
   // 사다리의 ☀️ 단추는 예전 그대로 잠근다 · 🌳 줄기 고르기 단추는 그릴 때의 기록이 아니라 지금 기록으로 사다리를 연다
-  assert.match(math, /if \(unread\.length\) db\.disabled = true;/);
+  assert.match(math, /if \(locked\) db\.disabled = true;/); // v475 ☀️ 큰 카드 — locked = 안 읽은 답장
+  assert.ok(math.includes('if (sun) head.appendChild(sunCard(state, preview, today, unread.length > 0));'));
   assert.match(body(math, 'renderStemPicker'), /b\.addEventListener\('click', \(\) => openStem\(ui\.state \|\| state, key\)\);/);
 });
 

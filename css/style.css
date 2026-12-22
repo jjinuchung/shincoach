@@ -6792,3 +6792,59 @@ body:has(> #house:not([hidden]), > #il-isle:not([hidden]), > #lk-lake:not([hidde
   .wx-tile { transition: none; }
   [data-wx][data-season] .season-fall .sf { animation: none; transform: translate3d(0, calc(var(--y) * 1vh + 40px), 0); }
 }
+
+/* 🏠 수학 첫 화면 정리 (v475 시안 「추천대로」) — ☀️ 큰 카드 · 🎈 놀이 작은 칸 · 📌 얇은 줄 · 📒 접는 칸 · 각 놀이 첫 화면 규칙 줄 */
+.mh-home { display: flex; flex-direction: column; gap: 14px; }
+.mh-home > .btn-big-wide { margin-top: 0; }
+.mh-label { font-size: 0.88rem; font-weight: 800; color: #4b5563; margin: 0 0 8px; }
+.mh-sun { background: var(--primary); color: #fff; border-radius: 18px; padding: 16px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.mh-sun.is-done { background: #eef2ff; color: var(--text); box-shadow: inset 0 0 0 2px #c7d2fe; }
+.mh-sun-pic { flex: 0 0 auto; width: 100px; height: 100px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); border: 3px solid rgba(255, 255, 255, 0.55); display: grid; place-items: center; overflow: hidden; box-sizing: border-box; }
+.mh-sun.is-done .mh-sun-pic { background: #fff; border-color: #c7d2fe; }
+.mh-sun-pic:empty::before { content: '☀️'; font-size: 46px; line-height: 1; } /* 파트너가 없거나 그림을 못 받으면 */
+.mh-pal { width: 84px; height: 84px; display: block; }
+.mh-pal img { filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25)); }
+.mh-sun-body { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.mh-say { align-self: flex-start; background: #fff; color: #3730a3; border-radius: 14px; padding: 5px 12px; font-size: 0.9rem; font-weight: 800; word-break: keep-all; }
+.mh-sun.is-done .mh-say { background: #fef3c7; color: #92400e; }
+.mh-sun .mh-sun-title { margin: 0; font-size: 1.55rem; font-weight: 900; line-height: 1.2; }
+.mh-sun-sub { margin: 0; font-size: 0.95rem; line-height: 1.45; word-break: keep-all; }
+.mh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mh-chips:empty { display: none; }
+.mh-chip { background: rgba(255, 255, 255, 0.18); border-radius: 999px; padding: 4px 10px; font-size: 0.8rem; font-weight: 700; word-break: keep-all; }
+.mh-sun.is-done .mh-chip { background: #fff; box-shadow: inset 0 0 0 1px #c7d2fe; }
+.mh-sun .mh-sun-go { align-self: stretch; max-width: 340px; min-height: 54px; margin: 0; border: 0; border-radius: 14px; background: #fff; color: #4338ca; font-size: 1.25rem; font-weight: 900; } /* 옛 .math-daily-btn:not(.btn-primary)의 노란 단추보다 세게 */
+.mh-sun.is-done .mh-sun-go { background: var(--primary); color: #fff; }
+.mh-sun .mh-sun-go:disabled { opacity: 1; background: rgba(255, 255, 255, 0.12); color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7); font-size: 1rem; font-weight: 800; }
+.mh-sun.is-done .mh-sun-go:disabled { background: #fff; color: #4338ca; box-shadow: inset 0 0 0 2px #a5b4fc; }
+.mh-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.mh-slot { display: contents; } /* 🕵️ 원고를 받기 전 빈 자리가 그물에 빈칸을 만들지 않게 */
+:where(.mh-tile) { background: #f1f3fb; border: 2px solid #c7cde6; color: var(--text); } /* 색은 예전 단추 이름(.mpk-btn·.mpz-btn·.dtv-btn)이 이긴다 */
+.mh-tile { position: relative; min-height: 112px; border-radius: 16px; font: inherit; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px 8px 12px; cursor: pointer; text-align: center; }
+.mh-tile:active { transform: scale(0.97); }
+.mh-tile-icon { font-size: 2.1rem; line-height: 1; }
+.mh-tile-name { font-size: 1.02rem; font-weight: 800; word-break: keep-all; }
+.mh-tile-prize { font-size: 0.78rem; font-weight: 700; background: #fff; color: #374151; border-radius: 999px; padding: 2px 9px; word-break: keep-all; }
+.mh-tile-done { position: absolute; top: 7px; right: 7px; background: #047857; color: #fff; border-radius: 999px; font-size: 0.7rem; font-weight: 800; padding: 2px 7px; }
+.mh-ticket:empty { display: none; }
+.mh-ticket .math-ticket { margin: 0; }
+.mh-more { display: flex; flex-direction: column; gap: 8px; }
+.mh-more .mh-label { margin: 0; }
+.mh-more .math-note { margin: 0; }
+.mh-more .math-bridge-btn { margin-top: 0; }
+.mh-row { min-height: 50px; margin: 0; border-radius: 14px; font: inherit; font-size: 1rem; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px; text-align: left; cursor: pointer; }
+.mh-row:active { transform: scale(0.98); }
+.mh-row-go { font-size: 1.35rem; line-height: 1; }
+.mh-row.math-review-btn { background: #fff7ed; color: #7c2d12; border: 2px solid var(--accent); }
+.mh-row.math-bridge-btn { background: #f8fafc; color: var(--text); border: 2px solid #cbd5e1; }
+.mh-fold { display: flex; flex-direction: column; gap: 8px; }
+.mh-fold-btn { min-height: 54px; border-radius: 14px; border: 2px solid var(--border); background: #f8fafc; color: var(--text); font: inherit; font-size: 1rem; font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 16px; text-align: left; cursor: pointer; }
+.mh-fold.is-open .mh-fold-btn { border-color: #c7cde6; background: #f1f3fb; }
+.mh-fold-side { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; color: #4b5563; }
+.mh-fold-chev { font-size: 1.05rem; }
+.mh-fold-body .math-chal-slot { margin: 0; }
+.mh-fold-body > .btn-big-wide { margin-top: 6px; }
+.mh-rule { background: #f8fafc; color: #4b5563; border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; margin: 6px 0 8px; font-size: 0.88rem; font-weight: 700; line-height: 1.5; word-break: keep-all; }
+.math-practice-note.mh-rule { margin: 0 0 10px; }
+@media (max-width: 520px) { .mh-sun { justify-content: center; } .mh-sun-pic { width: 84px; height: 84px; } .mh-pal { width: 70px; height: 70px; } } /* 폰 — 그림이 한 줄을 따로 쓸 때 가운데로 */
+@media (prefers-reduced-motion: reduce) { .mh-tile:active, .mh-row:active { transform: none; } }

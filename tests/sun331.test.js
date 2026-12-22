@@ -110,9 +110,12 @@ test('☀️ 기록 (순수) — 시작 칸 "시각:누른 곳:다시 시작" ·
 
 test('☀️ 화면 잇기 — 단추 글 · 다시 시작 판 한 줄 · startDaily(누른 곳) 시작 기록 · 완주 기록은 저장 뒤 한 흐름에 한 번 · 🧩·🕵️ 끝 화면 단추(오늘 완주 전·📬 다 읽음·낼 것 있음) · 누르면 판을 닫고 ☀️', () => {
   const m = read('js/math.js');
-  assert.ok(m.includes(": '☀️ 오늘의 수학'); // v331") && !m.includes("'☀️ 오늘의 수학 — 한 번에 다 하기'"), '「한 번에 다 하기」를 뺌');
+  // v475 — ☀️ 큰 카드: 제목과 단추를 나눔(시작! · 완주한 날 한 번 더! · 📬 답장을 읽으면 열려요)
+  assert.ok(m.includes("dn ? '☀️ 오늘의 수학 완주 ✅' : '☀️ 오늘의 수학'") && m.includes("locked ? '📬 답장을 읽으면 열려요' : dn ? '한 번 더!' : '시작!'") && !m.includes("'☀️ 오늘의 수학 — 한 번에 다 하기'"), '「한 번에 다 하기」를 뺌');
   assert.ok(m.includes("db.addEventListener('click', () => guardStart('math', () => startDaily('ladder')));"));
-  assert.ok(m.includes("if (preview.roundId) parts.push(sunRoundText(state, preview, today));"));
+  // v475 — 카드의 미리 보기 줄은 sunRoundLine(⏰는 칩 · 다시 시작 판 말은 파트너 말풍선 homeSay) · 끝 화면 ☀️ 잇기는 그대로 sunRoundText
+  assert.ok(m.includes("if (preview.roundId) parts.push(sunRoundLine(preview));") && m.includes('comeback: !!preview.comeback'));
+  assert.ok(m.includes('box.appendChild(el(\'p\', \'math-note\', preview.roundId ? sunRoundText(state, preview, today)'));
   const rt = m.slice(m.indexOf('function sunRoundText(state, preview, today) {'), m.indexOf('\n}\n', m.indexOf('function sunRoundText(state, preview, today) {')));
   assert.ok(rt.includes("${preview.comeback ? ' — 오늘은 이것 하나면 ☀️ 끝!' : ''}"), '다시 시작 판 한 줄 (문제 수는 칸마다 달라 안 씀)');
   const sd = m.slice(m.indexOf("function startDaily(from = 'ladder') {"), m.indexOf('\n}\n', m.indexOf("function startDaily(from = 'ladder') {")));

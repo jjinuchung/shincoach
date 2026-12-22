@@ -12,6 +12,7 @@ import { todayKey } from './track.js';
 import { guardStart } from './timeup.js';
 import { sfx, unlock as sfxUnlock } from './sfx.js';
 import { animUrl, ensureAnim } from './sprite.js';
+import { homeTile, stonePrize } from './mathhome.js'; // 🏠 첫 화면 작은 칸 (v475)
 
 const MEOWTH = 52; // 나옹 — 로켓단 화면과 같은 도트 그림(없으면 😼)
 const SAY = { find: '숙제 다 했다옹! 맞았는지 봐 달라옹!', fix: '냐옹… 들켰다옹!', done: '다음엔 안 틀린다옹!' };
@@ -69,18 +70,15 @@ function planRound(ctx, seed) {
 
 /** 사다리 머리·줄기 고르기의 🕵️ 단추 — 원고를 받고, 낼 문제가 셋 있을 때만 그린다 */
 export function detectButton(ctx) {
-  const slot = el('div', 'dtv-slot');
+  // 🏠 작은 칸 (v475) — 숙제 원고를 받은 뒤에 칸이 들어온다 · 그때까지 자리(display: contents)는 칸 그물에서 빈칸을 만들지 않는다
+  const slot = el('div', 'mh-slot');
   loadData().then((data) => {
     if (!data || !slot.isConnected) return;
     if (planRound(ctx, 0).length < ROUND_N) return;
     const raw = (ctx.getState() || {}).detect;
     const today = todayKey();
     const got = detectOf(raw).day[today] || 0;
-    const b = el('button', `btn btn-big-wide dtv-btn${got ? ' is-done' : ''}`, got ? '🕵️ 나옹의 숙제 한 판 더' : '🕵️ 나옹의 숙제 봐 주기');
-    b.type = 'button';
-    b.addEventListener('click', () => guardStart('math', () => startDetect(ctx)));
-    slot.appendChild(b);
-    slot.appendChild(el('p', 'math-note dtv-slot-note', `😼 "맞았는지 봐 달라옹!" — ${detectTodayLine(got, detectPrizeOf(raw, today))}`));
+    slot.appendChild(homeTile({ cls: 'dtv-btn', icon: '🕵️', name: '나옹의 숙제', prize: stonePrize(got, detectPrizeOf(raw, today)), done: got > 0, onClick: () => guardStart('math', () => startDetect(ctx)) }));
   }).catch(() => {});
   return slot;
 }
@@ -98,10 +96,17 @@ export async function startDetect(ctx) {
     // 판 열쇠(두 창이 같은 밀리초여도 안 겹치게 — 개념 편과 같은 꼴) · 판을 연 날(판은 연 날의 것 · Codex 224차)
     rid: Date.now() * 1000 + Math.floor(Math.random() * 1000), day: todayKey(),
     seed, items: items.map((it) => ({ it, kinds: kindsOf(it), order: optionOrder(it.id, seed) })), i: 0,
+    rule: ruleNow(ctx), // 🏠 첫 화면 칸에서 옮긴 규칙 줄 — 판을 연 때의 것 (v475)
     phase: 'find', taps: {}, tried: [], firstLine: null, firstFix: null, msg: '', msgOk: false,
     saveErr: false, results: [], finishing: false, finishErr: false, done: null,
   };
   render(ctx);
+}
+/** 첫 숙제 위 한 줄 — 오늘 받을 것 (예전 사다리 단추 아래 줄 · v475 · 😼 부탁은 바로 아래 나옹 말풍선이 한다) */
+function ruleNow(ctx) {
+  const raw = (ctx.getState() || {}).detect;
+  const today = todayKey();
+  return detectTodayLine(detectOf(raw).day[today] || 0, detectPrizeOf(raw, today));
 }
 /** 🎒·📊에서 돌아왔다 — 하던 자리 그대로 */
 export function resumeDetect(ctx) {
@@ -148,6 +153,7 @@ function render(ctx, keep = false) {
   if (ds.i >= ds.items.length) { card.appendChild(finishEl(ctx)); m.appendChild(card); return; }
   const { it, kinds, order } = ds.items[ds.i];
   card.appendChild(el('div', 'math-eyebrow', `🕵️ 나옹의 숙제 · ${ds.i + 1} / ${ds.items.length} · ${ctx.label(it.cell)}`));
+  if (ds.i === 0 && ds.rule) card.appendChild(el('p', 'math-note mh-rule', ds.rule)); // 첫 숙제에서만 (v475)
   const who = el('div', 'dtv-who');
   who.appendChild(meowthEl());
   who.appendChild(el('p', 'dtv-bubble', SAY[ds.phase]));

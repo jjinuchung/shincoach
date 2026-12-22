@@ -171,7 +171,10 @@ test('⏰📚 화면 배선 — ☀️는 고른 줄기로 옮겨 연다 · 🌳
   const os = src.slice(src.indexOf('function openStem(state, key) {'), src.indexOf('\n}\n', src.indexOf('function openStem(state, key) {')));
   assert.ok(os.indexOf('ui.daily = null;') > 0 && os.indexOf('ui.daily = null;') < os.indexOf('renderDiagIntro()'), '진단 안내를 그리기 전에');
   // Codex 68차 #4의 규칙 말(🌳 위 한 줄)은 v260에 셈·밀린 날 말과 함께 뺐다 — ☀️ 미리 보기는 보너스를 받을 수 있을 때만 "(통과하면 ⏰ 💰+5)"
-  assert.ok(src.includes("const wait = preview.roundMode === 'review' && preview.late >= LATE.days && lateLeft(state, today)\n        ? ` (통과하면 ⏰ 💰+${LATE.coin})` : '';") || src.includes("const wait = preview.roundMode === 'review' && preview.late >= LATE.days && lateLeft(state, today)\r\n        ? ` (통과하면 ⏰ 💰+${LATE.coin})` : '';"));
+  // v475 — 판정은 lateOn 하나 · 끝 화면 ☀️ 잇기 글(sunRoundText)과 첫 화면 ☀️ 카드 칩이 같이 쓴다
+  assert.ok(src.includes("return !!preview.roundId && preview.roundMode === 'review' && preview.late >= LATE.days && !!lateLeft(state, today);"));
+  assert.ok(src.includes("const wait = lateOn(state, preview, today) ? ` (통과하면 ⏰ 💰+${LATE.coin})` : '';"));
+  assert.ok(src.includes("if (lateOn(state, preview, today)) chips.appendChild(el('span', 'mh-chip', `⏰ 통과하면 💰+${LATE.coin}`));"));
   assert.ok(!/일 넘게 기다린|일 기다림`|일 기다린 확인을 통과/.test(src), '"넘게·기다린" 말은 없다');
   assert.ok(+(/const CACHE_VERSION = 'v(\d+)';/.exec(read('sw.js')) || [])[1] >= 257);
 });

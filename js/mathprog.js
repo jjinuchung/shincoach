@@ -990,6 +990,22 @@ export function prizeReport(days, today) {
     : '없음'}`;
   return `🎯 처음 답 반 이상(v421 · 최근 7일 · 끝낸 판마다 · 둘째 판까지): ${part('☀️', rows.sun)} | ${part('🧩', rows.puzzle)} | ${part('🕵️', rows.detect)}`;
 }
+/**
+ * 📤 📒 접는 칸 줄 (순수 · v475) — 수학 첫 화면에서 🎯 도전 · 💎 스페셜 접는 칸을 연 수와 연 날(오늘부터 7일) ·
+ * 접어 두어 문제집 숙제(🎯)를 덜 누르는지 보려고 — 아이 화면에는 안 쓴다
+ */
+export function foldReport(days, today) {
+  const want = new Set(Array.from({ length: 7 }, (_, k) => addDays(today, -k)));
+  let n = 0;
+  let on = 0;
+  for (const d of Array.isArray(days) ? days : []) {
+    if (!d || !want.has(d.date)) continue;
+    const v = Math.max(0, Math.floor(Number(d.mathFolds)) || 0);
+    n += v;
+    if (v) on += 1;
+  }
+  return `📒 수학 첫 화면 접는 칸(🎯 도전 · 💎 스페셜 — v475부터 접어 둠 · 최근 7일): 연 수 ${n} · 연 날 ${on}`;
+}
 /** ☀️ 시작 한 칸 */
 export function sunKey(t0, from, comeback) {
   return `${t0}:${SUN_FROM.includes(from) ? from : 'ladder'}:${comeback ? 1 : 0}`;
@@ -1471,6 +1487,10 @@ function quickToday(m, today) {
 export function quickLeft(m, today) {
   return Math.max(0, QUICK.catchMax - quickToday(m, today).c);
 }
+/** 오늘 ⚡ 판을 하나라도 끝냈나 — 첫 화면 ⚡ 칸의 ✅ 오늘 (v475 · 몇 판인지는 아이 화면에 안 쓴다) */
+export function quickPlayed(m, today) {
+  return quickToday(m, today).n > 0;
+}
 /**
  * ⚡ 판을 끝냈다 — 저장 트랜잭션 안에서 부른다(m.quick = { d, n, c }를 새 객체로 · 두 창·[다시 저장]도 같은 트랜잭션 판정)
  * @param {boolean} perfect 처음 답 QUICK.n개가 다 맞았나
@@ -1521,6 +1541,10 @@ function pokeToday(m, today) {
   if (k.d === today) return { n: nat(k.n) };
   if (k.d > today) return { n: Math.max(1, nat(k.n)), ahead: true };
   return { n: 0 };
+}
+/** 오늘 🐾 판을 하나라도 끝냈나 — 첫 화면 🐾 칸의 ✅ 오늘 (v475) */
+export function pokePlayed(m, today) {
+  return pokeToday(m, today).n > 0;
 }
 /**
  * 🐾 판이 ⚡와 같은 하루 🎯 몫을 쓴다 — ⚡ 판 수(n)는 그대로 두고 🎯(c)만 하나 (저장 트랜잭션 안에서) · 시계가 뒤로면 0
@@ -2095,6 +2119,7 @@ export function mathReportText(m, today, days) {
   lines.push(detectReport(m && m.detect, today, nameOf)); // 🕵️ 나옹의 숙제 — 판·처음 답·처음에 놓친 칸 (v299)
   if (Array.isArray(days)) lines.push(sunReport(days, today, m)); // ☀️ 누른 곳·다시 시작 판·완주 (v331 — 하루 기록을 받은 📤에서만)
   if (Array.isArray(days)) lines.push(prizeReport(days, today)); // 🎯 ☀️·🧩·🕵️ 처음 답 판정 (v421)
+  if (Array.isArray(days)) lines.push(foldReport(days, today)); // 📒 첫 화면 접는 칸을 연 수 (v475)
   lines.push(quickReport(m, today)); // ⚡ 3문제 한 판 (v354)
   lines.push(pokeReport(m, today)); // 🐾 포켓몬 수학 (v364)
   lines.push(unitReport(m, today)); // 📐 단위 바꾸기 다지기 (v392)

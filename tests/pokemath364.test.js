@@ -388,10 +388,9 @@ test('🐾 화면 배선 (v364): ⚡ 아래·줄기 고르기에 단추 · 🎒�
   const body = (src, head) => { const i = src.indexOf(head); assert.ok(i >= 0, head); return src.slice(i, src.indexOf('\n}\n', i)); };
   assert.ok(math.includes("import { pokeButton, pokeActive, resumePoke, endPoke } from './mathpokeview.js';"));
   const lad = body(math, 'function renderLadder(state) {');
-  const qb = lad.indexOf('if (qb) head.appendChild(qb);');
-  assert.ok(qb > 0 && lad.indexOf('head.appendChild(pokeButton(puzzleCtx()));') > qb && lad.indexOf('head.appendChild(pokeButton(puzzleCtx()));') < lad.indexOf('head.appendChild(puzzleButton(puzzleCtx()));'), '⚡ 아래 · 🧩 위');
+  assert.ok(lad.includes('head.appendChild(tilesEl([quickButton(state, today), pokeButton(puzzleCtx()), puzzleButton(puzzleCtx()), detectButton(detectCtx())]));'), '⚡ 다음 · 🧩 앞 칸 (v475 작은 칸)');
   assert.ok(lad.includes('endPoke();'), '사다리로 나오면 판을 버림');
-  assert.ok(math.includes('card.appendChild(pokeButton(puzzleCtx())); // 🐾'), '줄기 고르기에도');
+  assert.ok(math.includes('card.appendChild(tilesEl([pokeButton(puzzleCtx()), puzzleButton(puzzleCtx()), detectButton(detectCtx())]));'), '줄기 고르기에도');
   assert.ok(body(math, 'export async function renderMath() {').includes('if (pokeActive()) { ui.run++; resumePoke(puzzleCtx()); return; }'), '🎒에서 돌아오면 그 판');
   assert.ok(math.includes('ui.round = null; endPoke(); ui.daily = null;'), '← 홈도 판을 버림');
   const v = read('js/mathpokeview.js');

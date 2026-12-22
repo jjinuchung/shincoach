@@ -18,7 +18,7 @@ import {
   slipLine, // 💪 처음 배우기·연습 편의 "고친 실수 하나까지 통과" 말 (v279)
   isResting, restOf, restInit, dailyOk, // 🌱 학교 진도 먼저 · 선행 칸 쉬기 (v301)
   sunKey, // ☀️ 시작·완주 기록 (v331)
-  QUICK, quickPlan, quickLeft, quickCommit, // ⚡ 3문제 한 판 (v354)
+  QUICK, quickPlan, quickLeft, quickCommit, quickPlayed, // ⚡ 3문제 한 판 (v354) · 오늘 한 판 했나 (v475 첫 화면 칸)
   SUN_PRIZE, sunPrizeRule, sunPrizeOf, prizeKey, // ☀️ 묶음은 처음 답 반 이상 · 둘째 완주까지 (v421)
   battlePool, // ⚔️·🚀 배틀·로켓단 원천 — 줄기 안 아는 칸 → 배운 수학 전체 → 옛 원천 (v441)
   learnedPool, // 🎣 배운 수학 원천 칸 — ⚡와 같은 단계 · ☀️와 같은 학년 (v439)
@@ -66,6 +66,8 @@ import { shouldCheer, pickCheerer, pickLine, pickSide, WALK_MS, COOLDOWN } from 
 // 🎉 맞힘 손맛·문제 속 포켓몬 그림 (v473)
 import { JOY_MS, joySay, castMonOf } from './mathjoy.js';
 import { characterUrl, artUrl, ensureArt } from './pokemon.js';
+// 🏠 첫 화면 정리 — ☀️ 큰 카드 말풍선 · 놀이 작은 칸 · ✨ 칩 · 칸에서 뺀 규칙 줄 (v475)
+import { homeTile, homeSay, quickPrize, quickRule, bonusChip } from './mathhome.js';
 import { animUrl, ensureAnims } from './sprite.js'; // 🕺 움직이는 도트 그림
 import { contentSummary, cueCountOf } from './stats.js';
 import { sfx } from './sfx.js';
@@ -102,6 +104,7 @@ const ui = {
   locks: {},
   unsaved: [],
   parked: null, // ⛺ ←로 나가 세워 둔 개념 편 (v377) — 같은 날 같은 칸을 열면 이어 감
+  fold: false, // 📒 첫 화면 접는 칸(🎯 도전 · 💎 스페셜)을 열어 두었나 — 이 창에서만 기억 (v475)
 };
 const RECENT_KEEP = 10; // 두 편 반 분량 — 틀이 4개뿐인 개념도 한 바퀴는 돈다
 const STEM_KEY = 'shincoach.mathStem'; // 마지막에 고른 줄기 (이 기기 편의용 — 없어도 고르기 화면이 나올 뿐)
@@ -630,10 +633,9 @@ function renderStemPicker(state) {
     list.appendChild(b);
   }
   card.appendChild(list);
-  addChalButtons(card);   // 🎯 줄기를 아직 안 골랐어도 문제집 숙제는 할 수 있어야 한다
-  card.appendChild(pokeButton(puzzleCtx())); // 🐾 포켓몬 수학도 줄기와 상관없이 (v364)
-  card.appendChild(puzzleButton(puzzleCtx())); // 🧩 수학 퍼즐도 줄기와 상관없이 (v296)
-  card.appendChild(detectButton(detectCtx())); // 🕵️ 나옹의 숙제도 줄기와 상관없이 (v299)
+  // 🏠 줄기와 상관없는 놀이 — 첫 화면과 같은 작은 칸 (v475) · 🐾 v364 · 🧩 v296 · 🕵️ v299
+  card.appendChild(tilesEl([pokeButton(puzzleCtx()), puzzleButton(puzzleCtx()), detectButton(detectCtx())]));
+  card.appendChild(foldEl(state, false)); // 🎯 줄기를 아직 안 골랐어도 문제집 숙제는 할 수 있어야 한다 — 첫 화면과 같은 접는 칸
   m.appendChild(card);
 }
 
@@ -692,16 +694,10 @@ function renderLadder(state) {
   const rows = ladderOf(state, today, ui.stem);
   const due = dueIds(state, today, ui.stem);
 
-  const head = el('section', 'math-card math-strand');
-  const eye = el('div', 'math-eyebrow math-eyebrow-row');
-  eye.appendChild(el('span', '', `${S().code}. ${S().label} · ${S().range}`));
-  const sw = el('button', 'btn btn-small math-stem-switch', '🌳 다른 줄기');
-  sw.type = 'button';
-  sw.addEventListener('click', () => renderStemPicker(state));
-  eye.appendChild(sw);
-  head.appendChild(eye);
-  head.appendChild(el('h2', '', '🧗 개념 사다리')); // (🪜는 Emoji 13이라 태블릿에서 깨짐 → 🧗 · v436) // 아는 칸 수·전체 칸 수는 쓰지 않는다 (v260 — 🌳 줄기 고르기와 같은 까닭)
-  // 📬 아빠의 답장 — 사다리 맨 위, 읽어야 ☀️가 열린다 (아버님 결정 2026-09-21: 수학 전체는 안 막고 ☀️만)
+  // 🏠 첫 화면 (v475 시안 「추천대로」) — ☀️ 큰 카드 → 🎈 골라서 풀기 작은 칸 → 📌 오늘 더 해 볼 것(있을 때만) → 📒 접는 칸(🎯 도전 · 💎 스페셜) · 그 아래 🧗 사다리 카드
+  //   보상 규칙·사다리 칸·「📬를 읽어야 ☀️가 열린다」는 그대로 — 보이는 모양만 (아는 칸 수·전체 칸 수·남은 수는 쓰지 않는다 · v260)
+  const head = el('section', 'math-card mh-home');
+  // 📬 아빠의 답장 — 맨 위, 읽어야 ☀️가 열린다 (아버님 결정 2026-09-21: 수학 전체는 안 막고 ☀️만)
   const unread = unreadAsks(state);
   if (unread.length) {
     const ab = el('button', 'btn btn-primary btn-big-wide math-reply-btn', `📬 아빠의 답장 ${unread.length}개가 왔어요 — 먼저 읽어요`);
@@ -726,91 +722,68 @@ function renderLadder(state) {
     head.appendChild(pb);
     if (ui.pendNote) { head.appendChild(el('p', 'math-note math-pend-note', ui.pendNote)); ui.pendNote = null; } // 한 번만 보여 준다
   }
-  // ☀️ 오늘의 수학 — 버튼 하나로 오늘 할 것: 개념 편 하나(복습 차례 우선) → 🎲 섞어 풀기. 아이가 쉬운 것만 고르지 않게 맨 위에 (2026-09-21 ④)
+  // ☀️ 오늘의 수학 — 큰 카드 하나: 오늘 할 것(개념 편 하나 → 🎲 섞어 풀기). 아이가 쉬운 것만 고르지 않게 맨 위에 (2026-09-21 ④)
   const preview = dailyPlan(state, today, ui.stem, 0);
-  if (preview.roundId || preview.mix.length) {
-    const dn = dailyDone(state, today);
-    const db = el('button', `btn btn-big-wide math-daily-btn${dn || unread.length ? '' : ' btn-primary'}`, dn ? `☀️ 오늘의 수학 완주 ✅ — 한 번 더 할래요?` : '☀️ 오늘의 수학'); // v331 「— 한 번에 다 하기」를 뺌(무거워 보였다)
-    db.type = 'button';
-    if (unread.length) db.disabled = true; // 📬를 읽으면 열린다
-    db.addEventListener('click', () => guardStart('math', () => startDaily('ladder')));
-    head.appendChild(db);
-    const parts = [];
-    if (preview.roundId) parts.push(sunRoundText(state, preview, today));
-    else if (preview.waiting) parts.push('🥚 오늘 배운 건 다음 날 확인해요'); // "그때 새 칸이 열려요"는 🥚가 셋이면 거짓이다 — 잠금 안내는 사다리 위 배너가 (Codex 20차 #6)
-    if (preview.mix.length) parts.push(`🎲 배운 것 섞어 풀기 ${preview.mix.length}문제`);
-    head.appendChild(el('p', 'math-note math-daily-sub', unread.length ? `📬 답장을 읽으면 열려요 · ${parts.join(' → ')}` : parts.join(' → ')));
-    // ✨ 오늘의 보너스 — 홈 카드와 같은 것. 받았으면 받았다고, 아니면 ☀️에서 처음에 잘 맞히면 준다고, 기회가 지났으면 내일 (v421 sunPrizeOf)
-    const bonus = dailyBonus(today);
-    const sp = sunPrizeOf(state, today);
-    head.appendChild(el('p', `math-note math-daily-bonus${sp.won || !sp.left ? ' got' : ''}`, sp.won ? `✅ 오늘의 보너스 ${bonusText(bonus)} 받았어요` : sp.left ? `✨ 오늘의 보너스 ${bonusText(bonus)} — ☀️에서 처음에 잘 맞히면 받아요` : `✨ 오늘의 보너스 ${bonusText(bonus)} — 내일 또 기회가 있어요`));
-    ticketNote(state, null).then((t) => { if (t && head.isConnected) head.appendChild(t); }); // 🎟️ 다음 영상까지 — 수학도 같은 막대를 채운다
-    const egg = eggFor('math');
-    if (egg) { const pg = eggProgress(egg); head.appendChild(el('p', 'math-note math-egg', `🥚 수학 알 ${pg.done}/${pg.need}일 — ☀️를 잘 푼 날마다 하루씩 (${pg.need - pg.done}일 더)`)); }
+  const sun = preview.roundId || preview.mix.length;
+  if (sun) head.appendChild(sunCard(state, preview, today, unread.length > 0));
+  // 🎈 골라서 풀기 — ⚡ 3문제 한 판(v354) · 🐾 포켓몬 수학(v364) · 🧩 수학 퍼즐(v296) · 🕵️ 나옹의 숙제(v299) — 규칙 줄은 각 놀이 첫 화면 맨 위로
+  head.appendChild(tilesEl([quickButton(state, today), pokeButton(puzzleCtx()), puzzleButton(puzzleCtx()), detectButton(detectCtx())]));
+  if (sun) {
+    const tk = el('div', 'mh-ticket');
+    head.appendChild(tk);
+    ticketNote(state, null).then((t) => { if (t && tk.isConnected) tk.appendChild(t); }); // 🎟️ 다음 영상까지 — 수학도 같은 막대를 채운다
   }
-  const qb = quickButton(state, today); // ⚡ 3문제 한 판 — ☀️ 아래 (v354 · 📬 답장과 상관없이 · ☀️와 따로)
-  if (qb) head.appendChild(qb);
-  head.appendChild(pokeButton(puzzleCtx())); // 🐾 포켓몬 수학 — ⚡ 아래 (v364 · ☀️와 따로 · 🎯는 ⚡와 같은 하루 몫)
-  head.appendChild(puzzleButton(puzzleCtx())); // 🧩 오늘의 수학 퍼즐 — ☀️ 오늘의 수학 아래 (v296)
-  head.appendChild(detectButton(detectCtx())); // 🕵️ 나옹의 숙제 봐 주기 — 🧩 아래 (v299)
+  // 📌 오늘 더 해 볼 것 — 있을 때만 얇은 줄 (단추 뒤에 붙던 시험 보는 듯한 꼬리말은 뺌 · 남은 수는 쓰지 않는다 v260)
+  const more = el('div', 'mh-more');
+  const moreHead = el('div', 'mh-label', '📌 오늘 더 해 볼 것');
+  more.appendChild(moreHead);
+  let moreN = 0;
+  const arrow = (b) => { const go = el('span', 'mh-row-go', '›'); go.setAttribute('aria-hidden', 'true'); b.appendChild(go); return b; };
+  const row = (cls, text, onClick) => {
+    const b = el('button', `mh-row ${cls}`);
+    b.type = 'button';
+    b.appendChild(el('span', '', text));
+    arrow(b);
+    b.addEventListener('click', onClick);
+    more.appendChild(b);
+    moreN += 1;
+  };
   // ❓ 아빠 답을 기다리는 질문 · 😄 이해했는데 아직 안 풀어 본 문제
   const waiting = openAsks(state).length;
   const tryable = ((state && state.asks) || []).filter((x) => x && x.status === 'understood');
-  if (tryable.length) {
-    const tb = el('button', 'btn btn-big-wide math-ask-try-btn', `🔁 아빠 답장 문제 풀어보기 — 맞히면 ⚡${ASK_REWARD.xp}`); // 남은 수는 쓰지 않는다 (v260 Codex 71차 #1)
-    tb.type = 'button';
-    tb.addEventListener('click', () => guardStart('math', () => startAskTry(tryable[0])));
-    head.appendChild(tb);
-  }
-  if (waiting) head.appendChild(el('p', 'math-note', `❓ 아빠 답을 기다리는 질문 ${waiting}개`));
-  if (due.length) {
-    const b = el('button', 'btn btn-accent btn-big-wide', '🔁 오늘 다시 확인하기 — 정말 아는지 볼까?'); // 남은 수는 쓰지 않는다 (v260)
-    b.type = 'button';
-    b.addEventListener('click', () => guardStart('math', () => startRound(due[0], 'review')));
-    head.appendChild(b);
-  }
-  // 📚 실패가 많은 옛 분수 칸 → 그림으로 한 장씩 배우는 줄기로 잇기 (v257)
-  for (const bo of bridgeOffers(state, today, ui.stem)) {
-    head.appendChild(el('p', 'math-note math-bridge-note', `📚 ${bo.from.map((id) => nameOf(id)).join(' · ')} — 어렵다면 그림으로 한 장씩 배우는 줄기가 있어요`));
-    head.appendChild(bridgeBtn(state, bo.key, '그림으로 다시 배우기'));
-  }
+  if (tryable.length) row('math-ask-try-btn', `🔁 아빠 답장 문제 풀어보기 — 맞히면 ⚡${ASK_REWARD.xp}`, () => guardStart('math', () => startAskTry(tryable[0]))); // 남은 수는 쓰지 않는다 (v260 Codex 71차 #1)
+  if (due.length) row('math-review-btn', '🔁 오늘 다시 확인하기', () => guardStart('math', () => startRound(due[0], 'review')));
   // 🤔 오답 노트 회차 — 어제 이전에 틀린 유형만 (개념 일정과 따로). 오늘 틀린 건 그 개념을 다시 열면 끼어 든다. 이 줄기의 것만
   const notesDue = stemNotes(state, today, ui.stem);
-  if (notesDue.length) {
-    const nb = el('button', 'btn btn-big-wide math-notes-btn', '🤔 틀렸던 유형 다시 풀기 — 이번엔 맞혀서 지워요'); // 남은 수는 쓰지 않는다 (v260)
-    nb.type = 'button';
-    nb.addEventListener('click', () => guardStart('math', () => startNotesRound(notesDue)));
-    head.appendChild(nb);
-  } else {
-    const nc = countNotes(state, today);
-    if (nc.all) head.appendChild(el('p', 'math-note', '🤔 오늘 틀린 유형은 내일부터 다시 풀 수 있어요.'));
+  if (notesDue.length) row('math-notes-btn', '🤔 틀렸던 유형 다시 풀기', () => guardStart('math', () => startNotesRound(notesDue)));
+  // 📚 실패가 많은 옛 분수 칸 → 그림으로 한 장씩 배우는 줄기로 잇기 (v257)
+  for (const bo of bridgeOffers(state, today, ui.stem)) {
+    more.appendChild(el('p', 'math-note math-bridge-note', `📚 ${bo.from.map((id) => nameOf(id)).join(' · ')} — 어렵다면 그림으로 한 장씩 배우는 줄기가 있어요`));
+    const bb = bridgeBtn(state, bo.key, '그림으로 다시 배우기');
+    bb.className = 'mh-row math-bridge-btn'; // 다른 줄과 같은 얇은 줄로 (결과 카드의 📚 단추는 그대로 큰 단추)
+    more.appendChild(arrow(bb));
+    moreN += 1;
   }
-  addChalButtons(head);
-
-  // 💎 스페셜 문제 — 문제집에서 뽑은 "한 번 더 생각하는" 문제. 아이가 원할 때 누른다 (아버님 결정 2026-09-26)
-  {
-    const sb = el('button', 'btn btn-big-wide math-special-btn', `💎 스페셜 문제 ${SPECIAL_N}개 — 한 번 더 생각해서 🏅 배지 모으기`);
-    sb.type = 'button';
-    sb.addEventListener('click', () => guardStart('math', () => startSpecial()));
-    head.appendChild(sb);
-    head.appendChild(el('p', 'math-note math-special-note', specialNote(state)));
-    // 🏅 모은 배지 줄 — 받은 것은 색, 아직인 것은 흐리게 (몇 번 남았는지도)
-    const bar = el('div', 'math-badges');
-    const got = badgesOf(state, BADGE_NEED);
-    for (const k of SP_KINDS) {
-      const has = got.includes(k.id);
-      const chip = el('span', `math-badge${has ? ' on' : ''}`, `${k.badge} ${k.ko}`);
-      chip.title = has ? `${k.gym} — 받았어요` : `${k.gym} — ${spPass(state, k.id)}/${BADGE_NEED}`;
-      if (!has) chip.appendChild(el('b', 'n', ` ${spPass(state, k.id)}/${BADGE_NEED}`));
-      bar.appendChild(chip);
-    }
-    head.appendChild(bar);
-  }
+  if (waiting) more.appendChild(el('p', 'math-note', `❓ 아빠 답을 기다리는 질문 ${waiting}개`));
+  if (!notesDue.length && countNotes(state, today).all) more.appendChild(el('p', 'math-note', '🤔 오늘 틀린 유형은 내일부터 다시 풀 수 있어요.'));
+  if (!moreN) moreHead.remove(); // 할 것이 없으면 머리 없이 안내 글만
+  if (more.children.length) head.appendChild(more);
+  head.appendChild(foldEl(state, true)); // 📒 🎯 도전 문제 · 💎 스페셜 문제 — 접어 둔다 (아버님 「추천대로」: 🎯도 💎와 같은 칸)
   m.appendChild(head);
 
+  // 🧗 개념 사다리 — 줄기 이름 · 🌳 다른 줄기는 이 카드 머리로 (v475)
+  const lad = el('section', 'math-card math-strand');
+  const eye = el('div', 'math-eyebrow math-eyebrow-row');
+  eye.appendChild(el('span', '', `${S().code}. ${S().label} · ${S().range}`));
+  const sw = el('button', 'btn btn-small math-stem-switch', '🌳 다른 줄기');
+  sw.type = 'button';
+  sw.addEventListener('click', () => renderStemPicker(state));
+  eye.appendChild(sw);
+  lad.appendChild(eye);
+  lad.appendChild(el('h2', '', '🧗 개념 사다리')); // (🪜는 Emoji 13이라 태블릿에서 깨짐 → 🧗 · v436) // 아는 칸 수·전체 칸 수는 쓰지 않는다 (v260 — 🌳 줄기 고르기와 같은 까닭)
   // 🥚 2칸 잠금이 걸린 날 — 새 칸이 왜 안 열리는지, 그동안 무엇을 할 수 있는지 (③)
   const wn = waitNote(rows);
-  if (wn) m.appendChild(el('p', 'math-wait-note', wn));
+  if (wn) lad.appendChild(el('p', 'math-wait-note', wn));
 
   const list = el('ul', 'math-ladder');
   for (const r of rows) {
@@ -829,8 +802,120 @@ function renderLadder(state) {
     li.appendChild(btn);
     list.appendChild(li);
   }
-  m.appendChild(list);
-  m.appendChild(el('p', 'math-note', '🥚 배운 날 맞힌 칸은 "배우는 중"이에요. 다음 날 또 맞히면 🐣 "안다", 며칠에 걸쳐 다섯 번 맞히면 👑 "이해 완료"예요.'));
+  lad.appendChild(list);
+  lad.appendChild(el('p', 'math-note', '🥚 배운 날 맞힌 칸은 "배우는 중"이에요. 다음 날 또 맞히면 🐣 "안다", 며칠에 걸쳐 다섯 번 맞히면 👑 "이해 완료"예요.'));
+  m.appendChild(lad);
+}
+
+/**
+ * ☀️ 오늘의 수학 큰 카드 (v475 시안 「추천대로」) — 파트너 그림 + 날마다 바뀌는 말풍선 · 오늘 할 것 한 줄 · 작은 칩(⏰ · ✨ 보너스 · 🥚 알) · 단추.
+ * 단추는 예전 ☀️ 단추 그대로 — 📬 답장을 읽어야 열리고, 완주한 날은 한 번 더 (규칙·보상은 바뀌지 않는다)
+ * @param {boolean} locked 📬 안 읽은 답장이 있다
+ */
+function sunCard(state, preview, today, locked) {
+  const dn = dailyDone(state, today);
+  const card = el('div', `mh-sun${dn ? ' is-done' : ''}`);
+  const pic = el('div', 'mh-sun-pic'); // 파트너 그림 — 없거나 못 받으면 비어서 ☀️가 보인다(CSS :empty)
+  const pal = joyPal();
+  if (pal) pic.appendChild(monFigure('mh-pal', pal));
+  card.appendChild(pic);
+  const body = el('div', 'mh-sun-body');
+  body.appendChild(el('div', 'mh-say', homeSay({ day: today, done: dn, unread: locked, comeback: !!preview.comeback })));
+  body.appendChild(el('h2', 'mh-sun-title', dn ? '☀️ 오늘의 수학 완주 ✅' : '☀️ 오늘의 수학'));
+  const parts = [];
+  if (preview.roundId) parts.push(sunRoundLine(preview));
+  else if (preview.waiting) parts.push('🥚 오늘 배운 건 다음 날 확인해요'); // "그때 새 칸이 열려요"는 🥚가 셋이면 거짓이다 — 잠금 안내는 사다리 위 배너가 (Codex 20차 #6)
+  if (preview.mix.length) parts.push(`🎲 배운 것 섞어 풀기 ${preview.mix.length}문제`);
+  body.appendChild(el('p', 'mh-sun-sub', parts.join(' → ')));
+  const chips = el('div', 'mh-chips');
+  if (lateOn(state, preview, today)) chips.appendChild(el('span', 'mh-chip', `⏰ 통과하면 💰+${LATE.coin}`));
+  // ✨ 오늘의 보너스 — 홈 카드와 같은 것 (v421 sunPrizeOf · 받았으면 받았다고 · 기회가 지났으면 내일)
+  const sp = sunPrizeOf(state, today);
+  chips.appendChild(el('span', `mh-chip mh-chip-bonus${sp.won || !sp.left ? ' got' : ''}`, bonusChip(sp, bonusText(dailyBonus(today)))));
+  const egg = eggFor('math');
+  if (egg) { const pg = eggProgress(egg); chips.appendChild(el('span', 'mh-chip', `🥚 수학 알 ${pg.done}/${pg.need}일`)); } // 상을 향한 진행이라 그대로 · 「며칠 더」는 뺌
+  body.appendChild(chips);
+  const db = el('button', 'btn mh-sun-go math-daily-btn', locked ? '📬 답장을 읽으면 열려요' : dn ? '한 번 더!' : '시작!'); // v331 「— 한 번에 다 하기」는 무거워 보였다
+  db.type = 'button';
+  if (locked) db.disabled = true; // 📬를 읽으면 열린다
+  db.addEventListener('click', () => guardStart('math', () => startDaily('ladder')));
+  body.appendChild(db);
+  card.appendChild(body);
+  return card;
+}
+
+/** 🎈 골라서 풀기 — 작은 칸 그물 (없는 칸은 뺀다 · 🕵️는 원고를 받은 뒤 들어온다) */
+function tilesEl(tiles) {
+  const box = el('div', 'mh-pick');
+  box.appendChild(el('div', 'mh-label', '🎈 골라서 풀기'));
+  const grid = el('div', 'mh-tiles');
+  for (const t of tiles) if (t) grid.appendChild(t);
+  box.appendChild(grid);
+  return box;
+}
+
+/**
+ * 📒 접는 칸 (v475 시안 「추천대로」 — 🎯 도전 문제도 💎와 같은 칸) — 접힌 줄엔 단원 그림·🏅 모은 배지만 · 열어 둔 것은 이 창에서 기억(ui.fold) ·
+ * 여는 것은 📤에만 센다(접어서 문제집 숙제를 덜 누르는지 보려고)
+ * @param {boolean} withSpecial 💎 스페셜·배지까지 (🌳 줄기 고르기는 🎯만 — 자료를 못 받으면 접는 칸을 안 보인다)
+ */
+function foldEl(state, withSpecial) {
+  const box = el('div', 'mh-fold');
+  const t = el('button', 'mh-fold-btn');
+  t.type = 'button';
+  t.appendChild(el('span', 'mh-fold-title', withSpecial ? '📒 문제집 도전 · 💎 스페셜 문제' : '📒 문제집 도전'));
+  const side = el('span', 'mh-fold-side');
+  const units = el('span', 'mh-fold-units');
+  side.appendChild(units);
+  if (withSpecial) side.appendChild(el('span', 'mh-fold-badges', `🏅 ${badgesOf(state, BADGE_NEED).length}/${SP_KINDS.length}`));
+  const chev = el('span', 'mh-fold-chev');
+  chev.setAttribute('aria-hidden', 'true');
+  side.appendChild(chev);
+  t.appendChild(side);
+  const body = el('div', 'mh-fold-body');
+  body.id = 'math-fold-body';
+  t.setAttribute('aria-controls', body.id);
+  if (!withSpecial) box.hidden = true;
+  addChalButtons(body, (sets) => {
+    units.textContent = [...new Set(sets.map((x) => x.emoji).filter(Boolean))].join(' ');
+    if (sets.length) box.hidden = false;
+  });
+  if (withSpecial) specialEl(state, body);
+  const show = () => {
+    body.hidden = !ui.fold;
+    t.setAttribute('aria-expanded', String(ui.fold));
+    chev.textContent = ui.fold ? '▴' : '▾';
+    box.classList.toggle('is-open', ui.fold);
+  };
+  t.addEventListener('click', () => {
+    ui.fold = !ui.fold;
+    if (ui.fold) noteSun({ mathFolds: 1 }); // 📤 📒 연 수 (v475)
+    show();
+  });
+  show();
+  box.appendChild(t);
+  box.appendChild(body);
+  return box;
+}
+
+/** 💎 스페셜 문제 — 문제집에서 뽑은 "한 번 더 생각하는" 문제. 아이가 원할 때 누른다 (아버님 결정 2026-09-26) · v475부터 📒 접는 칸 안 */
+function specialEl(state, box) {
+  const sb = el('button', 'btn btn-big-wide math-special-btn', `💎 스페셜 문제 ${SPECIAL_N}개 — 한 번 더 생각해서 🏅 배지 모으기`);
+  sb.type = 'button';
+  sb.addEventListener('click', () => guardStart('math', () => startSpecial()));
+  box.appendChild(sb);
+  box.appendChild(el('p', 'math-note math-special-note', specialNote(state)));
+  // 🏅 모은 배지 줄 — 받은 것은 색, 아직인 것은 흐리게 (몇 번 남았는지도)
+  const bar = el('div', 'math-badges');
+  const got = badgesOf(state, BADGE_NEED);
+  for (const k of SP_KINDS) {
+    const has = got.includes(k.id);
+    const chip = el('span', `math-badge${has ? ' on' : ''}`, `${k.badge} ${k.ko}`);
+    chip.title = has ? `${k.gym} — 받았어요` : `${k.gym} — ${spPass(state, k.id)}/${BADGE_NEED}`;
+    if (!has) chip.appendChild(el('b', 'n', ` ${spPass(state, k.id)}/${BADGE_NEED}`));
+    bar.appendChild(chip);
+  }
+  box.appendChild(bar);
 }
 
 // ── 개념 한 편
@@ -919,12 +1004,13 @@ async function loadChal() {
  * 아버님: "어떤 과정과 상관없이" — 줄기를 아직 안 골랐어도 문제집 숙제는 할 수 있어야 한다.
  * 자료를 못 받으면(오프라인 첫 실행 등) 아무것도 안 그린다 — 눌러도 안 열리는 버튼보다 낫다.
  */
-function addChalButtons(box) {
+function addChalButtons(box, onSets = null) {
   const slot = el('div', 'math-chal-slot');
   box.appendChild(slot);
   loadChal().then((data) => {
     if (!data || !slot.isConnected) return;   // 그 사이 화면이 바뀌었으면 그만 (id 대신 이 자리를 직접 본다)
     slot.innerHTML = '';
+    if (onSets) onSets(setsOf(data)); // 📒 접는 칸 머리에 단원 그림 (v475)
     for (const set of setsOf(data)) {
       const cleared = setCleared(ui.state, set);
       const b = el('button', `btn btn-big-wide math-chal-btn${cleared ? ' is-done' : ''}`, `🎯 도전 문제 — ${set.emoji || ''} ${set.unit}`);
@@ -1355,10 +1441,17 @@ function noteSun(delta, day = todayKey()) {
  * ☀️ 다시 시작 판이면 「오늘은 이것 하나면 끝」(v331 — 문제 수는 칸마다 달라 쓰지 않는다)
  */
 function sunRoundText(state, preview, today) {
+  const wait = lateOn(state, preview, today) ? ` (통과하면 ⏰ 💰+${LATE.coin})` : '';
+  return `${sunRoundLine(preview)}${wait}${preview.comeback ? ' — 오늘은 이것 하나면 ☀️ 끝!' : ''}`;
+}
+/** ☀️ 개념 편 이름 줄 — 🔁 다시 확인 / ▶ 새로 배우기 · 다른 줄기면 그 줄기 이름 (첫 화면 ☀️ 카드는 ⏰를 칩, 다시 시작 판을 말풍선으로 — v475) */
+function sunRoundLine(preview) {
   const ps = preview.roundStem && preview.roundStem !== ui.stem ? STEMS[preview.roundStem] : null;
-  const wait = preview.roundMode === 'review' && preview.late >= LATE.days && lateLeft(state, today)
-        ? ` (통과하면 ⏰ 💰+${LATE.coin})` : '';
-  return `${preview.roundMode === 'review' ? '🔁 다시 확인' : '▶ 새로 배우기'} · ${ps ? `${ps.code} ${ps.label}의 ` : ''}${nameOf(preview.roundId)}${wait}${preview.comeback ? ' — 오늘은 이것 하나면 ☀️ 끝!' : ''}`;
+  return `${preview.roundMode === 'review' ? '🔁 다시 확인' : '▶ 새로 배우기'} · ${ps ? `${ps.code} ${ps.label}의 ` : ''}${nameOf(preview.roundId)}`;
+}
+/** ⏰ 오래 기다린 확인을 통과하면 💰가 붙는 편인가 (sunRoundText·☀️ 카드 칩이 같이 쓴다) */
+function lateOn(state, preview, today) {
+  return !!preview.roundId && preview.roundMode === 'review' && preview.late >= LATE.days && !!lateLeft(state, today);
 }
 
 /**
@@ -1406,21 +1499,16 @@ function startQuickRound() {
   const { qs, ids } = mixQs(plan, base);
   if (qs.length < QUICK.n) { renderLadder(ui.state); return; }
   ui.daily = null; // ☀️ 흐름과 따로 — 완주·✨·🥚에 안 센다
-  ui.round = { id: null, mode: 'quick', qs, ids, at: 0, correct: 0, missTags: [], answers: [], answered: false, seed: base, phase: 'q' };
+  const rule = quickRule(quickLeft(ui.state, todayKey()) > 0); // 첫 문제 위 한 줄 — 첫 화면 칸에서 옮긴 규칙 (v475)
+  ui.round = { id: null, mode: 'quick', qs, ids, at: 0, correct: 0, missTags: [], answers: [], answered: false, seed: base, phase: 'q', rule };
   renderQuestion();
 }
 
-/** ⚡ 사다리 단추 (v354) — 낼 칸이 셋 있을 때만 · 셈 문구 없이 「다 맞히면 🎯」/「지금은 연습」 */
+/** ⚡ 첫 화면 작은 칸 (v354 → v475) — 낼 칸이 셋 있을 때만 · 셈 문구 없이 상 그림만(「다 맞히면 🎯」/「한 판 더」/「지금은 연습」) · 규칙 줄은 첫 문제 위에 */
 function quickButton(state, today) {
   if (quickPlan(state, 0).length < QUICK.n) return null;
-  const left = quickLeft(state, today) > 0;
-  const box = el('div', 'math-quick');
-  const b = el('button', 'btn btn-big-wide math-quick-btn', '⚡ 3문제 한 판');
-  b.type = 'button';
-  b.addEventListener('click', () => guardStart('math', () => startQuickRound()));
-  box.appendChild(b);
-  box.appendChild(el('p', 'math-note math-quick-sub', left ? '배운 것에서 3문제 — 다 맞히면 🎯 포켓몬 잡기!' : '오늘 🎯는 다 받았어요 — 지금은 연습이에요 (⚡💰)'));
-  return box;
+  const played = quickPlayed(state, today);
+  return homeTile({ cls: 'math-quick-btn', icon: '⚡', name: '3문제 한 판', prize: quickPrize(quickLeft(state, today) > 0, played), done: played, onClick: () => guardStart('math', () => startQuickRound()) });
 }
 
 /**
@@ -1800,6 +1888,7 @@ function renderQuestion(restore = false) {
   top.appendChild(el('span', 'math-kind', KIND_LABEL[q.kind] || ''));
   card.appendChild(top);
   if (q.fromNote) card.appendChild(el('p', 'math-note-badge', '🤔 지난번에 틀렸던 유형이에요 — 이번엔 맞혀 봐요'));
+  if (r.mode === 'quick' && r.at === 0 && r.rule) card.appendChild(el('p', 'math-practice-note mh-rule', r.rule)); // ⚡ 첫 화면 칸에서 옮긴 규칙 줄 (v475)
   // 🔁 확인 차례가 아닌 아는 칸 = 연습 — 첫 문항에서 받는 것을 미리 말한다 (③, 막지는 않는다). '🤔 한 번 더'는 mode가 learn이라 기록으로 판정
   if ((r.mode === 'practice' || r.mode === 'learn') && r.at === 0) {
     const pn = practiceNote(ui.state && ui.state.concepts && ui.state.concepts[r.id], todayKey(), ui.state && ui.state.luck, r.rep ? r.rep.pay : 1, isResting(ui.state, r.id)); // 🌱 쉬는 칸 (v301)

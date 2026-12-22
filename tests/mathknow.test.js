@@ -264,7 +264,7 @@ test('③ 잠긴 날 안내가 거짓말을 안 한다 — ☀️가 🐣 칸을
 test('③ 화면 배선: 칸 부제는 rungSub · 잠긴 날 안내는 사다리 위 · 연습 안내는 첫 문항에서 기록으로 판정', () => {
   const src = fs.readFileSync(new URL('../js/math.js', import.meta.url), 'utf8');
   assert.match(src, /'math-rung-sub', `\$\{gradeLabel\(r\.grade\)\} · \$\{rungSub\(r\)\}/);
-  assert.match(src, /const wn = waitNote\(rows\);\s*if \(wn\) m\.appendChild\(el\('p', 'math-wait-note', wn\)\);\s*const list = el\('ul', 'math-ladder'\);/);
+  assert.match(src, /const wn = waitNote\(rows\);\s*if \(wn\) lad\.appendChild\(el\('p', 'math-wait-note', wn\)\);\s*const list = el\('ul', 'math-ladder'\);/); // v475 — 사다리 카드(lad) 안, 칸 목록 바로 위
   assert.match(src, /\(r\.mode === 'practice' \|\| r\.mode === 'learn'\) && r\.at === 0\) \{\s*const pn = practiceNote\(ui\.state && ui\.state\.concepts && ui\.state\.concepts\[r\.id\], todayKey\(\), ui\.state && ui\.state\.luck, r\.rep \? r\.rep\.pay : 1, isResting\(ui\.state, r\.id\)\);/); // v250: 같은 날 둘째 편부터 줄어든 몫 · v301 🌱 쉬는 칸
   assert.ok(!src.includes("'오늘 다시 확인하기'"), '옛 부제 문구가 남지 않았다');
 });

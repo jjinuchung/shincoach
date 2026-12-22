@@ -271,7 +271,10 @@ test('⚡ 저장소 왕복(가짜 IndexedDB): 한 트랜잭션에서 판·🎯 �
 test('⚡ 화면 배선: 사다리 ☀️ 아래 단추 · ☀️ 흐름 밖 · 판정은 저장 트랜잭션 · 끝 카드(🟢 셀 · 한 판 더) · 아이 화면에 셈 문구 없음 · sw v354', () => {
   const src = read('js/math.js');
   const body = (head) => { const i = src.indexOf(head); assert.ok(i >= 0, head); return src.slice(i, src.indexOf('\n}\n', i)); };
-  assert.ok(src.includes('const qb = quickButton(state, today);') && src.indexOf('const qb = quickButton(state, today);') < src.indexOf('head.appendChild(puzzleButton(puzzleCtx()));'), '☀️ 아래 · 🧩 위');
+  // v475 — ☀️ 큰 카드 아래 작은 칸 그물의 맨 앞 (둘 다 있어야 차례를 본다 — 없으면 -1이라 늘 통과했다 · Codex 338 P3)
+  const sunAt = src.indexOf('if (sun) head.appendChild(sunCard(');
+  const tileAt = src.indexOf('head.appendChild(tilesEl([quickButton(state, today), pokeButton(puzzleCtx()), puzzleButton(puzzleCtx()), detectButton(detectCtx())]));');
+  assert.ok(sunAt >= 0 && tileAt >= 0 && sunAt < tileAt, '☀️ 아래 · 작은 칸 맨 앞 (v475)');
   const start = body('function startQuickRound() {');
   assert.ok(start.includes('if (qs.length < QUICK.n) { renderLadder(ui.state); return; }'), '셋이 안 만들어지면 판을 안 연다');
   assert.ok(start.includes('ui.daily = null;') && start.includes("mode: 'quick'"));
@@ -284,7 +287,11 @@ test('⚡ 화면 배선: 사다리 ☀️ 아래 단추 · ☀️ 흐름 밖 · 
   assert.ok(read('js/mathprog.js').includes('result.perfect = result.total === QUICK.n && result.ok === QUICK.n;'), '처음 답 셋 다');
   assert.ok(!qb.includes('tallyRound') && !qb.includes('markDaily'), '🎟️·☀️ 완주에 안 셈');
   assert.ok(fin.includes("if (r.mode === 'quick') {\n    renderQuickDone(state, r, { g, c, result, catches: rw.catches });"));
-  const kid = [body('function quickButton(state, today) {'), body('function renderQuickDone(state, r, { g, c, result, catches }) {')].join('\n');
+  // v475 — 칸의 상 그림 줄·첫 문제 위 규칙 줄은 mathhome.js(quickPrize·quickRule)
+  const home = read('js/mathhome.js');
+  const hb = (h) => { const i = home.indexOf(h); assert.ok(i >= 0, h); return home.slice(i, home.indexOf('\n}\n', i)); };
+  const kid = [body('function quickButton(state, today) {'), body('function renderQuickDone(state, r, { g, c, result, catches }) {'), hb('export function quickPrize(left, done) {'), hb('export function quickRule(left) {')].join('\n');
+  assert.ok(body('function startQuickRound() {').includes('const rule = quickRule(quickLeft(ui.state, todayKey()) > 0);') && src.includes("if (r.mode === 'quick' && r.at === 0 && r.rule) card.appendChild(el('p', 'math-practice-note mh-rule', r.rule));"), '규칙 줄은 첫 문제 위에');
   assert.ok(kid.includes("addCell(card, 'math', { live: () => card.isConnected });"), '🟢 셀');
   assert.ok(!/\d+\s*\/\s*\d+|\}\s*\/\s*\$\{|\d+\s*\/\s*\$\{|\}\s*\/\s*\d+|남은|남았|번째|개 중|몇 번|catchMax|quickLeft\([^)]*\)\s*\}/.test(kid.replace(/⚡\+\$\{g\.gained\} 💰\+\$\{c\}/, '').replace(/quickLeft\(state, today\) > 0/g, '')), '셈 문구 없음 — 숫자/숫자 · 값/값 · 남은 🎯 수');
   assert.ok(kid.includes("'오늘 🎯는 다 받았어요 — 지금은 연습이에요 (⚡💰)'"));

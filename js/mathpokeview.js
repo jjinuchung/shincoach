@@ -5,7 +5,8 @@
 //  · 처음 고른 답만 센다(💰·🎯) · 💔·감점·남은 수 문구 없음 · 그만하기는 언제든(판을 버린다 — 저장도 보상도 없음)
 // v392 (📐 다지기 기본안 「추천대로」): 판을 열 때 저장된 장부의 단계로 📐 한 문제(화면엔 단계 없음) · 문제마다 답까지 걸린 초를 일지에(📤만)
 import { makeBoard, dataOf, poolOf, POKE_KINDS, tenth, colRows } from './mathpoke.js';
-import { quickLeft, pokeCommit, unitStage, answerSecOf } from './mathprog.js';
+import { quickLeft, pokeCommit, unitStage, answerSecOf, pokePlayed } from './mathprog.js';
+import { homeTile, quickPrize, pokeRule } from './mathhome.js'; // 🏠 첫 화면 작은 칸 (v475)
 import { applyDailyDelta, getMath } from './db.js';
 import { commitChalRound, getProfileSnapshot } from './xp.js';
 import { ROSTER, characterUrl, artUrl, ensureArt } from './pokemon.js';
@@ -55,16 +56,11 @@ function loadData() {
   return S.loading;
 }
 
-/** 사다리 머리의 🐾 단추 — 셈 문구 없이 「다 맞히면 🎯」/「지금은 연습」 */
+/** 첫 화면의 🐾 작은 칸 (v475) — 셈 문구 없이 상 그림만(「다 맞히면 🎯」/「한 판 더」/「지금은 연습」) · 규칙 줄은 판을 열면 첫 문제 위에 */
 export function pokeButton(ctx) {
-  const box = el('div', 'mpk-slot');
-  const b = el('button', 'btn btn-big-wide mpk-btn', '🐾 포켓몬 수학');
-  b.type = 'button';
-  b.addEventListener('click', () => guardStart('math', () => startPoke(ctx)));
-  box.appendChild(b);
-  const left = quickLeft(ctx.getState() || {}, todayKey()) > 0;
-  box.appendChild(el('p', 'math-note mpk-note', left ? '내 포켓몬의 진짜 도감 숫자로 5문제 — 다 맞히면 🎯 포켓몬 잡기!' : '내 포켓몬의 진짜 도감 숫자로 5문제 — 오늘 🎯는 다 받았어요, 지금은 연습이에요'));
-  return box;
+  const m = ctx.getState() || {};
+  const today = todayKey();
+  return homeTile({ cls: 'mpk-btn', icon: '🐾', name: '포켓몬 수학', prize: quickPrize(quickLeft(m, today) > 0, pokePlayed(m, today)), done: pokePlayed(m, today), onClick: () => guardStart('math', () => startPoke(ctx)) });
 }
 
 /** 새 판 — 잡은 포켓몬으로 (씨앗은 판을 열 때 정해 🎒를 다녀와도 같은 문제) */
@@ -84,7 +80,8 @@ export async function startPoke(ctx) {
   if (my !== S.req) return;
   const qs = makeBoard(pool, (Date.now() % 2147483646) + 1, { evo: EVO, partner: Number(p.partner) || 0, unit });
   if (!qs.length) { failEl(ctx); return; }
-  S.ps = { qs, i: 0, wrong: qs.map(() => []), first: [], trap: [], sec: [], shown: -1, t0: 0, solved: false, finishing: false, finishErr: false, done: null };
+  const rule = pokeRule(quickLeft(ctx.getState() || {}, todayKey()) > 0); // 첫 문제 위 한 줄 — 판을 연 때의 것 (v475)
+  S.ps = { qs, i: 0, wrong: qs.map(() => []), first: [], trap: [], sec: [], shown: -1, t0: 0, solved: false, finishing: false, finishErr: false, done: null, rule };
   render(ctx);
 }
 /** 🎒·📊에서 돌아왔다 — 하던 자리 그대로 */
@@ -212,6 +209,7 @@ function render(ctx) {
   if (ps.shown !== ps.i) { ps.shown = ps.i; ps.t0 = Date.now(); } // 틀린 뒤·🎒에서 돌아와 다시 그릴 때는 그대로
   const k = POKE_KINDS[q.kind];
   card.appendChild(el('div', 'math-eyebrow', `🐾 포켓몬 수학 · ${k.icon} ${k.ko}`)); // 몇째 문제인지는 안 보인다 (셈 문구 — Codex 168차 #4)
+  if (ps.i === 0 && ps.rule) card.appendChild(el('p', 'math-note mh-rule', ps.rule)); // 🏠 첫 화면 칸에서 옮긴 규칙 줄 — 첫 문제에서만 (v475)
   if (q.mons.length) {
     const mons = el('div', `mpk-mons is-${q.mons.length}`);
     for (const mo of q.mons) {
