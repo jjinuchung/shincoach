@@ -735,7 +735,7 @@ export const ROSTER = [
 /** 이 레벨에서 열려 있는 명단 */
 /**
  * ⭐ 변신 폼 — PokeAPI의 폼 그림 id (메가진화 / 거다이맥스).
- * 명단(모든 과목)에서 원작에 변신 모습이 있는 79종 — v313부터 수학·국어·논술 포켓몬도 · v404 🎹 음악 다섯(아래 FORMS). 그림은 필요할 때만 받는다(ensureForm).
+ * 명단(모든 과목)에서 원작에 변신 모습이 있는 80종 — v313부터 수학·국어·논술 포켓몬도 · v404 🎹 음악 다섯(아래 FORMS). 그림은 필요할 때만 받는다(ensureForm).
  * 라이츄·개굴닌자 등 레전즈 Z-A 메가는 최신작 자료라 아이가 아는 것과 다를 수 있다.
  */
 /**
@@ -881,6 +881,7 @@ export const FORMS = {
   849: { gmax: 10219 },              // 스트린더 (수학 · 하이한 모습)
   861: { gmax: 10222 },              // 오롱털 (국어)
   884: { gmax: 10225 },              // 두랄루돈 (수학)
+  890: { gmax: 10190 },              // 무한다이노 (영어 · v479 진우 바람) — 원작에선 상대로만 나오는 「무한다이맥스」 모습(PokeAPI eternatus-eternamax) · 먹이가 따로 없어 🍲 다이스프로 · 이름은 gmaxWord
   998: { mega: 10325 },              // 드닐레이브 (수학)
   // 🎹 음악 전용 다섯 (v404 — PokeAPI 실측 .context/v404/forms50.mjs · 공식 그림 있음) · 우라오스는 거다이맥스가 둘이라 기본 모습(일격) 하나
   358: { mega: 10306 },              // 치렁 (음악 · 레전즈 Z-A)
@@ -889,6 +890,11 @@ export const FORMS = {
   870: { mega: 10303 },              // 대여르 (음악 · 레전즈 Z-A)
   892: { gmax: 10226 },              // 우라오스 (음악 · 일격의 태세)
 };
+
+/** 🍲 거다이맥스를 부르는 말 — 무한다이노만 원작 이름 「무한다이맥스」(PokeAPI 한국어 form 이름) · 세기·3턴은 똑같다 (v479) */
+export function gmaxWord(id) {
+  return Number(id) === 890 ? '무한다이맥스' : '거다이맥스';
+}
 
 /** 이 포켓몬이 할 수 있는 변신 { mega?, gmax? } (없으면 null) */
 export function formsOf(id) {
@@ -899,7 +905,7 @@ export function formsOf(id) {
 //   formsOf(718)은 그대로 null(⭐ 변신 칸은 shop.js가 지가르데만 따로 그린다) · 그림 id는 PokeAPI zygarde-10·complete·mega에서 확인
 export const ZYG_FORMS = { ten: 10181, perfect: 10120, mega: 10301 };
 // 💎 테라스탈하면 모습이 바뀌는 포켓몬 (테라 판) — 테라파고스 스텔라폼(PokeAPI pokemon 10277 terapagos-stellar) · 나올 때의 테라스탈폼(10276)은 안 받는다
-//   변신 표(FORMS)엔 넣지 않는다(💠·🍲 칸과 시험이 FORMS 79종을 센다) · 🔮 테라스탈오브를 살 때 받아 둔다
+//   변신 표(FORMS)엔 넣지 않는다(💠·🍲 칸과 시험이 FORMS 80종을 센다) · 🔮 테라스탈오브를 살 때 받아 둔다
 export const TERA_FORMS = { 1024: { stellar: 10277 } };
 
 /** 모습 그림 id — 변신 표 → 지가르데 모습 (없으면 0) */

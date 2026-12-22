@@ -3,7 +3,7 @@
 // 상태가 바뀌면 onChange(monId) 콜백 + document 'shincoach:profilechange' 이벤트 (플레이어 칩·도감이 각자 갱신)
 import { GEAR, DYE, POTION, CALL_PAL, HP, KEYSTONE, MEGASTONE, MUSHROOM, SOUP_MUSHROOMS, SHOP_BALLS, CATCH_SHOP, STONE_SHOP, STONES, SHINY_STONE, EXTENDERS, itemById, canBuy, priceText, setFigure, ENGLISH_STONE_HOW } from './items.js';
 import { getProfileSnapshot, inventory, coins, itemCount, buyEgg, eggFor, getLook, equipGear, applyDye, caughtCount, haveCount, takenCount, monLv, growInfo, levelUpMon, candyLevelUpMon, evolveMon, rarityOf, shownRarity, rarityAskOf, askRarity, RARITY, RARITY_PARA, getPartner, setPartner, hpOf, usePotion, setGearPos, hasKeystone, hasMegaStone, hasGmax, equipMega, makeSoup, useShinyStone, shinyLeft, undoShiny, fusedCount, fledCount } from './xp.js';
-import { formsOf, formUrl, ensureForm, ensureShiny, subjectOf, ROSTER, forSubject, characterUrl, forHole, isLegendary, isTrueBase, ZYG_FORMS } from './pokemon.js';
+import { formsOf, gmaxWord, formUrl, ensureForm, ensureShiny, subjectOf, ROSTER, forSubject, characterUrl, forHole, isLegendary, isTrueBase, ZYG_FORMS } from './pokemon.js';
 import { buyItemWhy, hasZRing } from './xp.js'; // ⚡ Z크리스탈 만들기(한 번만 — 이미 있으면 까닭 'owned') · 💍 Z링 (Z 판)
 import { Z_TYPE, zTypeId, zSigOf, zMoveOf } from './ztera.js'; // ⚡ Z기술 표 (순수 — 아무것도 import하지 않음)
 import { hasTeraOrb, setTeraType } from './xp.js'; // 💎 🔮 테라스탈오브 · 테라스탈타입 바꾸기 (테라 판)
@@ -351,7 +351,7 @@ async function retryFormArt(id, kind, doneMsg) {
   formRetry.add(key);
   try {
     const url = await ensureForm(id, kind);
-    if (url && mon && mon.id === id) renderMon(doneMsg || (kind === 'mega' ? '💠 메가진화 모습 그림을 받았어요!' : '🍲 거다이맥스 모습 그림을 받았어요!'));
+    if (url && mon && mon.id === id) renderMon(doneMsg || (kind === 'mega' ? '💠 메가진화 모습 그림을 받았어요!' : `🍲 ${gmaxWord(id)} 모습 그림을 받았어요!`));
   } catch { /* 다음에 열 때 또 */ } finally { formRetry.delete(key); }
 }
 
@@ -697,7 +697,7 @@ function renderForms() {
   const gmaxOn = hasGmax(mon.id);
   const shrooms = itemCount(MUSHROOM.id);
   const zNow = zMoveOf(mon.id, typeOf(mon.id), inventory());
-  $('mon-form-now').textContent = megaOn && forms.mega ? '💠 메가진화 준비 완료' : gmaxOn ? '🍲 거다이맥스 준비 완료'
+  $('mon-form-now').textContent = megaOn && forms.mega ? '💠 메가진화 준비 완료' : gmaxOn ? `🍲 ${gmaxWord(mon.id)} 준비 완료`
     : isZyg ? `${zygFormOf(z)}%폼` : zNow ? `Z ${zNow.move} 준비 완료` : teraNow() || '아직 변신할 수 없어요';
 
   // 변신한 모습 미리보기 (받아둔 그림이 있을 때만)
@@ -739,17 +739,18 @@ function renderForms() {
 
   if (forms.gmax) {
     if (gmaxOn) {
-      notes.push('🍲 다이스프를 먹어서 거다이맥스할 수 있어요');
+      notes.push(`🍲 다이스프를 먹어서 ${gmaxWord(mon.id)}할 수 있어요`);
     } else {
       const btn = option('🍲', '다이스프 먹이기', `🍄 ${shrooms}/${SOUP_MUSHROOMS}개`, false, '', async () => {
         const m = mon; // 그림을 받는 사이 창을 닫아도 (v394)
         if (!await makeSoup(m.id)) { renderMon(`🍄 다이버섯이 ${SOUP_MUSHROOMS}개 있어야 해요 (지금 ${itemCount(MUSHROOM.id)}개)`); return; }
         const art = await ensureForm(m.id, 'gmax').catch(() => null);
-        change(true, `🍲 ${m.ko}${josaIga(m.ko)} 거다이맥스할 수 있게 됐어요!`
+        change(true, `🍲 ${m.ko}${josaIga(m.ko)} ${gmaxWord(m.id)}할 수 있게 됐어요!`
           + (art ? '' : ' (모습 그림은 인터넷이 될 때 받을게요)'), m);
       });
       if (shrooms < SOUP_MUSHROOMS) btn.disabled = true;
       box.appendChild(btn);
+      if (Number(mon.id) === 890) notes.push('🍲 다이스프를 먹이면 배틀에서 「무한다이맥스」! 무한다이노만 되는 모습이에요'); // v479
       notes.push('🍄 다이버섯은 살 수 없어요 — 🔁 복습 완주, ⚔️ 배틀 승리, 🏁 여행 도착에서 나와요');
     }
   }

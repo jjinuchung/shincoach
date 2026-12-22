@@ -290,7 +290,7 @@ test('💠🍲 변신 아이템 (순수 · 저장): 겹친 요청은 재료를 �
 test('💠 상세창 잇기: 저장 중 또 눌러도 한 번 · 그림을 받는 사이 창을 닫아도 쓰던 이름으로', () => {
   const s = read('js/shop.js');
   assert.match(s, /let busy = false;[^\n]*\n {2}btn\.addEventListener\('click', async \(e\) => \{\n {4}if \(busy\) return;\n {4}busy = true;\n {4}try \{ await onClick\(e\); \} finally \{ busy = false; \}/);
-  for (const kind of ['메가진화할 수 있게', '거다이맥스할 수 있게']) {
+  for (const kind of ['메가진화할 수 있게', '${gmaxWord(m.id)}할 수 있게']) {
     const at = s.indexOf(kind);
     const line = s.slice(s.lastIndexOf('\n', at), at);
     assert.ok(line.includes('${m.ko}') && !line.includes('mon.ko'), line);

@@ -32,7 +32,7 @@ test('⭐ v313 변신 표 — PokeAPI 실측 44종이 그 모습 id로 · 명단
   assert.equal(Object.keys(ADDED).length, 44);
   assert.equal(formsOf(670), null, '플라엣테 — 원작에선 영원의 꽃 플라엣테만 메가진화 (🔍 Codex 119차 #1)');
   assert.equal(formsOf(718), null, '지가르데 — 원작에선 퍼펙트폼만 메가진화');
-  assert.equal(Object.keys(FORMS).length, 79, '74 + v404 🎹 음악 다섯(치렁·다부니·대여르 메가 · 사다이사·우라오스 거다이맥스 — music404.test.js)');
+  assert.equal(Object.keys(FORMS).length, 80, '74 + v479 무한다이노 + v404 🎹 음악 다섯(치렁·다부니·대여르 메가 · 사다이사·우라오스 거다이맥스 — music404.test.js)');
   for (const [id, [kind, form, subj]] of Object.entries(ADDED)) {
     const n = Number(id);
     assert.equal(formsOf(n) && formsOf(n)[kind], form, `${n} ${kind}`);
@@ -62,7 +62,7 @@ test('⭐ 과목마다 변신할 포켓몬이 있다 — 거다이맥스는 영�
     assert.ok(by.gmax[s] >= 1, `${s} 거다이맥스`);
     assert.ok(by.mega[s] >= 1, `${s} 메가`);
   }
-  assert.deepEqual(by.gmax, { english: 11, nonsul: 1, korean: 6, math: 5, music: 2 }, '거다이맥스 25종');
+  assert.deepEqual(by.gmax, { english: 12, nonsul: 1, korean: 6, math: 5, music: 2 }, '거다이맥스 25종 + 무한다이맥스');
 });
 
 test('🍲 다이스프는 과목을 안 따진다 — 수학 에이스번 · 국어 고릴타 · 논술 킹크랩도 먹고 거다이맥스', async () => {

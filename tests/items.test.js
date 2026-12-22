@@ -245,7 +245,7 @@ test('⭐ 거다이맥스: 🍄 다이버섯 10개로 🍲 다이스프 (돈으�
 
 test('⭐ 변신 표: 79마리(v313 — 모든 과목 · v404 🎹 음악 다섯), 그림 id는 겹치지 않는다', () => {
   const ids = Object.keys(FORMS).map(Number);
-  assert.equal(ids.length, 79, '명단 100마리 때 30종 + v313 수학·국어·논술·영어 44종 (forms313.test.js · 플라엣테·지가르데 메가는 뺌) + v404 음악 5종');
+  assert.equal(ids.length, 80, '명단 100마리 때 30종 + v313 수학·국어·논술·영어 44종 (forms313.test.js · 플라엣테·지가르데 메가는 뺌) + v404 음악 5종 + v479 무한다이노');
   const arts = [];
   for (const id of ids) {
     const f = FORMS[id];

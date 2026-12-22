@@ -18,7 +18,7 @@ import * as bgm from './bgm.js';
 import { POTION, CALL_PAL, itemById, makeFigure, setFigure } from './items.js';
 import { sfx, vibrate, unlock } from './sfx.js';
 import { burstConfetti, josa } from './catch.js';
-import { ensureForm, isUltraBeast, isLetterMon, isMusicMon, isGiftMon } from './pokemon.js'; // ⭐ 변신 그림 · 🌌 울트라비스트·📮 편지·🎹 음악 포켓몬은 상대로 안 나온다
+import { ensureForm, gmaxWord, isUltraBeast, isLetterMon, isMusicMon, isGiftMon } from './pokemon.js'; // ⭐ 변신 그림 · 🌌 울트라비스트·📮 편지·🎹 음악 포켓몬은 상대로 안 나온다
 import { animUrl, ensureAnim } from './sprite.js'; // 🕺 움직이는 도트 그림 (5세대 스프라이트)
 import { playFx, syncFx, stopFx } from './battlefx.js'; // 🐸 기술 그림 (v306 — 비공개 저장소에서 받아 둔 장면)
 
@@ -584,7 +584,7 @@ function showPick() {
     if (c.losses && lossCounts(o.opponent)) btn.appendChild(el('span', 'own lose', `패배 ${c.losses}/${BATTLE.lossesToLose}`)); // 🔁 다시 대결엔 안 보임 (v438)
     if (c.zyg && c.zyg.perfect) btn.appendChild(el('span', 'own mega', c.canMega ? '🟢 퍼펙트폼 · 💠 메가진화' : '🟢 퍼펙트폼'));
     else if (c.canMega) btn.appendChild(el('span', 'own mega', '💠 메가진화'));
-    else if (c.canGmax) btn.appendChild(el('span', 'own mega', '🍲 거다이맥스'));
+    else if (c.canGmax) btn.appendChild(el('span', 'own mega', `🍲 ${gmaxWord(c.id)}`));
     const pow = battlePowers(c.id, typeOf(c.id)); // ⚡ Z기술 — 💍와 맞는 크리스탈이 있으면 (배틀은 startFight에서 다시 셈 — 같은 가방)
     if (pow.z) btn.appendChild(el('span', 'own mega zmove', `Z ${pow.z.move}`));
     if (pow.tera) btn.appendChild(teraTag('span', 'own tera', pow.tera.type)); // 💎 「◆ 불꽃」 — 상대를 보고 누구를 테라스탈시킬지 여기서 고른다
@@ -705,7 +705,7 @@ async function transform(kind) {
     return;
   }
 
-  $('battle-msg').textContent = kind === 'mega' ? `💠 ${my.ko}, 메가진화!` : `🍲 ${my.ko}, 거다이맥스!`;
+  $('battle-msg').textContent = kind === 'mega' ? `💠 ${my.ko}, 메가진화!` : `🍲 ${my.ko}, ${gmaxWord(my.id)}!`;
   try { if (ui.o.sfx) ui.o.sfx.levelUp(); } catch { /* 소리는 없어도 */ }
   fig.classList.add('morphing');                 // 번쩍 + 커졌다 작아졌다 (그림이 없어도 이건 보인다)
   // ★ 여기서 무엇이 터져도 변신은 끝나야 한다 — 중간에 멈추면 포켓몬이 흐릿한 채로 남는다
@@ -729,7 +729,7 @@ async function transform(kind) {
   const right = ui.o.quiz ? '맞히면' : '잘 말하면'; // 💠·🍲도 맞힌 턴에만 (Z 판)
   $('battle-msg').textContent = kind === 'mega'
     ? `💠 ${my.ko} 메가진화! ${right} 공격이 강해져요${url ? '' : ' (모습 그림을 아직 못 받았어요)'}`
-    : `🍲 ${my.ko} 거다이맥스! ${FORM.gmaxTurns}턴 동안 ${right} 아주 강해져요${url ? '' : ' (모습 그림을 아직 못 받았어요)'}`;
+    : `🍲 ${my.ko} ${gmaxWord(my.id)}! ${FORM.gmaxTurns}턴 동안 ${right} 아주 강해져요${url ? '' : ' (모습 그림을 아직 못 받았어요)'}`;
 }
 
 /** 💎 타입 색 이름표 「◆ 불꽃」 (밝은 색은 진한 글씨 · 스텔라는 무지개 대신 하늘색) */
@@ -881,7 +881,7 @@ function renderActions() {
     const zHint = !z ? '' : z.kind === 'boost' ? `이 배틀 동안 ${right} ×${FORM.boostMult}` : `한 번 · 잘 ${ui.o.quiz ? '풀수록' : '말할수록'} 아주 세게`;
     for (const [kind, ok, emoji, name, hint] of [
       ['mega', ui.my.canMega && (!ui.my.zyg || ui.zPerfect), '💠', '메가진화!', `${right} 공격 ×${FORM.megaMult}`], // 🟢 지가르데는 퍼펙트폼이 된 뒤에만 (원작 · v352)
-      ['gmax', ui.my.canGmax, '🍲', '거다이맥스!', `${FORM.gmaxTurns}턴 동안 ${right} ×${FORM.gmaxMult}`],
+      ['gmax', ui.my.canGmax, '🍲', `${gmaxWord(ui.my.id)}!`, `${FORM.gmaxTurns}턴 동안 ${right} ×${FORM.gmaxMult}`],
       ['z', !!z, 'Z', z ? `${z.move}!` : '', zHint], // ⚡ 맞히면 크게 · 틀리면 Z가 남는다 · 이브이Z는 💠처럼 턴을 안 쓴다
       ['tera', !!tera, '◆', '테라스탈!', tera ? `${TERA_KO[tera.type]} 타입으로${teraSuperVs(tera.type, ui.o.opponent.id) ? ' · 효과가 굉장할 것 같다!' : ''}` : ''], // 💎 턴을 안 쓴다
     ]) {
