@@ -142,7 +142,7 @@ export function holdStore(key, o = {}) {
 
   /**
    * 기회 하나를 뺐다 — 줄을 적고 살아 있다는 표시를 시작한다
-   * @returns {{rid:string, judged:()=>void, refund:(giveBack:()=>Promise<'ok'|'none'|'fail'>)=>Promise<boolean>}}
+   * @returns {{rid:string, judged:()=>void, refund:(giveBack:(rid:string)=>Promise<'ok'|'none'|'fail'>)=>Promise<boolean>}}
    *   judged = 판정이 났다(동기 — 줄을 지운다) · refund = 돌려준다(저장되면 줄을 지우고 true, 아니면 줄을 남기고 false)
    */
   function track(rid = newRid()) {
@@ -166,7 +166,7 @@ export function holdStore(key, o = {}) {
         // ★ 돌려주는 저장을 기다리는 동안에도 "쓰는 중"(live)·beat 그대로 — 먼저 풀면 같은 창의 settle이 이 줄을 버려진 것으로 보고
         //   한 번 더 돌려줬다(refunded 2, Codex 50차 #1). 끝난 뒤에 푼다: 성공이면 줄을 지우고, 실패면 다음 settle이 돌려준다
         let r = 'fail';
-        try { r = await giveBack(); } catch { r = 'fail'; }
+        try { r = await giveBack(rid); } catch { r = 'fail'; } // 줄 이름을 건넨다 — 예약마다 이름을 적어 둔 쪽(🏝️ 섬 지킴이 v476)은 그 예약만 돌려준다
         stop();
         if (r === 'ok' || r === 'none') { write(holdDrop(read(), rid)); state = 'refunded'; return true; }
         state = 'failed';
@@ -177,7 +177,7 @@ export function holdStore(key, o = {}) {
 
   /**
    * 남은 줄을 돌려준다 — 하나씩, 저장이 실패하면 거기서 멈춘다(다음에 다시). 이 창 안에서 두 번 겹쳐 돌지 않는다
-   * @param {()=>Promise<'ok'|'none'|'fail'>} giveBack 기회 하나를 돌려주는 저장 ('none' = 돌려줄 게 없다 — 줄만 지운다)
+   * @param {(rid:string)=>Promise<'ok'|'none'|'fail'>} giveBack 기회 하나를 돌려주는 저장 — 그 줄 이름을 받는다 ('none' = 돌려줄 게 없다 — 줄만 지운다)
    * @returns {Promise<number>} 돌려준 수
    */
   function settle(giveBack) {
@@ -189,7 +189,7 @@ export function holdStore(key, o = {}) {
         if (!holdsDue(read(), { page, live, now: now() }).includes(rid)) continue;
         write(holdClaim(read(), rid, page, now()));
         let r = 'fail';
-        try { r = await giveBack(); } catch { r = 'fail'; }
+        try { r = await giveBack(rid); } catch { r = 'fail'; } // 줄 이름을 건넨다 — 예약마다 이름을 적어 둔 쪽(🏝️ 섬 지킴이 v476)은 그 예약만 돌려준다
         if (r !== 'ok' && r !== 'none') break;
         write(holdDrop(read(), rid));
         if (r === 'ok') n++;

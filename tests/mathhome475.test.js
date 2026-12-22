@@ -191,6 +191,7 @@ test('CSS·셸·판: 칸 그물 · 🕵️ 자리 display: contents · 기본 �
   assert.equal(/\.mh-tile \{[^}]*background/.test(css), false, '.mh-tile에 배경을 두면 .mpz-btn 등 예전 색을 덮는다');
   assert.equal(/\.mh-row \{[^}]*background/.test(css), false, '.mh-row도 — 줄마다 예전 색(.math-notes-btn·.math-ask-try-btn)');
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE_VERSION = 'v475';") && sw.includes("  './js/mathhome.js', // 🏠"));
-  assert.ok(read('js/version.js').includes("export const APP_VERSION = 'v475';"));
+  const ver = (re, s) => Number((re.exec(s) || [])[1]);
+  assert.ok(ver(/const CACHE_VERSION = 'v(\d+)';/, sw) >= 475 && sw.includes("  './js/mathhome.js', // 🏠"), 'v475 이상 (다음 판이 올려도 깨지지 않게)');
+  assert.ok(ver(/export const APP_VERSION = 'v(\d+)';/, read('js/version.js')) >= 475);
 });

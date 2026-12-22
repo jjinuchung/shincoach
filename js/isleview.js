@@ -5,7 +5,12 @@
 import { getDaily, applyDailyDelta, listDaily } from './db.js';
 import { clockDay, limitConf } from './timelimit.js';
 import { getProfileSnapshot, profileReady, profileLoading, onProfileReload, nonsulDoneDayMap, isleShell, isleCave, isleDone, isleSpot, islePick, isleMates } from './xp.js';
-import { ROSTER, loadCharacters, characterUrl, artUrl, ensureArt } from './pokemon.js';
+import { isleBossAnswer, isleBossTake, isleBossGiveBack, isleBossHeld, catchAttempt, getLevelInfo, inventory } from './xp.js'; // 🏆 지킴이 대결·🎯 잡기 (v476)
+import { ROSTER, loadCharacters, characterUrl, artUrl, ensureArt, isUnlocked } from './pokemon.js';
+import { openCatch, isCatchOpen, closeCatch } from './catch.js';
+import { holdStore, refundOutcome, newRid } from './throwhold.js'; // 🎯 뺀 기회 장부 (피아노·국어와 같은 도구)
+import { dayNum } from './korean.js';
+import { haveOf } from './evolve.js';
 import { SUBJECTS, pickSubject, askOrder, activeStep, dayLeftSec, weatherOf } from './fishing.js';
 import { asker, sharesOf, dailyQueue, canListen } from './lakeview.js';
 import { lvFor } from './lakelevel.js';
@@ -14,6 +19,7 @@ import { sfx } from './sfx.js';
 import { avatarOf } from './avatar.js';
 import { avatarSvg } from './avatarart.js';
 import { isleOf, heartsOf, stMaxOf, shellSlots, pendingPicks, partnerIn, matesNow, powerMon, typesOf, ownedIds, isleMinOf, ISLE_Q, ISLE_AT, ISLE_DAY, SPOTS, SET } from './isle.js';
+import { caveOpen, bossToday, bossHearts, guardianOf, BOSS_HP } from './isle.js'; // 🧩 날마다 잠기는 동굴 · 🏆 오늘의 지킴이 (v476)
 import { VW, VH, WALK, NEAR, CLIMB, groundAt, landAt, walkStart, stepWalk, hop, doorAt, spotAt, atCliff, climbStart, ledgeAt, climbDir, stepClimb, vineSeen, climbCam, walkCam, pushStart, pushMove, pushDone } from './isleworld.js';
 import { paletteOf, drawWalk, drawClimb } from './isleart.js';
 import { isleMusicStart, isleMusicStop, isleMusicWake, toggleIsleMusic, isleMusicOn, isleMusicAllowed, isleJingle } from './islebgm.js'; // 🎵 섬 음악 (v457)
@@ -30,8 +36,21 @@ const monKo = (id) => { const r = ROSTER.find((x) => x.id === Number(id)); retur
 const monUrl = (id) => { try { return characterUrl(id) || artUrl(id) || ''; } catch { return ''; } };
 const jong = (w) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 !== 0; };
 const ga = (w) => `${w}${jong(w) ? '이' : '가'}`;
+const eul = (w) => `${w}${jong(w) ? '을' : '를'}`;
 const reduce = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
+/** 오늘 날 번호 — 섬 규칙(isle.js)이 트랜잭션 안에서 쓰는 것과 같은 셈(dayNum) */
+const dayNo = () => dayNum(Date.now());
+/** 🏆 오늘의 지킴이 — 오늘 대결을 시작했으면 그 포켓몬, 아니면 그날 고르기(아직 안 데리고 있는 포켓몬 먼저 · 레벨에 열린 것) · 없으면 0 (v476) */
+function guardianNow(p = getProfileSnapshot()) {
+  const isle = isleOf(p && p.isle);
+  const day = dayNo();
+  const b = bossToday(isle, day);
+  if (b && b.id) return b.id;
+  let lv = 1;
+  try { lv = getLevelInfo().level || 1; } catch { lv = 1; }
+  return guardianOf(day, (id) => haveOf(((p && p.caught) || {})[id], ((p && p.mons) || {})[id]) > 0, (id) => isUnlocked(id, lv));
+}
 /** 자리 이름 (지도) */
 export const SPOT_KO = { w_beach: '해변', w_cave1: '수수께끼 동굴', w_cliff: '절벽 아래', w_top: '절벽 위 들판', w_cave2: '바위 밀기 동굴', w_rock: '모닥불 바위', w_light: '등대', w_cave3: '등대 옆 동굴', w_dock: '나루터' };
 /** 지도 위 그림 표시 (Emoji 12 이하) */
@@ -67,12 +86,23 @@ export async function mountIsleCard(box) {
   card.appendChild(el('span', 'lk-home-art il-home-art', '🏝️'));
   const body = el('span', 'lk-home-body');
   body.appendChild(el('b', 'lk-home-title', '섬 탐험'));
-  body.appendChild(el('span', 'lk-home-sub', done ? '오늘 탐험은 끝 — 내일 또 와요' : been ? '바람 섬이 기다려요 — 이어서 탐험해요' : '바람 섬에 가 볼까요? 절벽을 오르고 방패연으로 날아요'));
+  body.appendChild(el('span', 'lk-home-sub', done ? '오늘 탐험은 끝 — 내일 또 와요' : been ? homeNews() : '바람 섬에 가 볼까요? 절벽을 오르고 방패연으로 날아요'));
   card.appendChild(body);
   b.replaceChildren(card);
   b.hidden = false;
 }
 onProfileReload(() => { if (cardBox && !isIsleOpen()) mountIsleCard(cardBox).catch(() => {}); });
+/** 홈 띠 한 줄 — 등불을 켠 뒤엔 오늘의 지킴이 소식(날마다 바뀐다 · v476) · 셈 글 없음 */
+function homeNews() {
+  const p = getProfileSnapshot();
+  const isle = isleOf(p.isle);
+  if (!isle.done.w_lamp) return '바람 섬이 기다려요 — 이어서 탐험해요';
+  const b = bossToday(isle, dayNo());
+  if (b && b.r === 'w') return b.c ? '오늘 지킴이를 이겼어요 — 내일은 누가 올까?' : `오늘 지킴이 ${monKo(b.id)}에게 🎯 몬스터볼을 던지러 가요`;
+  if (b && b.r === 'l') return '오늘 지킴이는 바람이 셌어요 — 내일 또 겨뤄요';
+  const gid = guardianNow(p);
+  return gid ? `🏆 오늘은 ${ga(monKo(gid))} 등대에 왔어요` : '바람 섬이 기다려요 — 이어서 탐험해요';
+}
 
 /** 🔒 오늘 +10분 (⚙ 설정 — 비밀번호 뒤) → 새 오늘 기록 */
 export async function grantIsleTime() {
@@ -163,12 +193,14 @@ function build() {
   document.addEventListener('keyup', (e) => { if (U && KEYS[e.code]) U.keys[KEYS[e.code]] = 0; });
   window.addEventListener('blur', () => { if (U) U.keys = { up: 0, down: 0, left: 0, right: 0 }; });
   window.addEventListener('resize', () => { if (U) U.sized = false; });
-  document.addEventListener('visibilitychange', () => { if (U) U.last = 0; });
+  document.addEventListener('visibilitychange', () => { if (U) U.last = 0; if (document.hidden) markAway(); else wakeCheck(); });
+  window.addEventListener('blur', markAway);
+  window.addEventListener('focus', wakeCheck); // 🎯 오래 떠났다 돌아오면 지킴이 예약을 다시 본다 (v476 Codex 342)
   setScene('il-isle', sceneLine);
 }
 const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 function onKey(e) {
-  if (!U) return;
+  if (!U || isCatchOpen() || (catchSt && catchSt.checking)) return; // 🎯 잡기 창이 위에 떠 있으면(예약을 확인하느라 잠시 내린 동안도) Esc·Tab·화살표는 그 창 몫 (v476)
   U.touchAt = performance.now();
   isleMusicWake();
   if (e.key === 'Tab') { trapTab(e); return; } // 창 밖으로 초점이 나가지 않게 (Codex 290 P3)
@@ -196,7 +228,7 @@ function toScene(e) {
 export function sceneLine() {
   if (!U) return '';
   const where = U.scene === 'climb' ? '🧗 오르기' : U.P.st === 'glide' ? '🪁 날기' : U.P.st === 'carry' ? '💧 돌아가기' : '🚶 걷기';
-  const sh = U.sheet ? ` · ${{ map: '🗺️ 지도', team: '🎒 친구', light: '💡 등대', push: '🧩 바위 밀기', pick: '🐚 고르기', end: '🌅 끝' }[U.sheet] || '🧩 수수께끼'}` : '';
+  const sh = U.sheet ? ` · ${{ map: '🗺️ 지도', team: '🎒 친구', light: '💡 등대', boss: '🏆 지킴이', push: '🧩 바위 밀기', pick: '🐚 고르기', end: '🌅 끝' }[U.sheet] || '🧩 수수께끼'}` : '';
   return `🏝️ 바람 섬 · ${where} x${Math.round(U.P.x)}${sh}`.slice(0, 80);
 }
 
@@ -240,6 +272,7 @@ function start(day, d) {
   else say(isle.pos ? '바람 섬이에요! 가고 싶은 쪽을 누르고 있으면 걸어가요' : '바람 섬에 왔어요! 가고 싶은 쪽을 누르고 있으면 걸어가요', 4.5);
   U.raf = requestAnimationFrame(loop);
   isleMusicStart(musicProbe); // 🎵 섬 음악 (v457) — 장면은 musicProbe가 0.1초마다 알린다
+  settleLostIsleCatch().then(() => settleIsleHolds()).catch(() => 0); // 🎯 지난번에 뺐는데 판정 전에 꺼진 지킴이 기회 — 돌려준다 (v476)
 }
 /** 🎵 지금 장면 — 동굴 카드(수수께끼·바위 밀기) · 오르기 · 날기(바다에서 돌아가는 동안도) · 들판 · 하루가 끝났으면 null(음악을 뺀다) */
 function musicProbe() {
@@ -636,10 +669,15 @@ function draw(dt) {
   if (me.scene === 'climb') drawClimb(C, { ...common, camY: me.camY, P: me.P, vine: vineProg(), helper: me.helper && me.helper.t < 2.4 ? me.helper : null });
   else {
     const camX = me.pan >= 0 ? panX(me.pan, me.camX) : me.camX;
-    drawWalk(C, { ...common, camX, P: me.P, kidScale: WALK.kid, fire: fireOn(), lamp: !!me.isle.done.w_lamp, caves: me.isle.caves, zard: me.zard, rescue: me.P.st === 'carry' ? imgOf(partnerIn(prof())) : null });
+    drawWalk(C, { ...common, camX, P: me.P, kidScale: WALK.kid, fire: fireOn(), lamp: !!me.isle.done.w_lamp, caves: cavesNow(me.isle), zard: me.zard, rescue: me.P.st === 'carry' ? imgOf(partnerIn(prof())) : null });
   }
   if (me.fade > 0) { C.fillStyle = `rgba(255,255,255,${me.fade})`; C.fillRect(0, 0, VW, VH); me.fade = Math.max(0, me.fade - dt * 2.2); }
   C.restore();
+}
+/** 문이 열린 동굴 — 수수께끼 동굴은 오늘 연 것만(날마다 다시 잠긴다 · v476) */
+function cavesNow(isle) {
+  const d = dayNo();
+  return { w_cave1: isle.cday.w_cave1 === d, w_cave2: !!isle.caves.w_cave2, w_cave3: isle.cday.w_cave3 === d };
 }
 /** 처음 한 번 — 등대가 있는 곳까지 보여 주기 */
 function panX(p, base) {
@@ -763,7 +801,7 @@ function qText(box, q) {
   box.appendChild(document.createTextNode(t.slice(i + q.em.length)));
 }
 /** 문제 한 장 → true(맞힘) | false | null(카드를 닫음) — 꼴은 낚시터·손님 맞이와 같다(qNode · word 🔊 · listen · q · sentence · tip · hint) */
-function askCard(card, q, { head, okSay, next, onAnswer }, alive) {
+function askCard(card, q, { head, okSay, next, nextNo = '다른 수수께끼', onAnswer }, alive) {
   const top = el('div', 'lk-card-head');
   if (head) top.appendChild(el('span', 'lk-stage', head));
   top.appendChild(el('span', 'lk-subj', q.label || ''));
@@ -798,7 +836,7 @@ function askCard(card, q, { head, okSay, next, onAnswer }, alive) {
         if (q.sayAfter) speak(q.sayAfter);
         if (ok) card.appendChild(el('p', 'aq-card-ok', okSay));
         else { const right = q.choices.find((x) => x.ok); card.appendChild(el('p', 'lk-hint', c.hint || (q.solve ? `정답은 ${right ? right.text : ''}. ${q.solve}` : `정답은 ${right ? right.text : ''}`))); }
-        const go = btn('lk-go', ok ? next : '다른 수수께끼', () => { go.disabled = true; resolve(ok); });
+        const go = btn('lk-go', ok ? next : nextNo, () => { go.disabled = true; resolve(ok); });
         card.appendChild(go);
         try { go.focus(); } catch { /* 무시 */ }
       });
@@ -859,49 +897,58 @@ async function openCave(id) {
   const alive = () => U === me && sheetGen === g;
   card.classList.add('il-cave');
   card.appendChild(el('h3', 'il-title', '🧩 수수께끼 동굴'));
-  const done = () => {
+  // fresh: 방금 문을 열었다 — 🍎 바람 열매(오늘 지킴이 대결에서 ❤️ 한 칸 더 · v476)를 알린다
+  const done = (fresh = false) => {
     card.replaceChildren(el('h3', 'il-title', '🧩 수수께끼 동굴'));
     card.appendChild(el('div', 'il-door is-open', '🚪'));
-    card.appendChild(el('p', 'il-say', me.isle.shells[id] ? '문이 열려 있어요. 동굴 안은 다 둘러봤어요.' : '문이 열렸어요! 안쪽에 무언가 반짝여요.'));
+    if (fresh) {
+      card.appendChild(el('p', 'il-say', me.isle.shells[id] ? '문이 열렸어요!' : '문이 열렸어요! 안쪽에 무언가 반짝여요.'));
+      card.appendChild(el('p', 'il-say il-fruit', '🍎 바람 열매를 챙겼어요 — 오늘 등대 지킴이와 겨룰 때 ❤️ 한 칸 더!'));
+    } else card.appendChild(el('p', 'il-say', me.isle.shells[id] ? '문이 열려 있어요. 오늘 수수께끼는 다 풀었어요 — 내일 새 수수께끼가 걸려요.' : '문이 열렸어요! 안쪽에 무언가 반짝여요.'));
     shellBtn(card, id);
     card.appendChild(btn('il-go il-out', '↩ 동굴 나가기', () => closeSheet()));
   };
-  if (me.isle.caves[id]) { done(); return; }
-  me.locks[id] = me.locks[id] || 0;
-  let locks = lockRow(me.locks[id]);
+  const day = dayNo();
+  if (caveOpen(me.isle, id, day)) { done(); return; }
+  const lk = `${id}:${day}`; // 자물쇠는 그날 것 — 자정을 넘기면 새 날의 자물쇠 넷 (v476)
+  me.locks[lk] = me.locks[lk] || 0;
+  let locks = lockRow(me.locks[lk]);
   card.appendChild(locks);
-  card.appendChild(el('p', 'il-say', `수수께끼 ${LOCKS}개를 풀면 문이 열려요. 틀려도 괜찮아요 — 다른 수수께끼가 나와요.`));
+  card.appendChild(el('p', 'il-say', `${me.isle.caves[id] ? '새 수수께끼가 걸렸어요! ' : ''}수수께끼 ${LOCKS}개를 풀면 문이 열려요. 틀려도 괜찮아요 — 다른 수수께끼가 나와요.`));
   const qbox = el('div', 'il-qbox');
   card.appendChild(qbox);
   card.appendChild(btn('il-go il-out', '↩ 동굴 나가기', () => closeSheet()));
   qbox.appendChild(el('p', 'il-say', '수수께끼를 꺼내고 있어요…'));
-  while (alive() && me.locks[id] < LOCKS) {
+  while (alive() && me.locks[lk] < LOCKS) {
+    if (dayNo() !== day) { openCave(id); return; } // 자정을 넘겼다 — 새 날의 자물쇠 넷부터 (Codex 340 P2)
     const ready = await ensureSrc(me);
     if (!alive()) return;
     if (!ready) { qbox.replaceChildren(el('p', 'il-say', '수수께끼를 다시 꺼낼게요 — 나갔다 다시 들어와요')); return; } // 차례 줄을 못 세웠으면 문을 열지 않는다
     const found = nextQ(me, id === 'w_cave3' ? 2 : 1);
     if (!found) break; // 낼 문제가 정말 없으면 문이 그냥 열린다(막다른 길이 없게)
     qbox.replaceChildren();
-    const k = me.locks[id];
+    const k = me.locks[lk];
     const s = found.s;
     const ok = await askCard(qbox, found.q, { head: `🔒 ${k + 1}번째 자물쇠`, okSay: '딸깍! 자물쇠가 열렸어요', next: k + 1 < LOCKS ? '다음 자물쇠' : '🚪 문 열기', onAnswer: (good) => me.log.put({ [ISLE_Q[s][0]]: 1, [ISLE_Q[s][1]]: good ? 1 : 0 }) }, alive);
     if (!alive()) return;
-    if (ok) { me.locks[id] = k + 1; const nl = lockRow(me.locks[id]); locks.replaceWith(nl); locks = nl; }
+    if (ok) { me.locks[lk] = k + 1; const nl = lockRow(me.locks[lk]); locks.replaceWith(nl); locks = nl; }
     qbox.replaceChildren();
   }
   if (!alive()) return;
+  if (dayNo() !== day) { openCave(id); return; }
   let r = null;
-  for (let t = 0; t < 3 && !(r && r.ok); t++) {
-    try { r = await isleCave(id); } catch { r = null; }
-    if (r && r.ok && r.isNew) me.log.put({ [ISLE_DAY.cave]: 1 }); // 창이 닫혔어도 적는다 (Codex 290 P2)
+  for (let t = 0; t < 3 && !(r && (r.ok || r.why === 'late')); t++) {
+    try { r = await isleCave(id, day); } catch { r = null; } // 자물쇠를 푼 날을 함께 — 트랜잭션의 오늘과 다르면 'late'(자정)
+    if (r && r.ok && r.opened) me.log.put({ [ISLE_DAY.cave]: 1 }); // 창이 닫혔어도 적는다 (Codex 290 P2) · v476부터 그날 연 동굴(다시 잠긴 것도)
     if (U !== me) return;
   }
-  if (r && r.ok) { me.isle = isleOf(getProfileSnapshot().isle); me.isle.caves[id] = me.isle.caves[id] || 1; }
+  if (r && r.why === 'late') { if (alive()) openCave(id); return; }
+  if (r && r.ok) { me.isle = isleOf(getProfileSnapshot().isle); me.isle.caves[id] = me.isle.caves[id] || day; me.isle.cday[id] = Math.max(me.isle.cday[id] || 0, day); }
   if (!alive()) return;
   if (!r || !r.ok) { qbox.replaceChildren(el('p', 'il-say', '문을 여는 소리를 못 적었어요 — 나갔다 다시 들어와요')); return; }
   try { sfx.success(); } catch { /* 무시 */ }
   isleJingle('open'); // 🎵 짧은 축하 소리(음악을 켜 두었을 때만)
-  done();
+  done(!!r.opened);
 }
 
 // ───────────── 🧩 바위 밀기 동굴 ─────────────
@@ -1011,10 +1058,282 @@ function openLight() {
       card.appendChild(el('p', 'il-say', '등불이 반짝여요. 바람 섬 지도가 그려졌어요!'));
       shellBtn(card, 'w_lamp');
       card.appendChild(btn('il-go', '🗺️ 지도 보기', () => openMap()));
+      bossAt(card, paint); // 🏆 오늘의 지킴이 (v476)
     }
     card.appendChild(btn('il-go il-out', '↩ 내려가기', () => closeSheet()));
   };
   paint();
+}
+
+// ───────────── 🏆 오늘의 지킴이 (v476 · 12-22 품질 점검 ③ 「추천대로」) ─────────────
+// 등불을 켠 등대 꼭대기에 날마다 다른 큰 포켓몬(isle.guardianOf) · 문제로 겨룬다(하루 한 판 · 답마다 저장 — 나갔다 와도 이어서)
+// 맞히면 파트너 공격 → 지킴이 체력 한 칸 · 틀리면 바람 → ❤️ 한 칸(하트 칸 + 그날 🍎 바람 열매) · ❤️를 다 쓰면 「내일 또」(잃는 것 없음)
+// 이기면 🎯 몬스터볼 한 번(처음 정한 「섬 끝 큰 포켓몬 잡기」 · 보통 잡기 확률) — 피아노·국어와 같은 안전: 띄우기 전에 기회를 빼고, 안 던지고 닫으면 돌려준다
+// 장부는 날마다 따로(키 끝에 날 번호) — 돌려주기는 뺀 그날 기록에만(어제 뺀 기회를 오늘 돌려주면 오늘 던진 기회가 살아났다 · Codex 340 P1)
+const HOLD_KEY = 'shincoach.isle.throwHolds.';
+const holdBook = new Map();
+function holdsFor(day) {
+  if (!holdBook.has(day)) holdBook.set(day, holdStore(`${HOLD_KEY}${day}`));
+  return holdBook.get(day);
+}
+/** 그날 장부의 돌려주기 — 장부가 줄 이름(rid)을 건넨다 · 그 예약만 돌려준다(Codex 341 P1) */
+const giveBackFor = (day) => async (rid) => {
+  try { return refundOutcome(await isleBossGiveBack(day, rid)); } catch { return 'fail'; }
+};
+/** 섬을 열 때 — 오늘 장부의 남은 줄을 돌려주고, 지난날 장부는 지운다(그날의 기회는 그날로 끝) */
+function settleIsleHolds() {
+  const today = dayNo();
+  try {
+    const ls = globalThis.localStorage;
+    for (let k = ls.length - 1; k >= 0; k--) { const key = ls.key(k); if (key && key.startsWith(HOLD_KEY) && key !== `${HOLD_KEY}${today}`) ls.removeItem(key); }
+  } catch { /* 못 지워도 그 줄은 돌려줄 게 없다 */ }
+  return holdsFor(today).settle(giveBackFor(today));
+}
+let catching = false;
+let catchSt = null; // 지금 떠 있는 지킴이 잡기 { threw, hold } — 창이 소식 없이 닫혀도(catch.closeCatch는 onDone을 안 부른다) 정리하려고
+/** 잡기 창이 소식 없이 닫혔다 — 안 던졌으면 기회를 돌려주고 단추를 다시 살린다 (피아노 settleLostMusicCatch와 같은 꼴) */
+function settleLostIsleCatch() {
+  const st = catchSt;
+  if (!catching || !st || st.checking || isCatchOpen()) return Promise.resolve(); // 깨어난 창이 예약을 확인하느라 잠시 내린 창은 잃은 것이 아니다
+  catchSt = null;
+  catching = false;
+  if (st.threw) return Promise.resolve(); // 판정이 났다 — 쓴 기회
+  return st.hold.refund(giveBackFor(st.day)).then((ok) => { if (!ok && U) U.catchMsg = '🎯 던질 기회를 돌려주는 기록이 잠깐 저장되지 않았어요 — 섬에 다시 오면 돌려줘요'; });
+}
+/** 떠난 때 — 숨김·초점 잃음 · 돌아와서 오래 떠나 있었으면(다른 창이 예약을 되찾을 만큼) 확인한다 */
+const AWAY_MS = 30 * 1000;
+let awayAt = 0;
+function markAway() { if (!awayAt) awayAt = Date.now(); }
+function wakeCheck() {
+  const away = awayAt ? Date.now() - awayAt : 0;
+  awayAt = 0;
+  if (away >= AWAY_MS) checkHeld(); // 잠깐 초점이 오간 것은 그대로(창을 내렸다 올리지 않는다)
+}
+/**
+ * 🎯 잡기 창을 띄운 채 멈췄던 창이 다시 보인다 — 저장된 기록에서 내 예약이 그대로인지 본다 · 다른 창이 되찾아 썼으면 던지기 전에 창을 닫는다 (Codex 342 P1)
+ * (잡기 판정 attempt는 동기라 그 순간 저장된 기록을 볼 수 없다 — 깨어나자마자 확인하는 것으로 막는다)
+ */
+async function checkHeld() {
+  const st = catchSt;
+  if (!st || st.threw || st.checking || !isCatchOpen()) return;
+  st.checking = true;
+  closeCatch(); // 확인이 끝날 때까지 던지지 못하게 잠시 내린다 — 판정은 확인 뒤 다시 띄운 창에서만 (Codex 344 P2)
+  let r = null;
+  for (let t = 0; t < 3 && !(r && (r.ok || r.why === 'lost')); t++) { try { r = await isleBossHeld(st.day, st.rid); } catch { r = null; } } // 안 되면 두 번 더
+  st.checking = false;
+  if (catchSt !== st) return;
+  const me = st.me;
+  if (r && r.ok) {
+    if (U === me && !isCatchOpen()) { try { st.show(); return; } catch { /* 다시 못 띄웠다 — 아래에서 돌려준다(잃은 것이 아니라 돌려주는 쪽) */ } }
+  }
+  // 잃었거나(다른 창이 씀) 확인을 못 했다 — 다시 띄우지 않는다 (확인 못 한 채 던지게 두지 않는다 · Codex 343 P2)
+  st.lost = true;
+  if (st.tick) clearInterval(st.tick);
+  catchSt = null;
+  catching = false;
+  const lost = !!(r && r.why === 'lost');
+  const g = sheetGen;
+  let msg = '🎯 다른 화면에서 이미 던졌어요';
+  if (lost) st.hold.judged(); // 그 줄은 다른 창이 이미 치웠다 — 이 창의 장부 붙잡기(beat)만 놓는다 (Codex 343 P3)
+  else msg = (await st.hold.refund(giveBackFor(st.day))) ? '🎯 기록을 확인하지 못했어요 — 다시 눌러 주세요 (던질 기회는 그대로 있어요)' : '🎯 기록을 확인하지 못했어요 — 던질 기회는 섬에 다시 오면 돌려줘요';
+  if (!me || U !== me) return; // 그 사이 섬을 닫고 다시 열었다 — 새 회차를 건드리지 않는다 (Codex 344 P2)
+  me.catchMsg = msg;
+  me.isle = isleOf(getProfileSnapshot().isle);
+  if (sheetGen === g && (me.sheet === 'light' || me.sheet === 'boss')) openLight(); // 겨루기 끝 카드에서 던졌으면 등대 카드로(알림 한 줄) · 그 사이 다른 카드를 열었으면 그대로
+}
+/** 포켓몬 그림 한 칸 (받아 둔 그림 → 없으면 받아 와서 · 못 받으면 칸 그대로) */
+function monPic(cls, id) {
+  const im = el('img', cls);
+  im.alt = '';
+  const u = monUrl(id);
+  if (u) im.src = u; else ensureArt(id).then((x) => { if (x) im.src = x; }).catch(() => {});
+  return im;
+}
+/** 등대 카드 안 지킴이 칸 — 오늘 상태에 따라 겨루기 · 🎯 던지기 · 끝 */
+function bossAt(card, repaint) {
+  const me = U;
+  const gid = guardianNow(prof());
+  if (!gid) return;
+  const b = bossToday(me.isle, dayNo());
+  const box = el('div', 'il-boss-at');
+  box.appendChild(monPic('il-boss-pic', gid));
+  const txt = el('div', 'il-boss-txt');
+  box.appendChild(txt);
+  card.appendChild(box);
+  const name = monKo(gid);
+  if (!b || !b.r) {
+    txt.appendChild(el('p', 'il-say', b ? `🏆 지킴이 ${ga(name)} 기다리고 있어요 — 이어서 겨뤄요!` : `🏆 오늘은 ${ga(name)} 등대 꼭대기에 왔어요!`));
+    card.appendChild(btn('il-go il-boss-go', '⚔️ 지킴이와 겨루기', () => openBoss()));
+  } else if (b.r === 'w') {
+    txt.appendChild(el('p', 'il-say', b.c ? `🏆 ${ga(name)} 인정했어요! 내일은 누가 올까?` : `🏆 ${eul(monKo(b.id))} 이겼어요! 몬스터볼을 던져 볼까요?`));
+    if (!b.c) card.appendChild(btn('il-go il-boss-go', '🎯 몬스터볼 던지기', () => throwBoss(repaint)));
+  } else txt.appendChild(el('p', 'il-say', `💨 오늘은 ${monKo(b.id)}의 바람이 셌어요 — 내일 또 겨뤄요!`));
+  if (me.catchMsg) card.appendChild(el('p', 'il-say il-catchmsg', me.catchMsg));
+}
+/** ❤️ 줄 · 지킴이 체력 칸 그리기 */
+function bossBars(box, b, hearts) {
+  const hp = box.querySelector('.il-bs-hp');
+  hp.replaceChildren(...Array.from({ length: BOSS_HP }, (_, i) => el('i', i < BOSS_HP - b.hit ? 'on' : '')));
+  const left = Math.max(0, hearts - b.miss);
+  box.querySelector('.il-bs-hearts').textContent = '❤️'.repeat(left) + '🤍'.repeat(Math.max(0, hearts - left));
+}
+/** 흔들기 한 번 (움직임 줄이기면 없이) */
+function jolt(node, cls) {
+  if (!node || (U && U.calm)) return;
+  node.classList.remove(cls);
+  void node.offsetWidth;
+  node.classList.add(cls);
+  setTimeout(() => node.classList.remove(cls), 700);
+}
+async function openBoss() {
+  const me = U;
+  const card = openSheet('boss');
+  const g = sheetGen;
+  const alive = () => U === me && sheetGen === g;
+  card.classList.add('il-boss');
+  const day = dayNo();
+  const gid = guardianNow(prof());
+  const pal = team()[0] || 0;
+  card.appendChild(el('h3', 'il-title', `⚔️ 지킴이 ${monKo(gid)}`));
+  const arena = el('div', 'il-bs');
+  const foe = el('div', 'il-bs-foe');
+  foe.appendChild(monPic('il-bs-foepic', gid));
+  const hpRow = el('div', 'il-bs-hp');
+  hpRow.setAttribute('aria-label', '지킴이 체력');
+  foe.appendChild(hpRow);
+  const mine = el('div', 'il-bs-me');
+  if (pal) mine.appendChild(monPic('il-bs-mepic', pal));
+  const hr = el('div', 'il-bs-hearts');
+  hr.setAttribute('aria-label', '하트');
+  mine.appendChild(hr);
+  arena.append(mine, foe);
+  card.appendChild(arena);
+  const qbox = el('div', 'il-qbox');
+  card.appendChild(qbox);
+  const out = btn('il-go il-out', '↩ 내려가기', () => openLight());
+  card.appendChild(out);
+  let b = bossToday(me.isle, day) || { d: day, id: gid, hit: 0, miss: 0, r: '', c: 0 };
+  let hearts = bossHearts(me.isle, day);
+  bossBars(arena, b, hearts);
+  if (b.r) { openLight(); return; }
+  qbox.appendChild(el('p', 'il-say', '맞히면 파트너가 공격하고, 틀리면 바람에 ❤️ 한 칸이 날아가요. 오늘 한 판이에요!'));
+  while (alive() && !b.r) {
+    if (dayNo() !== day) { openBoss(); return; } // 자정을 넘겼다 — 오늘 지킴이·오늘 판으로 (Codex 341 P2)
+    const ready = await ensureSrc(me);
+    if (!alive()) return;
+    const found = ready ? nextQ(me, 2) : null;
+    if (!found) { qbox.replaceChildren(el('p', 'il-say', '문제를 꺼내지 못했어요 — 내려갔다 다시 와요')); return; }
+    qbox.replaceChildren();
+    const s = found.s;
+    let saved = null;
+    await askCard(qbox, found.q, {
+      head: '⚔️ 겨루기',
+      okSay: pal ? `${monKo(pal)}의 공격! 명중이에요!` : '명중이에요!',
+      next: '다음 →',
+      nextNo: '다음 →',
+      onAnswer: (good) => {
+        me.log.put({ [ISLE_Q[s][0]]: 1, [ISLE_Q[s][1]]: good ? 1 : 0 });
+        // 답은 누른 때 저장한다(나갔다 와도 이어서 · 두 창이 같은 판을 두 번 하지 못하게) — 안 되면 두 번 더
+        saved = (async () => {
+          let r = null;
+          for (let t = 0; t < 3 && !(r && (r.ok || r.why === 'over' || r.why === 'late')); t++) { try { r = await isleBossAnswer(gid, good, day); } catch { r = null; } } // 연 날을 함께 — 다르면 'late'
+          if (r && r.ok && r.boss.r && !b.r) me.log.put({ [r.boss.r === 'w' ? ISLE_DAY.bossW : ISLE_DAY.bossL]: 1 }); // 창이 닫혔어도 적는다
+          if (U === me && r && (r.ok || r.why === 'over')) {
+            me.isle = isleOf(getProfileSnapshot().isle); // 「다음」을 안 누르고 내려가도 등대가 이긴 판·던질 기회를 안다
+            if (me.sheet === 'light') openLight();
+          }
+          return r;
+        })();
+        if (good) { jolt(foe, 'il-hit'); try { sfx.success(); } catch { /* 무시 */ } } else jolt(mine, 'il-hurt');
+      },
+    }, alive);
+    const r = saved ? await saved : null;
+    if (U !== me) return;
+    if (r && r.why === 'late') { if (alive()) openBoss(); return; } // 자정 — 이 답은 어제 판에 안 적었다, 오늘 판을 새로
+    if (r && (r.ok || r.why === 'over')) {
+      me.isle = isleOf(getProfileSnapshot().isle);
+      b = r.boss;
+      hearts = r.hearts || bossHearts(me.isle, day);
+    }
+    if (!alive()) return;
+    bossBars(arena, b, hearts);
+    if (!r || !(r.ok || r.why === 'over')) { qbox.replaceChildren(el('p', 'il-say', '저장이 안 됐어요 — 내려갔다 다시 와서 이어서 겨뤄요')); return; }
+  }
+  if (!alive()) return;
+  qbox.replaceChildren();
+  out.remove();
+  if (b.r === 'w') {
+    isleJingle('open');
+    try { sfx.levelUp(); } catch { /* 무시 */ }
+    qbox.appendChild(el('p', 'il-say il-bs-win', `🏆 이겼어요! ${ga(monKo(b.id))} 고개를 끄덕여요.`));
+    if (!b.c) qbox.appendChild(btn('il-go il-boss-go', '🎯 몬스터볼 던지기', () => throwBoss(() => openLight())));
+  } else {
+    qbox.appendChild(el('p', 'il-say', `💨 ${monKo(b.id)}의 바람이 셌어요! 오늘은 여기까지 — 내일 또 겨뤄요. 잃은 것은 없어요.`));
+  }
+  const back = btn('il-go il-out', '↩ 내려가기', () => openLight());
+  qbox.appendChild(back);
+  try { (qbox.querySelector('.il-boss-go') || back).focus(); } catch { /* 무시 */ }
+}
+/** 🎯 이긴 지킴이에게 몬스터볼 — 띄우기 전에 기회를 빼고 · 판정이 나는 순간 장부 줄을 지우고 · 안 던지고 닫으면 돌려준다 · after: 끝나면 다시 그릴 것 */
+async function throwBoss(after) {
+  await settleLostIsleCatch();
+  const me = U;
+  if (!me || catching || isCatchOpen()) return;
+  catching = true;
+  me.catchMsg = '';
+  const fin = () => { catching = false; if (catchSt && catchSt.tick) clearInterval(catchSt.tick); catchSt = null; if (U === me) { me.isle = isleOf(getProfileSnapshot().isle); if (after) after(); } };
+  const b = bossToday(me.isle, dayNo());
+  if (!b || b.r !== 'w' || b.c) { fin(); return; }
+  // 기회를 먼저 뺀다(예약 이름과 함께) — 지킴이·날은 저장된 기록이 돌려준 것으로(화면이 들고 있던 것이 아니라 · Codex 341 P2)
+  const rid = newRid();
+  let taken;
+  try { taken = await isleBossTake(rid); } catch { taken = { ok: false, why: 'save' }; }
+  if (!taken || !taken.ok) { if (U === me) me.catchMsg = taken && taken.why === 'none' ? '' : '🎯 기록이 잠깐 저장되지 않았어요 — 다시 눌러 주세요 (던질 기회는 그대로 있어요)'; fin(); return; }
+  const day = taken.d;
+  const id = taken.id;
+  const st = { threw: false, hold: holdsFor(day).track(rid), day, rid };
+  let url = monUrl(id);
+  if (!url) { try { url = await ensureArt(id); } catch { url = ''; } }
+  if (!url || U !== me || isCatchOpen()) {
+    const back = await st.hold.refund(giveBackFor(day));
+    if (!url && U === me) me.catchMsg = back ? '🎯 지킴이 그림을 아직 못 받았어요 — 인터넷이 되는 곳에서 다시 눌러 주세요 (던질 기회는 그대로 있어요)' : '🎯 지킴이 그림을 못 받았어요 — 던질 기회는 섬에 다시 오면 돌려줘요';
+    fin();
+    return;
+  }
+  st.me = me;
+  // 창 띄우기 — 깨어난 창이 예약을 확인하는 동안 잠시 내렸다가 같은 예약으로 다시 띄울 수 있게(checkHeld)
+  st.show = () => openCatch({
+      candidates: [{ id, ko: monKo(id), url }], xpGain: 0, coinGain: 0, levelInfo: getLevelInfo(), levelUp: 0, ballCounts: inventory(),
+      note: '🏆 등대 지킴이에게 몬스터볼을 던져요!',
+      attempt: (cid, opts) => {
+        if (st.lost) return { caught: false, chance: 0, count: 0, first: false, bonusXp: 0, info: getLevelInfo() }; // 다른 창이 쓴 예약 — 기록하지 않는다(창은 이미 닫혔어야 한다)
+        st.threw = true;
+        st.hold.judged(); // 판정이 난 순간 — 쓴 기회
+        const r = catchAttempt(cid, Math.random, opts);
+        me.log.put(r && r.caught ? { [ISLE_DAY.caught]: 1 } : { [ISLE_DAY.fled]: 1 });
+        return r;
+      },
+      onDone: (r) => {
+        if (r && r.threw === false && !st.threw) st.hold.refund(giveBackFor(day)).then((ok) => { if (!ok && U === me) me.catchMsg = '🎯 던질 기회를 돌려주는 기록이 잠깐 저장되지 않았어요 — 섬에 다시 오면 돌려줘요'; }).finally(fin);
+        else fin();
+      },
+    });
+  catchSt = st;
+  // 멈춤 감지 — 이벤트 없이 기기가 잠들었다 깨어도(맥박 사이가 벌어짐) 예약을 다시 본다
+  st.lastTick = Date.now();
+  st.tick = setInterval(() => {
+    const now = Date.now();
+    if (catchSt !== st) { clearInterval(st.tick); return; }
+    if (now - st.lastTick >= AWAY_MS) checkHeld();
+    st.lastTick = now;
+  }, 5000);
+  try {
+    st.show();
+  } catch {
+    const back = await st.hold.refund(giveBackFor(day));
+    if (U === me) me.catchMsg = back ? '🎯 잡기 화면을 열지 못했어요 — 다시 눌러 주세요 (던질 기회는 돌려놨어요)' : '🎯 잡기 화면을 열지 못했어요 — 던질 기회는 섬에 다시 오면 돌려줘요';
+    fin();
+  }
 }
 /** 지도 그림 — 땅 꺾은선을 줄여 SVG로(가 본 자리만 칠함 · 셈 글 없음) */
 /** 땅 높이 → 지도 세로 비율(0~1) — 위쪽에 표시 자리를 남긴다 */

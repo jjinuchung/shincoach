@@ -31,6 +31,7 @@ import { copyPhotos, photosOf, takePhotoRule, hangRule } from './photo.js'; // �
 import { copyGuest, arriveRule, guestPlayRule, guestNow as guestNowOf } from './guest.js'; // 🐾 손님 포켓몬 (v385 · 순수)
 import { copyCook, cookRule, cookGiveRule, cookKeepRule, cookEatRule, cookGiveBoxRule } from './cook.js'; // 🍳 주방 요리 (v452 · 🍱 보관 v465 · 순수)
 import { copyIsle, shellRule as isleShellRule, caveRule as isleCaveRule, doneRule as isleDoneRule, spotRule as isleSpotRule, pickRule as islePickRule, matesRule as isleMatesRule } from './isle.js'; // 🏝️ 섬 탐험 (v456 · 순수)
+import { bossAnswerRule as isleBossAnswerRule, bossTakeRule as isleBossTakeRule, bossGiveBackRule as isleBossGiveBackRule, bossHeldRule as isleBossHeldRule } from './isle.js'; // 🏆 섬 지킴이 대결 (v476)
 import { copyWx } from './wx.js'; // ❄️🌧️ 날씨 이벤트 (v462 · 순수)
 import { copyBday, bdaySeenRule, bdayPickRule } from './bday.js'; // 🎂 생일 파티 (v453 · 순수)
 import { fireGiftRule } from './fire.js'; // 🔥 30일·60일 선물 (v455 · 순수)
@@ -1122,9 +1123,9 @@ export function journeyEvent(req) {
 export function isleShell(id) {
   return houseDo((p) => isleShellRule(p, id, Date.now()));
 }
-/** 🧩 동굴 풀기 → { ok, isNew } */
-export function isleCave(id) {
-  return houseDo((p) => isleCaveRule(p, id, Date.now()));
+/** 🧩 동굴 풀기 → { ok, isNew, opened } · day: 자물쇠를 푼 날(자정을 넘겼으면 'late' — v476 Codex 340) */
+export function isleCave(id, day = 0) {
+  return houseDo((p) => isleCaveRule(p, id, Date.now(), day));
 }
 /** 🌿🔥 덩굴·모닥불·등불 → { ok, isNew, mon } · 'nopower' 그 타입 힘을 쓸 친구가 없음 */
 export function isleDone(id) {
@@ -1141,6 +1142,22 @@ export function islePick(k) {
 /** 🎒 함께 갈 친구 둘 → { ok, ids } */
 export function isleMates(ids) {
   return houseDo((p) => isleMatesRule(p, ids, Date.now()));
+}
+/** ⚔️ 지킴이 대결 답 하나 → { ok, boss, hearts } · 'dark' 'over' 'bad' (v476 — 하루 한 판 · 맞히면 지킴이 체력 · 틀리면 ❤️) */
+export function isleBossAnswer(want, right, day = 0) {
+  return houseDo((p) => isleBossAnswerRule(p, want, right, Date.now(), day));
+}
+/** 🎯 이긴 지킴이에게 던질 기회 빼기 — rid: 예약 이름(장부 줄) → { ok, id, d } · 'none' (v476) */
+export function isleBossTake(rid) {
+  return houseDo((p) => isleBossTakeRule(p, Date.now(), rid));
+}
+/** 🎯 안 던지고 닫았다 → 기회 돌려주기 — 뺀 날(day)의 그 예약(rid)만 → { ok } · 'none' (v476 · Codex 340·341 P1) */
+export function isleBossGiveBack(day, rid) {
+  return houseDo((p) => isleBossGiveBackRule(p, day, rid));
+}
+/** 🎯 그 예약이 아직 내 것인가 → { ok } · 'lost' (저장된 기록으로 · 바꾸지 않는다 · v476 Codex 342) */
+export function isleBossHeld(day, rid) {
+  return houseDo((p) => isleBossHeldRule(p, day, rid));
 }
 // 🎣 학습 낚시터 (v366) — 도감·💰는 저장된 프로필로 한 트랜잭션(houseDo — 두 창이 같은 날 한도를 넘겨 받지 않게 · 저장이 안 되면 없던 일)
 /** 🎣 낚시 저장값 (그리기용 복사본) */

@@ -306,7 +306,7 @@ test('🔗 잇기 — 섬 화면이 음악을 틀고(장면) 닫을 때 멈춤 �
   assert.match(v, /  isleMusicStop\(\);\n  me\.imgs\.clear\(\);/, '닫을 때 멈춤');
   assert.match(v, /isleMusicWake\(\); openIsleNow\(\)/, '띠를 누른 손길 안에서 깨움');
   assert.match(v, /U\.touchAt = performance\.now\(\); isleMusicWake\(\);/, '섬을 누를 때마다 소리 장치를 깨움 (Codex 294 P2)');
-  assert.match(v, /function onKey\(e\) \{\n  if \(!U\) return;\n  U\.touchAt = performance\.now\(\);\n  isleMusicWake\(\);/);
+  assert.match(v, /function onKey\(e\) \{\n  if \(!U \|\| isCatchOpen\(\)[^\n]*\) return;[^\n]*\n  U\.touchAt = performance\.now\(\);\n  isleMusicWake\(\);/); // v476 — 🎯 잡기 창이 떠 있으면 키는 그 창 몫
   assert.match(v, /btn\('il-hb il-music', '🎵'/);
   for (const k of ['open', 'power', 'pick', 'dusk']) assert.match(v, new RegExp(`isleJingle\\('${k}'\\)`), k);
   const sw = read('sw.js');

@@ -6848,3 +6848,28 @@ body:has(> #house:not([hidden]), > #il-isle:not([hidden]), > #lk-lake:not([hidde
 .math-practice-note.mh-rule { margin: 0 0 10px; }
 @media (max-width: 520px) { .mh-sun { justify-content: center; } .mh-sun-pic { width: 84px; height: 84px; } .mh-pal { width: 70px; height: 70px; } } /* 폰 — 그림이 한 줄을 따로 쓸 때 가운데로 */
 @media (prefers-reduced-motion: reduce) { .mh-tile:active, .mh-row:active { transform: none; } }
+
+/* 🏆 섬 오늘의 지킴이 (v476) — 등대 카드 안 지킴이 칸 · 겨루기 카드(파트너 ❤️ · 지킴이 체력 칸) · 🍎 바람 열매 · 잡기 창은 섬 위로 */
+.il-boss-at { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: #fff4d6; box-shadow: inset 0 0 0 2px #f0c35a; }
+.il-boss-pic { width: 72px; height: 72px; object-fit: contain; flex: 0 0 auto; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.2)); }
+.il-boss-txt { flex: 1 1 auto; min-width: 0; }
+.il-boss-txt .il-say { text-align: left; font-weight: 700; word-break: keep-all; }
+.il-go.il-boss-go { background: #2f6fb3; border-color: #2f6fb3; }
+.il-catchmsg { font-size: 0.95rem; color: #8a4b00; }
+.il-fruit { font-weight: 700; color: #b4232a; }
+.il-bs { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 18px; background: linear-gradient(180deg, #bfe6f7, #e8f7ee); }
+.il-bs-foe, .il-bs-me { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.il-bs-foepic { width: 128px; height: 128px; object-fit: contain; filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.25)); }
+.il-bs-mepic { width: 84px; height: 84px; object-fit: contain; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.22)); }
+.il-bs-hp { display: flex; gap: 4px; }
+.il-bs-hp i { width: 18px; height: 10px; border-radius: 4px; background: #d7dde2; }
+.il-bs-hp i.on { background: #e0484f; }
+.il-bs-hearts { font-size: 1.2rem; letter-spacing: 1px; min-height: 1.5em; }
+.il-bs-win { font-weight: 800; color: #1f6b33; }
+.il-hit { animation: il-hit 0.6s ease-out; }
+.il-hurt { animation: il-hurt 0.6s ease-out; }
+@keyframes il-hit { 0%, 100% { transform: none; filter: none; } 20% { transform: translateX(8px) rotate(4deg); filter: brightness(1.8); } 45% { transform: translateX(-6px); } 70% { transform: translateX(3px); } }
+@keyframes il-hurt { 0%, 100% { transform: none; } 25% { transform: translateX(-7px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
+@media (prefers-reduced-motion: reduce) { .il-hit, .il-hurt { animation: none; } }
+@media (max-width: 520px) { .il-bs-foepic { width: 96px; height: 96px; } .il-bs-mepic { width: 64px; height: 64px; } }
+body:has(> #il-isle:not([hidden])) #catch { z-index: 70; } /* 🎯 지킴이 잡기 창은 섬 창(66) 위에 */

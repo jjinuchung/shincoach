@@ -531,6 +531,8 @@ const DAILY_SUMS = ['seconds', 'speakAttempts', 'speakPass', 'puzzles', 'puzzleS
   'isleMathAt', 'isleEnAt', 'isleKorAt', 'isleNsAt',
   //   🎵 섬 음악(v457, islebgm.js) — 소리가 난 초 · 진우가 🎵로 끈 수·다시 켠 수
   'isleMusicSec', 'isleMusicOff', 'isleMusicOn',
+  //   🏆 섬 지킴이 대결(v476) — 이긴 판·진 판(하루 한 판) · 🎯 이긴 지킴이에게 던져 잡음·놓침
+  'isleBossW', 'isleBossL', 'isleCaught', 'isleFled',
   // 🍳🎵 주방 음악 (2026-12-20 v468, cookbgm.js) — 소리가 난 초 · 진우가 🎵로 끈 수·다시 켠 수
   'cookMusicSec', 'cookMusicOff', 'cookMusicOn',
   // 📝 요리 중 학습 문제 (2026-12-20 v469, cookq.js) — 도구를 누른 판 · 낸 문제 · 맞힌 문제 · 과목마다 낸·맞힌 · 과목마다 그날 차례 줄에서 넘긴 자리(📤엔 안 씀)

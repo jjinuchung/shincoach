@@ -48,8 +48,8 @@ test('🐚 조개 줍기 · 넷마다 고를 것 · ❤️ 하트 / 💪 기력 
 test('🧩 동굴 · 📍 자리(지도·이어 하기) · 🌿🔥 덩굴·모닥불·등불은 그 타입 친구가 있어야(없는 타입이면 파트너가 대신)', () => {
   const p = prof();
   assert.deepEqual(caveRule(p, 'w_cave9', T), { ok: false, why: 'bad' });
-  assert.deepEqual(caveRule(p, 'w_cave1', T), { ok: true, isNew: true });
-  assert.deepEqual(caveRule(p, 'w_cave1', T), { ok: true, isNew: false });
+  assert.deepEqual(caveRule(p, 'w_cave1', T), { ok: true, isNew: true, opened: true }); // v476 — opened: 오늘 문을 새로 열었다
+  assert.deepEqual(caveRule(p, 'w_cave1', T), { ok: true, isNew: false, opened: false });
   assert.deepEqual(spotRule(p, 'w_top', T), { ok: true, isNew: true });
   assert.deepEqual(spotRule(p, 'w_top', T + 5), { ok: true, isNew: false });
   assert.deepEqual(p.isle.pos, { id: 'w_top', at: T + 5 }, '마지막 자리는 늘 새로');
