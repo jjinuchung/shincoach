@@ -6210,6 +6210,9 @@ button.lt-card:focus-visible { outline: 3px solid #7c3aed; outline-offset: 1px; 
 .lk-end-list { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; color: #12343b; }
 /* 🌦️ 날씨 칩 · 📖 도감 단추 · 💡 물음 밑 도움말 · 틀렸을 때 그 실수의 힌트 (v367) */
 .lk-wx { padding: 5px 12px; border-radius: 999px; background: rgba(255, 253, 248, 0.88); font-size: 0.95rem; white-space: nowrap; }
+/* 🎯 오늘의 대물 칩 (v477) — 날씨 칩 옆 · 낚으면 금빛 */
+.lk-big { padding: 5px 12px; border-radius: 999px; background: rgba(255, 244, 214, 0.94); color: #6b4a00; font-size: 0.95rem; font-weight: 700; white-space: nowrap; }
+.lk-big.is-done { background: #ffd95a; color: #4a3300; }
 .lk-dexbtn { min-height: 40px; padding: 4px 14px; border-radius: 999px; border: 0; background: rgba(255, 253, 248, 0.92); color: #12343b; font: inherit; font-size: 0.98rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .lk-tip { margin: 0; padding: 6px 10px; border-radius: 10px; background: #fff4d6; color: #6b4a00; font-size: 1rem; }
 .lk-hint { margin: 0; padding: 8px 12px; border-radius: 10px; background: #e8f1f3; color: #12343b; font-size: 1.02rem; line-height: 1.5; }

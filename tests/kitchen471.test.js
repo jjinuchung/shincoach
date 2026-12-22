@@ -197,5 +197,5 @@ test('🔗 잇기 — 라면 끓이는 차례 · 푼 달걀은 보관·주기에
   assert.ok(ver((/CACHE_VERSION = '(v\d+)'/.exec(sw) || [])[1]) >= 471);
   assert.ok(ver((/APP_VERSION = '(v\d+)'/.exec(src('js/version.js')) || [])[1]) >= 471);
   assert.equal(RECIPES.length, 48);
-  assert.match(src('js/db.js'), /const DB_VERSION = 6;/, '옛 v470 창은 새 판이 열리면 닫힌다(새 재료·요리 칸을 지우지 못하게 · Codex 325 P2)');
+  assert.ok(Number((/const DB_VERSION = (\d+);/.exec(src('js/db.js')) || [])[1]) >= 6, '옛 v470 창은 새 판이 열리면 닫힌다(새 재료·요리 칸을 지우지 못하게 · Codex 325 P2 · v477에서 7)');
 });

@@ -29,18 +29,26 @@
 //   Codex 190차 「추천대로」: 안 푼 다음 날 몫은 7일 안에서 이어 감 · 틀린 칸의 단계·문제 글 지문(fishRedoWait)으로 다시 열어도 같은 단계·다른 문제 ·
 //   다음 날 몫 상한은 하루에 · 다음 날 몫 카드 머리 「지난번」 · 자정을 넘긴 창 처리는 lakeview(stepLines)
 // v416 (2026-11-11 아버님 「낚시터 영어에 한 단계 어려운 꼴」 → 「추천대로」): 🔶 영어만 맨 위 단계 4(lvTop — 🎬 대사 빈칸 · lakelevel.js) · 단계별 칸 FISH_LV_Q[4]
+// v477 (2026-12-22 품질 점검 ④ 기본안 「추천대로」 — 옛 표는 한 마리에 문제 5~11개): 한 마리 문제 3~5개 —
+//   ① 던지기 문제는 그대로(맞히면 먼 자리 + 밑밥까지 chumOf) · ② 밑밥 문제 없앰 · ③ 바늘 걸기 문제 대신 챔질 손맛(hookDeep — HOOK_FAST_MS 안이면 깊이) ·
+//   ④⑤ STARS 새 표 · 자리 열리는 수 3·8 · 🥅 뜰채 수학은 써서 NET_TRIES번 틀리면 풀이를 보고 다가감(netFree — 🤷는 안 셈) ·
+//   🎯 오늘의 대물(bigTargetOf — 날짜·그날 앞 도감으로 ★3 위 한 종 · 못 낚은 종 먼저 · ×2 · 낚으면 BIG_COINS 하루 한 번, 하루 40과 따로 · bigDay) ·
+//   📤 한 마리에 문제 · ⚡ 빠른 챔질 · 🎯 · 🥅 넘김
 // ★ 이 파일은 아무것도 import하지 않는다 — 시험이 DOM·IndexedDB 없이 부른다 · 난수는 rng() 인자로
 
 /** 하루 낚시 시간(분) · 손을 이만큼(ms) 안 대면 시간을 안 셈(⏳ 과목 시계와 같은 셈) */
 export const FISH_DAY_MIN = 20;
 export const FISH_IDLE_MS = 120000;
-/** 별마다 사투 표시점 수 · 뜰채 걸음 수 (아버님 기본안 표 그대로) */
+/**
+ * 별마다 사투 표시점 수 · 뜰채 걸음 수 — v477(품질 점검 ④ 「추천대로」): 한 마리 문제를 5~11개에서 3~5개로
+ * (옛 표 ★1 1·1 · ★2 2·1 · ★3 2·2 · ★4 3·2 · ★5 4·3 — 큰 물고기가 조금 더 버티는 맛은 남김)
+ */
 export const STARS = {
   1: { fight: 1, net: 1 },
-  2: { fight: 2, net: 1 },
-  3: { fight: 2, net: 2 },
-  4: { fight: 3, net: 2 },
-  5: { fight: 4, net: 3 },
+  2: { fight: 1, net: 1 },
+  3: { fight: 2, net: 1 },
+  4: { fight: 2, net: 1 },
+  5: { fight: 2, net: 2 },
 };
 /**
  * 저수지 물고기 16종 — key · 이름 · 별 · 길이 범위(cm, 전장) · 무게 계수 a(무게 g = a × cm³) · 같은 별 안에서 나오는 몫 · 외래종
@@ -170,31 +178,32 @@ export const WOLCHEOK = 30.3;
 export const SAJJA = 40;
 
 /**
- * 그날 자리 셋 — 거리(m) · 열리는 그날 정답 수 · 별마다 몫 · 밑밥 문제 수
- * 처음엔 물가만 → 그날 맞힌 문제가 쌓이면 수초 밭 → 깊은 곳 (다음 날은 다시 물가부터)
+ * 그날 자리 셋 — 거리(m) · 열리는 그날 정답 수 · 별마다 몫 · 밑밥 몫(v477부터 문제 수가 아니라 ① 던지기를 맞히면 들어가는 밑밥 — chumOf)
+ * 처음엔 물가만 → 그날 맞힌 문제가 쌓이면 수초 밭 → 깊은 곳 (다음 날은 다시 물가부터) ·
+ * v477: 한 마리 문제가 반쯤으로 줄어 열리는 수도 6·16 → 3·8(지금처럼 첫 물고기 뒤에 둘째 자리 · 두세 마리 뒤에 셋째 자리)
  */
 export const SPOTS = [
   { key: 'shore', ko: '물가', m: 8, need: 0, chum: 1, w: { 1: 10, 2: 5, 3: 1, 4: 0, 5: 0 } },
-  { key: 'weed', ko: '수초 밭', m: 14, need: 6, chum: 2, w: { 1: 4, 2: 6, 3: 4, 4: 1, 5: 0 } },
-  { key: 'deep', ko: '깊은 곳', m: 20, need: 16, chum: 2, w: { 1: 2, 2: 4, 3: 5, 4: 3, 5: 1 } },
+  { key: 'weed', ko: '수초 밭', m: 14, need: 3, chum: 2, w: { 1: 4, 2: 6, 3: 4, 4: 1, 5: 0 } },
+  { key: 'deep', ko: '깊은 곳', m: 20, need: 8, chum: 2, w: { 1: 2, 2: 4, 3: 5, 4: 3, 5: 1 } },
 ];
 /** 🏞️ 강의 자리 셋 (v368) — 거리·열리는 정답 수·별 몫·밑밥 문제 수는 저수지 자리와 같다 */
 export const RIVER_SPOTS = [
   { key: 'riffle', ko: '여울', m: 8, need: 0, chum: 1, w: { ...SPOTS[0].w } },
-  { key: 'rock', ko: '바위 밑', m: 14, need: 6, chum: 2, w: { ...SPOTS[1].w } },
-  { key: 'pool', ko: '깊은 소', m: 20, need: 16, chum: 2, w: { ...SPOTS[2].w } },
+  { key: 'rock', ko: '바위 밑', m: 14, need: 3, chum: 2, w: { ...SPOTS[1].w } },
+  { key: 'pool', ko: '깊은 소', m: 20, need: 8, chum: 2, w: { ...SPOTS[2].w } },
 ];
 /** 🌊 바다의 자리 셋 (v369) — 거리·열리는 정답 수·별 몫·밑밥 문제 수는 저수지 자리와 같다 */
 export const SEA_SPOTS = [
   { key: 'harbor', ko: '방파제 안쪽', m: 8, need: 0, chum: 1, w: { ...SPOTS[0].w } },
-  { key: 'tetra', ko: '테트라포드', m: 14, need: 6, chum: 2, w: { ...SPOTS[1].w } },
-  { key: 'offshore', ko: '먼 바다', m: 20, need: 16, chum: 2, w: { ...SPOTS[2].w } },
+  { key: 'tetra', ko: '테트라포드', m: 14, need: 3, chum: 2, w: { ...SPOTS[1].w } },
+  { key: 'offshore', ko: '먼 바다', m: 20, need: 8, chum: 2, w: { ...SPOTS[2].w } },
 ];
 /** 🚤 배 낚시의 포인트 셋 (v386) — 거리·열리는 정답 수·별 몫·밑밥 문제 수는 저수지 자리와 같다 */
 export const BOAT_SPOTS = [
   { key: 'sandbed', ko: '모래 바닥', m: 8, need: 0, chum: 1, w: { ...SPOTS[0].w } },
-  { key: 'reef', ko: '물속 바위', m: 14, need: 6, chum: 2, w: { ...SPOTS[1].w } },
-  { key: 'abyss', ko: '깊은 바다', m: 20, need: 16, chum: 2, w: { ...SPOTS[2].w } },
+  { key: 'reef', ko: '물속 바위', m: 14, need: 3, chum: 2, w: { ...SPOTS[1].w } },
+  { key: 'abyss', ko: '깊은 바다', m: 20, need: 8, chum: 2, w: { ...SPOTS[2].w } },
 ];
 const SPOTS_OF = { lake: SPOTS, river: RIVER_SPOTS, sea: SEA_SPOTS, boat: BOAT_SPOTS };
 /** 그 낚시터의 자리 셋 */
@@ -216,7 +225,19 @@ export function castSpot(correct, okToday, place = 'lake') {
   const list = spotsOf(place);
   return correct ? list[openSpots(okToday) - 1] : list[0];
 }
-/** ② 밑밥 정답 c개일 때 별 몫의 배수 — ★1은 줄고 ★3 위로는 는다(c=2면 ★5 두 배) */
+/** ② 밑밥 (v477 — 문제 없이) — ① 던지기를 맞혔으면 그 자리 밑밥이 다 들어감(옛 「밑밥 문제를 다 맞힘」과 같은 몫) · 틀렸으면 0 */
+export function chumOf(castOk, spot) {
+  return castOk ? nz(spot && spot.chum) : 0;
+}
+/** ③ 챔질 손맛 (v477 — 바늘 걸기 문제 대신) — 찌가 쏙 들어간 뒤 이만큼(ms · 게임 시계) 안에 누르면 깊이 걸림 · 늦으면 얕게(사투 표시점 하나 더) */
+export const HOOK_FAST_MS = 700;
+export function hookDeep(delayMs) {
+  const d = Number(delayMs);
+  return Number.isFinite(d) && d >= 0 && d <= HOOK_FAST_MS;
+}
+export const HOOK_FAST = '⚡ 빠른 챔질! 바늘이 깊이 걸렸어요 — 꾹 감아요';
+export const HOOK_SLOW = '🎣 살짝 걸렸어요 — 다음엔 찌가 쏙 들어가자마자 톡!';
+/** ② 밑밥 c개일 때 별 몫의 배수 — ★1은 줄고 ★3 위로는 는다(c=2면 ★5 두 배) */
 export function chumFactor(star, c) {
   return Math.max(0.3, 1 + (0.5 * nz(c) * (star - 2)) / 3);
 }
@@ -596,7 +617,8 @@ export function lakeOf(raw) {
   const paid = isObj(r.paid) ? { ...r.paid } : {};
   if (isDay(r.day)) paid[r.day] = Math.max(nz(paid[r.day]), nz(r.coins));
   const pick = pickRawOf(r.pick);
-  return { dex, paid: paidOf(paid), ...(pick ? { pick } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}) };
+  // bigDay = 🎯 오늘의 대물 💰를 마지막으로 받은 날 (v477 — 하루 한 번)
+  return { dex, paid: paidOf(paid), ...(pick ? { pick } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(isDay(r.bigDay) ? { bigDay: r.bigDay } : {}) };
 }
 export function copyLake(raw) {
   return lakeOf(raw);
@@ -619,11 +641,14 @@ export function mergeLake(a, b) {
   // 고른 물가·미끼·낚싯대 색은 나중에 바꾼 쪽 (같으면 앞쪽) — 산 채비는 가방(items)이라 💰와 같은 쪽을 따른다
   const pick = !x.pick ? y.pick : !y.pick ? x.pick : y.pick.at > x.pick.at ? y.pick : x.pick;
   const mk = Object.keys(more).sort().slice(0, MORE_MAX);
-  return { dex, paid: paidOf(paid), ...(pick ? { pick: { ...pick } } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}) };
+  // 🎯 대물 받은 날은 늦은 쪽 (v477 — 옛 백업이 오늘 받은 것을 지워 한 번 더 받게 하지 않게)
+  const bigDay = [x.bigDay, y.bigDay].filter(Boolean).sort().pop() || '';
+  return { dex, paid: paidOf(paid), ...(pick ? { pick: { ...pick } } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(bigDay ? { bigDay } : {}) };
 }
 /**
  * 🐟 한 마리 낚음 (프로필 규칙 — xp.houseDo 안에서 저장된 프로필로) — 도감 · 💰(하루 한도까지) · 날은 트랜잭션 안의 시각으로
- * fish = { key, cm } (별·🏅는 여기서 다시 셈) → { ok, first, best, coins } · 모르는 종·범위 밖 길이는 { ok:false, why:'bad' }
+ * fish = { key, cm } (별·🏅는 여기서 다시 셈) → { ok, first, best, coins, big? } · 모르는 종·범위 밖 길이는 { ok:false, why:'bad' } ·
+ * big = 🎯 그날 대물을 처음 낚아 BIG_COINS를 받았다(v477 — coins 안에 듦)
  */
 export function catchRule(p, fish, now) {
   const sp = speciesOf(fish && fish.key);
@@ -631,13 +656,15 @@ export function catchRule(p, fish, now) {
   if (!sp || !(cm >= sp.min && cm <= sp.max)) return { ok: false, why: 'bad' };
   const today = dayKeyOf(now);
   const lk = lakeOf(p.fishing);
+  const target = bigTargetOf(lk, today); // 🎯 그날 대물 (v477 — 이 한 마리를 넣기 전 도감으로 · 그날 앞 도감만 보므로 넣은 뒤와 같다)
   const wasOpen = riverOpen(lk);
   const wasSea = seaOpen(lk);
   const wasBoat = boatOpen(lk);
   const had = lk.dex[sp.key];
   const first = !had;
   const best = !!had && cm > had.best;
-  lk.dex[sp.key] = { n: (had ? had.n : 0) + 1, best: Math.max(had ? had.best : 0, cm), d: had && had.d ? had.d : today };
+  // 처음 낚은 날을 모르는 옛 칸은 다시 낚아도 모르는 채로 — 오늘로 채우면 「그날 앞 도감」에서 빠져 그날 대물이 중간에 바뀐다 (v477 Codex 346 P2-3)
+  lk.dex[sp.key] = { n: (had ? had.n : 0) + 1, best: Math.max(had ? had.best : 0, cm), d: had ? had.d : today };
   const opened = !wasOpen && riverOpen(lk); // 🏞️ 이 한 마리로 강이 열렸다 (v368 — 트랜잭션 안이라 두 창이 둘 다 「열렸어요」를 받지 않는다)
   const seaOpened = !wasSea && seaOpen(lk); // 🌊 이 한 마리로 바다가 열렸다 (v369 — 강 도감 6종째)
   const boatOpened = !wasBoat && boatOpen(lk); // 🚤 이 한 마리로 배 낚시가 열렸다 (v386 — 바다 도감 6종째)
@@ -645,11 +672,16 @@ export function catchRule(p, fish, now) {
   const want = sp.star * FISH_COINS.perStar + (first ? FISH_COINS.newKind : 0) + (badgesOf(sp.key, cm).length ? FISH_COINS.badge : 0);
   const kept = Object.keys(lk.paid);
   const noRoom = kept.length >= PAID_DAYS && kept.every((k) => k > today); // 시계가 크게 뒤로 — 오늘 몫을 적어도 paidOf가 바로 버려 한도를 못 지킨다 → 💰 없이 도감만 (v396)
-  const coins = noRoom ? 0 : Math.max(0, Math.min(want, FISH_COINS.dayMax - paid));
-  if (coins) lk.paid = paidOf({ ...lk.paid, [today]: paid + coins });
+  const capped = noRoom ? 0 : Math.max(0, Math.min(want, FISH_COINS.dayMax - paid));
+  if (capped) lk.paid = paidOf({ ...lk.paid, [today]: paid + capped });
+  // 🎯 오늘의 대물 (v477) — 하루 한 번 BIG_COINS · 하루 40 한도(paid)와 따로 · 시계가 크게 뒤로 간 때는 💰처럼 안 줌
+  // 받은 날이 오늘이거나 그 뒤면 안 줌 — 시계를 하루 앞뒤로 오가며 같은 날을 또 받지 않게 · 받은 날은 뒤로 안 감 (Codex 346 P2-1)
+  const big = !noRoom && !!target && target.key === sp.key && !(lk.bigDay && lk.bigDay >= today);
+  if (big) lk.bigDay = today;
+  const coins = capped + (big ? BIG_COINS : 0);
   p.fishing = lk;
   if (coins) { p.coins = nz(p.coins) + coins; p.coinsEarned = nz(p.coinsEarned) + coins; } // 문제를 풀어 번 코인 (📊 공부로 번 💰)
-  return { ok: true, first, best, coins, ...(opened ? { opened: true } : {}), ...(seaOpened ? { seaOpened: true } : {}), ...(boatOpened ? { boatOpened: true } : {}), ...(sp.photo ? { photo: true } : {}) }; // 🏞️·🌊·🚤·📸는 그럴 때만 (v368 · v369 · v386)
+  return { ok: true, first, best, coins, ...(big ? { big: true } : {}), ...(opened ? { opened: true } : {}), ...(seaOpened ? { seaOpened: true } : {}), ...(boatOpened ? { boatOpened: true } : {}), ...(sp.photo ? { photo: true } : {}) }; // 🎯·🏞️·🌊·🚤·📸는 그럴 때만 (v477 · v368 · v369 · v386)
 }
 
 // ───────────── 🏞️ 강 열림 · 🎒 채비 가게 · 고른 물가 (v368 · 원고 「이대로」) ─────────────
@@ -871,6 +903,71 @@ export function nibbleExtra(wkey) {
   return wkey === 'wind' ? 1 : 0;
 }
 
+// ───────────── 🎯 오늘의 대물 (v477 · 품질 점검 ④ 「추천대로」 — 날마다 바뀌어 다시 올 까닭) ─────────────
+
+/** 대물 후보의 가장 작은 별 · 낚으면 💰(하루 한 번 · 하루 40 한도와 따로) · 그날 같은 별 안에서 기우는 배(미끼·날씨와 곱해 TILT_MAX까지) */
+export const BIG_STAR_MIN = 3;
+export const BIG_COINS = 10;
+export const BIG_TILT = 2;
+/** 그날 앞까지 낚은 도감 칸 (처음 낚은 날이 그날 앞이거나 모름) — 그날 낚아도 그날 대물·열린 물가가 바뀌지 않게 */
+function dexBefore(lk, day) {
+  const out = {};
+  for (const [k, e] of Object.entries(lk.dex)) if (!e.d || e.d < day) out[k] = e;
+  return out;
+}
+/** 그날 대물 후보 — 그날 앞에 열린 물가의 ★3 위 (🌬️ 배가 쉬는 날은 배 물고기 빼고) · 아직 못 낚은 종이 있으면 그것만 · 차례 = SPECIES */
+function bigPool(lk, day) {
+  const before = { dex: dexBefore(lk, day) };
+  const open = { lake: true, river: riverOpen(before), sea: seaOpen(before), boat: boatOpen(before) && !boatRest(weatherOf(day).key) };
+  const cand = SPECIES.filter((s) => s.star >= BIG_STAR_MIN && open[s.home]);
+  const fresh = cand.filter((s) => !hasOwn(before.dex, s.key));
+  return fresh.length ? fresh : cand;
+}
+/** 날 번호로 고른 자리 (섞은 수 — 이웃 날이 몰리지 않게) */
+function bigIndex(n, dn) {
+  let a = (Math.imul(dn, 0x9e3779b1) ^ 0xb16f15) >>> 0;
+  a = Math.imul(a ^ (a >>> 16), 0x45d9f3b) >>> 0;
+  return ((a ^ (a >>> 16)) >>> 0) % n;
+}
+/**
+ * 그날 🎯 오늘의 대물 (순수 · 날짜와 그날 앞의 도감으로만 — 두 기기·두 창이 같은 날 같은 대물) → { key, ko, star, place } | null(날짜가 이상하면)
+ * 어제와 같은 종이면 다음 종(후보가 둘 이상일 때)
+ */
+export function bigTargetOf(raw, day) {
+  const dn = dayIndex(day);
+  if (!Number.isFinite(dn)) return null;
+  const lk = lakeOf(raw);
+  const pool = bigPool(lk, day);
+  if (!pool.length) return null;
+  let i = bigIndex(pool.length, dn);
+  if (pool.length > 1) {
+    const yd = new Date((dn - 1) * DAY_MS).toISOString().slice(0, 10);
+    const yp = bigPool(lk, yd);
+    if (yp.length && yp[bigIndex(yp.length, dn - 1)].key === pool[i].key) i = (i + 1) % pool.length;
+  }
+  const sp = pool[i];
+  return { key: sp.key, ko: sp.ko, star: sp.star, place: sp.home };
+}
+/** 그날 대물 💰를 이미 받았나 */
+export function bigDone(raw, day) {
+  return isDay(day) && lakeOf(raw).bigDay === day;
+}
+/** 대물이 같은 별 안에서 기우는 몫 (rollFish tilt — 그 종이 나오는 물가에서만 먹는다 · 셀·다른 별은 그대로) */
+export function bigTilt(target) {
+  return target && speciesOf(target.key) ? { [target.key]: BIG_TILT } : null;
+}
+/** 아이 화면 글 — 홈 띠·낚시터 칩·결과 칩 (셈·숫자 없음) */
+export function bigHomeLine(target, done) {
+  if (!target) return '';
+  return done ? '🏅 오늘의 대물을 낚았어요 — 내일은 누가 올까?' : `🎯 오늘의 대물은 ${target.ko}! ${PLACE_KO[target.place] || PLACE_KO.lake}에서 기다려요`;
+}
+export function bigChip(target, done, place) {
+  if (!target) return '';
+  if (done) return '🏅 대물 낚음!';
+  return `🎯 대물 ${target.ko}${place && place !== target.place ? ` · ${PLACE_KO[target.place] || ''}` : ''}`;
+}
+export const BIG_GOT = '🎯 오늘의 대물!';
+
 // ───────────── 📖 내 물고기 도감 (v367 · 원고 「이대로」) ─────────────
 
 /** 도감 소개 한 줄 — 원고(2단계 기본안 10번)에서 공개 자료로 확인한 것 · 낚은 칸에만 보인다 */
@@ -999,6 +1096,12 @@ export const FISH_MATH_AT = 'fishMathAt';
 /** 그날 🥅 뜰채에서 못 푼 숫자판 수학을 같은 칸·다른 수로 한 번 더 낸 수 (v419 — 수학 칸 안의 몫 · 다시 열 때 차례 자리에서 뺀다) */
 export const FISH_AGAIN_Q = 'fishAgainQ';
 export const AGAIN_BADGE = '🔁 숫자만 바꿔 한 번 더';
+/** 그날 ③ 챔질 수 · 그 가운데 ⚡ 빠른 챔질(깊이 걸림) 수 (v477 — 바늘 걸기 문제 대신 손맛) */
+export const FISH_HOOK = ['fishHookN', 'fishHookFast'];
+/** 그날 🥅 뜰채에서 써서 두 번 틀려 풀이를 보고 넘어간 수 (v477) */
+export const FISH_NET_FREE = 'fishNetFree';
+/** 그날 🎯 오늘의 대물을 낚았나 (v477 — 0·1) */
+export const FISH_BIG = 'fishBig';
 /**
  * 🥅 뜰채에서 숫자판 수학을 못 풀면 다음 문제도 수학 (v419 — 2026-11-12 아버님 「추천대로」 · 🤷 하고 다른 과목 보기를 찍어 넘길 수 있던 길) — 순수
  * owe = null | { again } · 수학을 맞히면 null · 뜰채에서 숫자판 수학을 틀리거나 🤷 → 배운 칸(m:)이면 같은 칸·다른 수(again) ·
@@ -1012,11 +1115,22 @@ export function netGain(ok, owe) {
   return ok !== false && !owe;
 }
 export const NET_MATH_FIRST = '🔢 수학을 맞혀야 뜰채가 다가와요';
-export function netOwe(owe, stage, subj, q, ok) {
+/**
+ * v477(품질 점검 ④ 「추천대로」): owe.tries = 숫자판에 써서 틀린 수(how 'typed'만 — 🤷 모르겠어요는 안 셈) ·
+ * NET_TRIES번 써서 틀리면 풀이를 읽은 뒤(「알겠어요」) 뜰채가 다가간다(netFree — 맞힐 때까지 수학만 이어지던 것) · 🤷로 다른 과목에 넘기는 길은 그대로 막힘
+ */
+export const NET_TRIES = 2;
+export const NET_FREE = '🥅 풀이를 봤으니 이번엔 뜰채가 다가가요';
+export function netOwe(owe, stage, subj, q, ok, how = '') {
   if (subj === 'math' && ok) return null;
   if (stage !== 'net' || subj !== 'math' || ok || !q || !q.pad) return owe || null;
   const id = String(q.id || '');
-  return { again: !q.again && /^m:[A-Za-z0-9_.-]{1,40}$/.test(id) ? { id, lv: q.lv, qk: q.qk } : null };
+  const tries = nz(owe && owe.tries) + (how === 'typed' ? 1 : 0);
+  return { again: !q.again && /^m:[A-Za-z0-9_.-]{1,40}$/.test(id) ? { id, lv: q.lv, qk: q.qk } : null, tries };
+}
+/** 써서 NET_TRIES번 틀렸나 (v477) — 그러면 창이 빚을 풀고 한 걸음 다가간다 */
+export function netFree(owe) {
+  return !!owe && nz(owe.tries) >= NET_TRIES;
 }
 /**
  * 🔢 낚시터 「이미 배운 수학」 한 문제의 칸별 기록 줄 (v377 — 2026-11-01 기본안 「추천대로」) — 'frac.add|1|시각36진수+무작위' · 문제 id가 m:칸이 아니면 ''
@@ -1292,12 +1406,18 @@ export function lakeDayLine(d, fmtMin) {
   // 수학 칸 안의 몫 — 🐟 물고기 수학 · ✍️ 직접 쓰기(v418 · 🤷 모르겠어요 수) · 🔁 뜰채에서 숫자만 바꿔 한 번 더 낸 수(v419)
   const fm = (s) => {
     if (s !== 'math') return '';
-    const parts = [nz(d[FISH_FM_Q[0]]) ? `🐟 ${nz(d[FISH_FM_Q[1]])}/${nz(d[FISH_FM_Q[0]])}` : '', nz(d[FISH_PAD_Q[0]]) ? `✍️ 직접 쓰기 ${nz(d[FISH_PAD_Q[1]])}/${nz(d[FISH_PAD_Q[0]])} · 🤷 ${nz(d[FISH_PAD_Q[2]])}` : '', nz(d[FISH_AGAIN_Q]) ? `🔁 뜰채 한 번 더 ${nz(d[FISH_AGAIN_Q])}` : ''].filter(Boolean);
+    const parts = [nz(d[FISH_FM_Q[0]]) ? `🐟 ${nz(d[FISH_FM_Q[1]])}/${nz(d[FISH_FM_Q[0]])}` : '', nz(d[FISH_PAD_Q[0]]) ? `✍️ 직접 쓰기 ${nz(d[FISH_PAD_Q[1]])}/${nz(d[FISH_PAD_Q[0]])} · 🤷 ${nz(d[FISH_PAD_Q[2]])}` : '', nz(d[FISH_AGAIN_Q]) ? `🔁 뜰채 한 번 더 ${nz(d[FISH_AGAIN_Q])}` : '', nz(d[FISH_NET_FREE]) ? `🥅 두 번 써서 틀려 넘김 ${nz(d[FISH_NET_FREE])}` : ''].filter(Boolean);
     return parts.length ? `(${parts.join(' · ')})` : '';
   };
   const q = asked.map((s) => `${KO[s]} ${nz(d[FISH_DAY_Q[s][1]])}/${nz(d[FISH_DAY_Q[s][0]])}${fm(s)}`).join(' · ');
   const away = [nz(d && d[FISH_RIVER]) ? `🏞️ 강 ${nz(d[FISH_RIVER])}` : '', nz(d && d[FISH_SEA]) ? `🌊 바다 ${nz(d[FISH_SEA])}` : '', nz(d && d[FISH_BOAT]) ? `🚤 배 ${nz(d[FISH_BOAT])}` : ''].filter(Boolean);
-  const rv = away.length ? `(${away.join(' · ')})` : '';
+  // v477 — 챔질 손맛을 쓴 날만(옛 날 줄은 그대로): 한 마리에 낸 문제(낸 문제 ÷ 낚은 마리 · 셀·끝내지 못한 물고기의 문제도 듦) · ⚡ 빠른 챔질 · 🎯 오늘의 대물
+  const hookN = nz(d && d[FISH_HOOK[0]]);
+  const allQ = SUBJECTS.reduce((a, s) => a + nz(d && d[FISH_DAY_Q[s][0]]), 0);
+  const per = hookN && nz(d.fishCatch) ? ` · 한 마리에 문제 ${(allQ / nz(d.fishCatch)).toFixed(1)}` : '';
+  const hk = hookN ? ` · ⚡ 빠른 챔질 ${nz(d[FISH_HOOK[1]])}/${hookN}` : '';
+  const bg = nz(d && d[FISH_BIG]) ? ' · 🎯 오늘의 대물 낚음' : '';
+  const rv = `${away.length ? `(${away.join(' · ')})` : ''}${per}${hk}${bg}`;
   const by = fishMathByConcept(d && d.fishMathKeys);
   const cm = by.length ? ` · 🔢 배운 칸별 ${by.slice(0, 8).map((g) => `${g.id} ${g.ok}/${g.n}`).join(' · ')}${by.length > 8 ? ` 외 ${by.length - 8}칸` : ''}` : '';
   const lvs = [2, 3, 4].filter((l) => nz(d && d[FISH_LV_Q[l][0]])).map((l) => `${l}단계 ${nz(d[FISH_LV_Q[l][1]])}/${nz(d[FISH_LV_Q[l][0]])}`);

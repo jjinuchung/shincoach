@@ -98,15 +98,15 @@ test('🚤 배 11종 — 원고 그대로(이름·별·길이·문어 무리) ·
 });
 
 test('⚓ 배 포인트 셋 — 모래 바닥 8 · 물속 바위 14 · 깊은 바다 20 · 열리는 수·별 몫·밑밥은 저수지와 같음 · 던지기는 배 포인트 · 배엔 배 것만 · 길이는 범위 안', () => {
-  assert.deepEqual(BOAT_SPOTS.map((s) => [s.key, s.ko, s.m, s.need, s.chum]), [['sandbed', '모래 바닥', 8, 0, 1], ['reef', '물속 바위', 14, 6, 2], ['abyss', '깊은 바다', 20, 16, 2]]);
+  assert.deepEqual(BOAT_SPOTS.map((s) => [s.key, s.ko, s.m, s.need, s.chum]), [['sandbed', '모래 바닥', 8, 0, 1], ['reef', '물속 바위', 14, 3, 2], ['abyss', '깊은 바다', 20, 8, 2]]);
   BOAT_SPOTS.forEach((s, i) => assert.deepEqual(s.w, SPOTS[i].w, s.ko));
   assert.equal(spotsOf('boat'), BOAT_SPOTS);
   assert.equal(spotsOf('nope'), SPOTS, '모르는 물가는 저수지');
   for (const s of BOAT_SPOTS) assert.equal(placeOfSpot(s), 'boat');
   assert.equal(placeOfSpot({ key: 'zzz' }), 'lake');
   assert.equal(castSpot(true, 0, 'boat').key, 'sandbed');
-  assert.equal(castSpot(true, 6, 'boat').key, 'reef');
-  assert.equal(castSpot(true, 16, 'boat').key, 'abyss');
+  assert.equal(castSpot(true, 3, 'boat').key, 'reef'); // v477 문턱 3·8
+  assert.equal(castSpot(true, 8, 'boat').key, 'abyss');
   assert.equal(castSpot(false, 99, 'boat').key, 'sandbed');
   assert.deepEqual(starOdds(BOAT_SPOTS[2], 2), starOdds(SPOTS[2], 2), '별 몫은 깊은 곳과 같다');
   for (const st of [1, 2, 3, 4, 5]) for (const [x] of poolAt('boat', st)) assert.equal(x.home, 'boat');

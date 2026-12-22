@@ -365,7 +365,7 @@ test('🔌 잇기 — 🗺️ 물가·🎒 채비·🐛 미끼 칩 · 가게 보
   assert.match(fv, /closeDexView\(\);[^\n]*\n\s*closeShop\(\);\n\s*if \(ui\) closeLake\(true\);/, '낚시터를 열 때 가게도 닫음');
   const lv = src('js/lakeview.js');
   for (const k of ['place: pk.place,', 'riverOpen: riverOpen(lakeRaw()),', 'pick: pk,', 'gear: () => gearState(),', 'buyGear: (id) => lakeBuy(id),', 'onPick: (want) => lakePick(want),', 'lookNow: () => avatarOf(getProfileSnapshot()).look,']) assert.ok(lv.includes(k), k);
-  assert.match(lv, /put\(\{ fishCatch: 1, \.\.\.\(f\.place === 'river' \? \{ \[FISH_RIVER\]: 1 \} : \{\}\), \.\.\.\(f\.place === 'sea' \? \{ \[FISH_SEA\]: 1 \} : \{\}\), \.\.\.\(f\.place === 'boat' \? \{ \[FISH_BOAT\]: 1 \} : \{\}\) \}\);/); // v386 🚤
+  assert.match(lv, /put\(\{ fishCatch: 1, \.\.\.\(f\.place === 'river' \? \{ \[FISH_RIVER\]: 1 \} : \{\}\), \.\.\.\(f\.place === 'sea' \? \{ \[FISH_SEA\]: 1 \} : \{\}\), \.\.\.\(f\.place === 'boat' \? \{ \[FISH_BOAT\]: 1 \} : \{\}\), \.\.\.\(r\.big \? \{ \[FISH_BIG\]: 1 \} : \{\}\) \}\);/); // v386 🚤 · v477 🎯
   const xp = src('js/xp.js');
   assert.match(xp, /if \(g && g\.kind === 'wear'\) return houseDo\(\(p\) => wearBuyRule\(p, id, Date\.now\(\)\)\);\n\s*return houseDo\(\(p\) => lakeGearRule\(p, id, Date\.now\(\)\)\);/);
   assert.match(xp, /return houseDo\(\(p\) => lakePickRule\(p, want, Date\.now\(\)\)\);/);

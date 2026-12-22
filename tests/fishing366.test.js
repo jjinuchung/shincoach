@@ -41,21 +41,22 @@ test('🐟 물고기 16종 — 별 4·3·4·3·2 · 길이 범위가 FishBase �
   assert.equal(speciesOf('toString'), null);
   assert.deepEqual(SPECIES.filter((s) => s.alien).map((s) => s.key).sort(), ['bass', 'bluegill', 'ttokbung'], '외래종은 저수지 셋뿐');
   for (const n of [1, 2, 3, 4, 5]) assert.ok(STARS[n].fight >= 1 && STARS[n].net >= 1);
-  // 아버님 기본안 표 그대로 — 사투 1·2·2·3·4 · 뜰채 1·1·2·2·3 (한 마리 문제 5~11개)
-  assert.deepEqual([1, 2, 3, 4, 5].map((n) => [STARS[n].fight, STARS[n].net]), [[1, 1], [2, 1], [2, 2], [3, 2], [4, 3]]);
+  // v477 품질 점검 ④ 「추천대로」 — 사투 1·1·2·2·2 · 뜰채 1·1·1·1·2 (한 마리 문제 3~5개 · 옛 표 1·2·2·3·4 / 1·1·2·2·3 = 5~11개)
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => [STARS[n].fight, STARS[n].net]), [[1, 1], [1, 1], [2, 1], [2, 1], [2, 2]]);
   assert.ok(STARS[5].fight > STARS[1].fight && STARS[5].net > STARS[1].net);
 });
 
-test('📍 그날 자리 셋 — 물가 → 수초 밭(정답 6) → 깊은 곳(16) · 던지기 정답이면 열린 곳 중 가장 먼 곳 · 틀리면 물가', () => {
+test('📍 그날 자리 셋 — 물가 → 수초 밭(정답 3) → 깊은 곳(8) · 던지기 정답이면 열린 곳 중 가장 먼 곳 · 틀리면 물가', () => {
+  // v477 — 한 마리 문제가 반쯤이라 6·16 → 3·8
   assert.equal(openSpots(0), 1);
-  assert.equal(openSpots(5), 1);
-  assert.equal(openSpots(6), 2);
-  assert.equal(openSpots(15), 2);
-  assert.equal(openSpots(16), 3);
+  assert.equal(openSpots(2), 1);
+  assert.equal(openSpots(3), 2);
+  assert.equal(openSpots(7), 2);
+  assert.equal(openSpots(8), 3);
   assert.equal(openSpots(-3), 1);
   assert.equal(openSpots('x'), 1);
   assert.equal(castSpot(true, 0).key, 'shore');
-  assert.equal(castSpot(true, 6).key, 'weed');
+  assert.equal(castSpot(true, 3).key, 'weed');
   assert.equal(castSpot(true, 99).key, 'deep');
   assert.equal(castSpot(false, 99).key, 'shore');
   assert.ok(SPOTS[0].m < SPOTS[1].m && SPOTS[1].m < SPOTS[2].m);

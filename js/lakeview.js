@@ -27,8 +27,10 @@
 //   답은 fishPadQ·Ok·Idk(수학 칸 안의 몫) · 🎒 대여행·🎟️ 손님 맞이는 그대로
 // v419 (11-12 보상 길 점검 → 아버님 「추천대로」): 🥅 뜰채에서 숫자판 수학을 못 풀면 창이 다음도 수학(fishing.netOwe) — 배운 칸이면 ctx.again으로
 //   같은 칸·다른 수(againMake · 다시 풀기 줄은 안 건드림) · 낸 수는 fishAgainQ(다시 열 때 차례 자리에서 뺀다)
+// v477 (품질 점검 ④ 「추천대로」): 🎯 오늘의 대물 — 홈 띠 한 줄(fishing.bigHomeLine) · 창에 big·bigDone · 낚으면 그날 fishBig ·
+//   ⚡ 챔질 손맛 onHook → fishHookN·fishHookFast · 🥅 써서 두 번 틀려 넘어감 onNetFree → fishNetFree (한 마리 문제 수는 fishing.STARS·chumOf)
 import { openLake, isLakeOpen, openDexView, isDexOpen } from './fishview.js';
-import { SUBJECTS, doneOf, subjectShares, dayLeftSec, FISH_DAY_Q, FISH_DAY_MIN, FISH_FM_Q, FISH_LV_Q, FISH_REDO_Q, FISH_PAD_Q, FISH_MATH_AT, FISH_AGAIN_Q, FISH_RIVER, FISH_SEA, FISH_BOAT, fishMathKey, redoKey, redoPlan, redoQueue, qFingerprint, waitKey, subjectSteps, stepLines, okOfDay, WEATHER, weatherOf, dexRows, pickOf, riverOpen, seaOpen, boatOpen, boatRest, GEAR, hasGear, PLACE_KO } from './fishing.js';
+import { SUBJECTS, doneOf, subjectShares, dayLeftSec, FISH_DAY_Q, FISH_DAY_MIN, FISH_FM_Q, FISH_LV_Q, FISH_REDO_Q, FISH_PAD_Q, FISH_MATH_AT, FISH_AGAIN_Q, FISH_RIVER, FISH_SEA, FISH_BOAT, FISH_HOOK, FISH_NET_FREE, FISH_BIG, bigTargetOf, bigDone, bigHomeLine, fishMathKey, redoKey, redoPlan, redoQueue, qFingerprint, waitKey, subjectSteps, stepLines, okOfDay, WEATHER, weatherOf, dexRows, pickOf, riverOpen, seaOpen, boatOpen, boatRest, GEAR, hasGear, PLACE_KO } from './fishing.js';
 import { fishMathQ, fishMathReady } from './fishmath.js';
 import { UNIT_DRILL, unitStage, unitFishToday, unitFishCommit, answerSecOf } from './mathprog.js';
 import { lvFor } from './lakelevel.js';
@@ -86,7 +88,9 @@ export async function mountLakeCard(box) {
   body.appendChild(el('b', 'lk-home-title', '학습 낚시터')); // 🎣는 왼쪽 그림 칸에
   const last = pickOf(getProfileSnapshot()).place;
   const where = PLACE_KO[last === 'boat' && boatRest(weatherOf(clockDay()).key) ? 'sea' : last] || PLACE_KO.lake; // 마지막에 간 물가 (v368) · 🌬️ 배가 쉬는 날은 바다 (v386)
-  body.appendChild(el('span', 'lk-home-sub', done ? '오늘 낚시는 끝 — 내일 또 와요' : nz(d && d.fishSec) ? '물고기가 기다려요 — 이어서 낚아요' : `${where}에 가 볼까요? 맞힐수록 큰 물고기!`));
+  // 🎯 오늘의 대물 한 줄 (v477 — 날마다 바뀌는 다시 올 까닭 · 낚은 날은 「내일은 누가 올까?」) · 대물을 못 정하면 예전 줄
+  const big = bigHomeLine(bigTargetOf(lakeRaw(), clockDay()), bigDone(lakeRaw(), clockDay()));
+  body.appendChild(el('span', 'lk-home-sub', done ? '오늘 낚시는 끝 — 내일 또 와요' : big || (nz(d && d.fishSec) ? '물고기가 기다려요 — 이어서 낚아요' : `${where}에 가 볼까요? 맞힐수록 큰 물고기!`)));
   card.appendChild(body);
   // 오늘 낚시가 끝난 날에도 📖 도감은 볼 수 있다 (한 마리라도 낚았으면 · 🏞️ 강 칸은 열린 뒤에만 — v368)
   const caught = dexRows(lakeRaw()).some((r) => r.caught);
@@ -365,8 +369,8 @@ export async function keepCatch(f, put, catchFn = lakeCatch) {
   let r = null;
   try { r = await catchFn({ key: f.key, cm: f.cm }); } catch { r = null; }
   if (!r || !r.ok) return { ok: false, why: (r && r.why) || 'save' };
-  put({ fishCatch: 1, ...(f.place === 'river' ? { [FISH_RIVER]: 1 } : {}), ...(f.place === 'sea' ? { [FISH_SEA]: 1 } : {}), ...(f.place === 'boat' ? { [FISH_BOAT]: 1 } : {}) });
-  return { ok: true, first: !!r.first, best: !!r.best, coins: nz(r.coins), ...(r.opened ? { opened: true } : {}), ...(r.seaOpened ? { seaOpened: true } : {}), ...(r.boatOpened ? { boatOpened: true } : {}) };
+  put({ fishCatch: 1, ...(f.place === 'river' ? { [FISH_RIVER]: 1 } : {}), ...(f.place === 'sea' ? { [FISH_SEA]: 1 } : {}), ...(f.place === 'boat' ? { [FISH_BOAT]: 1 } : {}), ...(r.big ? { [FISH_BIG]: 1 } : {}) });
+  return { ok: true, first: !!r.first, best: !!r.best, coins: nz(r.coins), ...(r.big ? { big: true } : {}), ...(r.opened ? { opened: true } : {}), ...(r.seaOpened ? { seaOpened: true } : {}), ...(r.boatOpened ? { boatOpened: true } : {}) };
 }
 /**
  * 🟢 낚은 지가르데 셀을 큐브에 (v371) — xp.zygFind('fish') 한 트랜잭션(두 창이 같이 낚아도 하루 하나) ·
@@ -508,6 +512,12 @@ export async function openLakeNow() {
       })(),
       forceStar: testStar(),
       weather: testWeather() || weatherOf(today),
+      weatherNow: () => testWeather() || weatherOf(clockDay()), // 창을 켜 둔 채 새날이 되면 (v477 Codex 346 P2-4)
+      big: bigTargetOf(lakeRaw(), today), // 🎯 오늘의 대물 (v477 — 연 날로 · 그날 앞 도감으로 정해 낚아도 안 바뀜)
+      bigDone: bigDone(lakeRaw(), today),
+      bigNow: () => ({ big: bigTargetOf(lakeRaw(), clockDay()), done: bigDone(lakeRaw(), clockDay()) }), // 창을 켜 둔 채 새날이 되면 (v477)
+      onHook: (deep) => log.put({ [FISH_HOOK[0]]: 1, [FISH_HOOK[1]]: deep ? 1 : 0 }), // ⚡ 챔질 손맛 (v477)
+      onNetFree: () => log.put({ [FISH_NET_FREE]: 1 }), // 🥅 써서 두 번 틀려 넘어감 (v477)
       dexRows: () => dexRows(lakeRaw()),
       say,
       usedSec: sentSec,

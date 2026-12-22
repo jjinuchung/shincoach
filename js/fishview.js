@@ -1,5 +1,8 @@
 // 🎣 학습 낚시터 화면 (v366) — 규칙은 fishing.js(순수) · 그림은 fishart.js · 여기는 캔버스 고리·단추·문제 카드
-// 한 마리: ready →(🎯 던지기 문제) cast → wait(🍚 밑밥 문제) → nibble → bite(톡) →(🎣 바늘 걸기 문제) fight(💪 표시점 문제) → net(🥅 문제) → result
+// 한 마리: ready →(🎯 던지기 문제) cast → wait(🍚 밑밥 — v477부터 문제 없이) → nibble → bite(톡 — v477부터 빠르면 깊이) → fight(💪 표시점 문제) → net(🥅 문제) → result
+//   v477 (품질 점검 ④ 「추천대로」): 한 마리 문제 3~5개 — ② 밑밥은 ① 던지기를 맞히면 저절로(fishing.chumOf) · ③ 바늘 걸기 문제 대신 챔질 손맛(fishing.hookDeep —
+//   찌가 쏙 들어간 뒤 게임 시계로 잼 · host.onHook(deep)) · 🥅 써서 두 번 틀리면 풀이를 보고 다가감(fishing.netFree · host.onNetFree) ·
+//   🎯 오늘의 대물 칩(.lk-big — host.big · bigDone · 낚으면 결과 카드 칩 · 같은 별 안 ×2 tilt)
 // 문제 카드가 떠 있는 동안은 게임 시계(gclock)가 멈춘다 — 물고기도 숨을 고른다(시간 제한 없음 · 아버님 기본안 「이대로」)
 // 하루 시간은 진짜 시계로 센다(화면이 보이고 2분 안에 손을 댄 때만) — 다 쓰면 걸린 물고기까지 낚고 「오늘 낚시 끝」
 // host(부르는 쪽)가 주는 것: look·partnerUrl·shares·ask(subj, seed)·usedSec·dayMin·bonusMin·okToday·dex · 알림 onAnswer·onTime·onCatch·onClose
@@ -28,6 +31,7 @@ import {
   pickSubject, askOrder, activeStep, dayLeftSec, BADGE_KO, weatherTilt, nibbleExtra,
   spotsOf, PLACES, PLACE_KO, PLACE_EMOJI, RIVER_NEED, SEA_NEED, SEA_SAFE, GEAR, gearOf, baitTilt, mixTilt, weatherLine, PHOTO_SAY, syncPick, josaOf,
   stageLevel, lvBadge, stepLevel, lvTop, stepUpLine, redoBadge, REDO_OK, netOwe, netGain, NET_MATH_FIRST, AGAIN_BADGE,
+  chumOf, hookDeep, HOOK_FAST, HOOK_SLOW, netFree, NET_FREE, bigTilt, bigChip, BIG_GOT,
   BOAT_NEED, BOAT_OPENED, BOAT_GO, BOAT_SAFE, BOAT_REST, boatRest, softOf, sizeText, kindEmoji, lenLabel, SOFT_NOTE, STICK_HEAD, STICK_OFF, inkLine,
 } from './fishing.js';
 import { SCENE_W, SCENE_H, WATER_Y, DOCK_Y, DOCK_X, spotX, bottomY, drawFish, drawCell, paintStatic, drawWaterFx, drawRain, drawFloat, drawRings, drawDrops, drawRod, drawLine, drawNet, drawInk, drawBoat } from './fishart.js';
@@ -78,6 +82,7 @@ function build() {
     <canvas class="lk-cv" aria-hidden="true"></canvas>
     <div class="lk-top">
       <span class="lk-wx" hidden></span>
+      <span class="lk-big" hidden></span>
       <button type="button" class="lk-dexbtn" hidden>📖 도감</button>
       <button type="button" class="lk-topbtn lk-mapbtn" aria-expanded="false" hidden>🗺️ 물가</button>
       <button type="button" class="lk-topbtn lk-gearbtn" hidden>🎒 채비</button>
@@ -188,9 +193,10 @@ export function openLake(host) {
     rings: [],
     drops: [],
     shadows: [],
-    chum: 0,
-    chumLeft: 0,
+    chum: 0, // 이 한 마리 밑밥 (v477 — fishing.chumOf)
     timers: [],
+    big: h.big && h.big.key ? h.big : null, // 🎯 오늘의 대물 { key, ko, star, place } (v477)
+    bigDone: !!h.bigDone,
     fish: null,
     fs: null,
     netLeft: 0,
@@ -227,6 +233,7 @@ export function openLake(host) {
   const wxc = q$('.lk-wx');
   wxc.textContent = h.weather ? `${h.weather.emoji} ${h.weather.ko}` : '';
   wxc.hidden = !h.weather;
+  bigShow();
   q$('.lk-dexbtn').hidden = true;
   const enter = () => {
     if (place === 'boat') startSail(); // ⚓ 배로 들어오면 출항부터 (v386)
@@ -444,6 +451,7 @@ function switchPlace(pl) {
   ui.place = pl;
   ui.spot = spotsOf(pl)[0];
   q$('.lk-spot').hidden = true; // 앞 물가에서 던진 자리 칩이 남지 않게 (v369 걷기)
+  bigShow(); // 🎯 대물이 있는 물가인지 (v477)
   ui.shadows = [];
   ui.rings = [];
   ui.skyStep = -1; // 풍경을 다시 그림
@@ -494,7 +502,15 @@ function cycleBait() {
 }
 /** 지금 기울임 — 🌦️ 날씨 × 🎒 미끼 (같은 별 안에서 · 최대 세 배) */
 function tiltNow() {
-  return mixTilt(weatherTilt(ui.wx, ui.spot.key), baitTilt(ui.pick.bait));
+  return mixTilt(weatherTilt(ui.wx, ui.spot.key), baitTilt(ui.pick.bait), ui.bigDone ? null : bigTilt(ui.big)); // 🎯 낚기 전까지만 기움 (v477)
+}
+/** 🎯 오늘의 대물 칩 (v477) — 다른 물가에 있으면 대물이 있는 물가 이름도 · 낚으면 🏅 */
+function bigShow() {
+  const c = q$('.lk-big');
+  const t = bigChip(ui.big, ui.bigDone, ui.place);
+  c.textContent = t;
+  c.hidden = !t;
+  c.classList.toggle('is-done', !!ui.bigDone);
 }
 /** 🎣 낚싯대 색 */
 function rodColor() {
@@ -708,6 +724,26 @@ function rollDay() {
   ui.savedUsed = 0;
   ui.host.bonusMin = 0;
   try { ui.host.onNewDay && ui.host.onNewDay(); } catch { /* 무시 */ }
+  // 🌦️ 새날 날씨 (v477 Codex 346 P2-4) — 새 대물과 어제 날씨가 섞이지 않게(바람 날 배 · 칩 · 하늘) · 이미 배 위면 그 창은 그대로 낚는다(다시 열면 바다부터)
+  try {
+    const w = typeof ui.host.weatherNow === 'function' ? ui.host.weatherNow() : null;
+    if (w && w.key) {
+      ui.host.weather = w;
+      ui.wx = w.key;
+      const wxc = q$('.lk-wx');
+      wxc.textContent = `${w.emoji} ${w.ko}`;
+      wxc.hidden = false;
+      ui.skyStep = -1; // 풍경을 다시 그림
+      hidePlaces(); // 펼쳐 둔 🗺️ 메뉴는 닫음 — 어제 날씨의 배 잠금 단추가 남지 않게(다시 열면 새날로 그림 · Codex 347 P3)
+    }
+  } catch { /* 어제 날씨 그대로 */ }
+  // 🎯 새날 대물 (v477) — 창을 켜 둔 채 자정을 넘기면 어제 대물 칩·기울임이 남지 않게
+  try {
+    const b = typeof ui.host.bigNow === 'function' ? ui.host.bigNow() : null;
+    ui.big = b && b.big && b.big.key ? b.big : null;
+    ui.bigDone = !!(b && b.done);
+    bigShow();
+  } catch { /* 대물 없이 */ }
 }
 function leftSec() {
   rollDay();
@@ -846,7 +882,7 @@ function ask(stage, head = '') {
       if (q.sayAfter && typeof h.say === 'function') { try { h.say(q.sayAfter); } catch { /* 무시 */ } }
       if (ok) { ui.okToday += 1; ui.streak += 1; ui.palJump = performance.now(); } else ui.streak = 0;
       try { h.onAnswer && h.onAnswer(subj, ok, stage, q, { trap: info.trap, at: askedAt, ...(info.how ? { how: info.how } : {}) }); } catch { /* 무시 */ }
-      ui.owe = netOwe(ui.owe, stage, subj, q, ok); // 🥅 (v419)
+      ui.owe = netOwe(ui.owe, stage, subj, q, ok, info.how); // 🥅 (v419 · v477 — 써서 틀린 수 tries)
     };
     if (pad) {
       const okC = q.choices.find((c) => c.ok) || {};
@@ -936,8 +972,7 @@ async function startCast() {
   const tx = spotX(ui.spot.m);
   ui.float = { x: tx, sink: 0, fly: { at: performance.now(), dur: 850, tx } };
   ui.shadows = [];
-  ui.chum = 0;
-  ui.chumLeft = ui.spot.chum;
+  ui.chum = chumOf(ok !== false, ui.spot); // ② 밑밥 — ① 던지기를 맞혔으면 그 자리 밑밥이 다 (v477 · 문제를 못 만들었으면 맞힌 셈 — castSpot과 같게)
   ui.fish = null;
   ui.dragTold = false;
   after(900, () => {
@@ -950,15 +985,17 @@ async function startCast() {
     after(1600, chumStep);
   });
 }
-async function chumStep() {
+/** ② 밑밥 (v477 — 문제 없이) — 맞히고 던졌으면 밑밥에 그림자가 모이고 한 줄 뒤 입질 기다림 · 아니면 바로 */
+function chumStep() {
   if (ui.st !== 'wait') return;
-  if (ui.chumLeft <= 0) { ui.st = 'nibble'; nibble(); return; }
-  const me = ui;
-  const ok = await ask('chum');
-  if (ui !== me) return;
-  ui.chumLeft -= 1;
-  if (ok) { ui.chum += 1; addShadow(true); toast('🍚 밑밥에 더 큰 물고기가 모여요', 1600); }
-  after(ok ? 1800 : 1200, chumStep);
+  if (ui.chum > 0) {
+    for (let i = 0; i < ui.chum; i++) addShadow(true);
+    toast('🍚 밑밥까지 던졌어요 — 큰 물고기가 모여요', 1600);
+    after(1400, () => { if (ui.st === 'wait') { ui.st = 'nibble'; nibble(); } });
+    return;
+  }
+  ui.st = 'nibble';
+  nibble();
 }
 function nibble() {
   // 속임수 떨림 몇 번 → 쏙
@@ -992,21 +1029,16 @@ function biteFish() {
   if (typeof h.cellOk === 'function' && cellRoll(Math.random, h.cellOdds) && h.cellOk()) return cellFish(ui.spot);
   return rollFish(ui.spot, ui.chum, ui.streak, Math.random, tiltNow(), h.forceStar || 0);
 }
-async function hookSet() {
-  const me = ui;
-  ui.st = 'hookq';
-  ui.busy = true;
-  setBtn('🎣 …', 'is-wait');
+/** ③ 챔질 (v477 — 바늘 걸기 문제 대신 손맛) — 찌가 쏙 들어간 뒤 게임 시계로 HOOK_FAST_MS 안이면 깊이(사투 표시점 하나 적음) · 늦으면 얕게 */
+function hookSet() {
   try { sfx.hit(); } catch { /* 무시 */ }
-  const ok = await ask('hook');
-  if (ui !== me) return;
-  ui.busy = false;
-  const deep = ok !== false;
+  const deep = hookDeep(ui.gclock - ui.biteAt);
+  try { ui.host.onHook && ui.host.onHook(deep); } catch { /* 기록 못 해도 낚시는 그대로 */ }
   ui.fs = fightStart(ui.fish, ui.spot.m, deep);
   ui.marks = 0;
   ui.ink = null;
   if (ui.fish.cell) toast('🟢 물속에서 초록빛이 반짝여요! 꾹 감아요', 2200);
-  else toast(deep ? '🎣 바늘이 깊이 걸렸어요! 꾹 감아요' : '🎣 살짝 걸렸어요 — 천천히 감아요', 2000);
+  else toast(deep ? HOOK_FAST : HOOK_SLOW, 2000);
   ui.st = 'fight';
   ui.float.sink = 1;
   setBtn('🌀 꾹 감기', 'is-reel');
@@ -1052,12 +1084,20 @@ async function netStep() {
   if (ui !== me) return;
   ui.busy = false;
   // 🥅 못 푼 수학이 남았으면 수학을 맞혀야만 다가온다 (v419 Codex 222차 P2-3) — 다른 과목을 맞히면 한 줄 · 문제를 하나도 못 만들면 빚을 풀고 다음 걸음은 예전처럼(맴돌지 않게)
-  const gain = netGain(ok, ui.owe);
+  let gain = netGain(ok, ui.owe);
+  // 🥅 써서 NET_TRIES번 틀렸으면 빚을 풀고 한 걸음 (v477 — 「알겠어요」까지 풀이를 읽은 뒤라 이 자리에 온다 · 🤷는 안 셈)
+  const freed = netFree(ui.owe);
+  if (freed) {
+    ui.owe = null;
+    gain = true;
+    try { ui.host.onNetFree && ui.host.onNetFree(); } catch { /* 기록 못 해도 낚시는 그대로 */ }
+    toast(NET_FREE, 1800);
+  }
   if (ok && ui.owe) toast(NET_MATH_FIRST, 1600);
   if (ok === null && ui.owe) ui.owe = null;
   ui.netLeft = netAnswer(ui.netLeft, gain);
   ui.netPos = (FIGHT.netM * ui.netLeft) / ui.netTotal;
-  if (!ok) { splash(fishXY().x, WATER_Y, 8); try { sfx.splash(); } catch { /* 무시 */ } toast(ui.fish && !ui.fish.cell && softOf(ui.fish.key) ? `첨벙! ${speciesOf(ui.fish.key).ko}${josaOf(speciesOf(ui.fish.key).ko, '이', '가')} 버텨요` : '첨벙! 물고기가 버텨요', 1300); }
+  if (!ok && !freed) { splash(fishXY().x, WATER_Y, 8); try { sfx.splash(); } catch { /* 무시 */ } toast(ui.fish && !ui.fish.cell && softOf(ui.fish.key) ? `첨벙! ${speciesOf(ui.fish.key).ko}${josaOf(speciesOf(ui.fish.key).ko, '이', '가')} 버텨요` : '첨벙! 물고기가 버텨요', 1300); }
   if (ui.netLeft <= 0) { ui.st = 'scoop'; ui.scoopAt = ui.gclock; after(1100, landed); return; }
   after(ok ? 700 : 900, netStep);
 }
@@ -1136,6 +1176,12 @@ function showResult(f, info) {
   card.appendChild(el('div', 'lk-res-size', sizeText(f.key, f.cm, f.g))); // 🐙 문어 무리는 무게 먼저 (v386)
   if (sp.photo) card.appendChild(el('p', 'lk-res-say', PHOTO_SAY));
   const chips = el('div', 'lk-res-chips');
+  // 🎯 오늘의 대물 (v477 — 규칙이 트랜잭션 안에서 하루 한 번 정함 · 💰는 아래 칩에 함께)
+  if (info.big) {
+    chips.appendChild(el('span', 'lk-chip is-gold', BIG_GOT));
+    ui.bigDone = true;
+    bigShow();
+  }
   for (const b of f.badges) chips.appendChild(el('span', 'lk-chip is-gold', BADGE_KO[b]));
   if (info.first) chips.appendChild(el('span', 'lk-chip is-new', '📖 도감에 새로'));
   else if (info.best) chips.appendChild(el('span', 'lk-chip is-new', '📏 새 기록'));
@@ -1455,10 +1501,10 @@ function draw(now) {
     });
   }
   // 걸린 물고기
-  if (ui.fish && (st === 'fight' || st === 'net' || st === 'scoop' || st === 'hookq' || st === 'bite')) {
+  if (ui.fish && (st === 'fight' || st === 'net' || st === 'scoop' || st === 'bite')) {
     const goal = st === 'net' || st === 'scoop' ? ui.netPos : null;
     ui.netPosDraw = goal === null ? FIGHT.netM : (ui.netPosDraw === undefined ? FIGHT.netM : ui.netPosDraw + (goal - ui.netPosDraw) * 0.08);
-    let { x, y } = st === 'bite' || st === 'hookq' ? { x: ui.float.x, y: hookY() } : fishXY();
+    let { x, y } = st === 'bite' ? { x: ui.float.x, y: hookY() } : fishXY();
     const L = Math.max(30, Math.min(170, ui.fish.cm * 1.7));
     const surge = st === 'fight' && ui.fs && ui.fs.surge > 0;
     if (surge) { x += Math.sin(now / 30) * 3; }
@@ -1490,7 +1536,7 @@ function draw(now) {
   if (f && f.fly) {
     const k = Math.min(1, (now - f.fly.at) / f.fly.dur);
     target = { x: HAND.x + 170 + (f.fly.tx - HAND.x - 170) * k, y: 24 + (WATER_Y - 24) * k - Math.sin(k * Math.PI) * 120 };
-  } else if (f && (st === 'wait' || st === 'nibble' || st === 'bite' || st === 'hookq')) target = { x: f.x, y: WATER_Y };
+  } else if (f && (st === 'wait' || st === 'nibble' || st === 'bite')) target = { x: f.x, y: WATER_Y };
   else if (st === 'fight' || st === 'net' || st === 'scoop') { target = fishXY(); ten = ui.fs ? ui.fs.ten : 30; }
   const tip = drawRod(ctx, HAND.x, HAND.y, target.x, target.y, st === 'fight' ? ten / 100 : 0.05, rodColor());
   if (f || st === 'fight' || st === 'net' || st === 'scoop') {

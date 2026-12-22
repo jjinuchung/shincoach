@@ -22,11 +22,11 @@ const OPTS = { names: ['피카츄', '리자몽', '개굴닌자'], me: '진우' }
 
 test('🥅 netOwe — 뜰채에서 숫자판 수학을 틀리거나 🤷 → 배운 칸이면 같은 칸 한 번 더 · 그 한 번 더도 못 풀면 다른 수학 · 수학을 맞히면 풀림', () => {
   const q = { id: 'm:frac.add', lv: 1, qk: '1/4 + 2/4', pad: { spec: {} } };
-  assert.deepEqual(netOwe(null, 'net', 'math', q, false), { again: { id: 'm:frac.add', lv: 1, qk: '1/4 + 2/4' } });
+  assert.deepEqual(netOwe(null, 'net', 'math', q, false), { again: { id: 'm:frac.add', lv: 1, qk: '1/4 + 2/4' }, tries: 0 }); // how 없음 = 보기·🤷 — 써서 틀린 수 0 (v477)
   // 한 번 더(again)도 못 풀면 — 같은 칸은 그만, 다른 수학
-  assert.deepEqual(netOwe({ again: { id: 'm:frac.add' } }, 'net', 'math', { ...q, again: 1 }, false), { again: null });
+  assert.deepEqual(netOwe({ again: { id: 'm:frac.add' } }, 'net', 'math', { ...q, again: 1 }, false), { again: null, tries: 0 });
   // 🐟 물고기 수학(배운 칸 아님) — 다른 수학
-  assert.deepEqual(netOwe(null, 'net', 'math', { pad: { spec: {} }, fm: 1 }, false), { again: null });
+  assert.deepEqual(netOwe(null, 'net', 'math', { pad: { spec: {} }, fm: 1 }, false), { again: null, tries: 0 });
   // 수학을 맞히면 풀림 (어느 단계든)
   assert.equal(netOwe({ again: null }, 'net', 'math', q, true), null);
   assert.equal(netOwe({ again: null }, 'fight', 'math', q, true), null);
@@ -38,7 +38,7 @@ test('🥅 netOwe — 뜰채에서 숫자판 수학을 틀리거나 🤷 → 배
   assert.equal(netOwe(owe, 'net', 'english', { id: 'e' }, true), owe, '다른 과목을 맞혀도 빚 그대로');
   assert.equal(netOwe(undefined, 'net', 'english', null, true), null);
   // 이상한 칸 id는 같은 칸으로 안 냄
-  assert.deepEqual(netOwe(null, 'net', 'math', { ...q, id: 'm:../x y' }, false), { again: null });
+  assert.deepEqual(netOwe(null, 'net', 'math', { ...q, id: 'm:../x y' }, false), { again: null, tries: 0 });
   assert.equal(AGAIN_BADGE, '🔁 숫자만 바꿔 한 번 더');
 });
 
@@ -118,7 +118,7 @@ test('🔌 낚시터 잇기 — 뜰채 빚이 있으면 수학부터 · 배운 �
   const fv = src('js/fishview.js');
   assert.match(fv, /const owe = stage === 'net' && ui\.owe && shares\.math > 0 \? ui\.owe : null;\n\s+if \(owe\) subj = 'math';\n\s+const order = askOrder\(shares, ui\.recent, subj\);/);
   assert.match(fv, /const ctx = \{ fish: ui\.castN, stage, \.\.\.\(owe && owe\.again && s === 'math' \? \{ again: owe\.again \} : \{\}\) \};/);
-  assert.match(fv, /h\.onAnswer\(subj, ok, stage, q, [^\n]*\n\s+ui\.owe = netOwe\(ui\.owe, stage, subj, q, ok\);/, '답마다(보기·숫자판 모두 answered를 지남)');
+  assert.match(fv, /h\.onAnswer\(subj, ok, stage, q, [^\n]*\n\s+ui\.owe = netOwe\(ui\.owe, stage, subj, q, ok, info\.how\);/, '답마다(보기·숫자판 모두 answered를 지남 · v477 how)');
   assert.match(fv, /ui\.castN \+= 1;[^\n]*\n\s+ui\.owe = null;/, '새 물고기면 풀림');
   assert.match(fv, /owe: null,/);
   assert.match(fv, /q\.redo \? redoBadge\(q\.redo\.step\) : q\.again \? AGAIN_BADGE : /);
@@ -138,7 +138,7 @@ test('🥅 netGain (Codex 222차 P2-3) — 못 푼 수학이 남았으면 수학
   assert.equal(netGain(null, { again: null }), false);
   assert.equal(NET_MATH_FIRST, '🔢 수학을 맞혀야 뜰채가 다가와요');
   const fv = src('js/fishview.js');
-  assert.match(fv, /const ok = await ask\('net'\);[\s\S]{0,400}const gain = netGain\(ok, ui\.owe\);\n\s+if \(ok && ui\.owe\) toast\(NET_MATH_FIRST, \d+\);\n\s+if \(ok === null && ui\.owe\) ui\.owe = null;\n\s+ui\.netLeft = netAnswer\(ui\.netLeft, gain\);/);
+  assert.match(fv, /const ok = await ask\('net'\);[\s\S]{0,400}let gain = netGain\(ok, ui\.owe\);[\s\S]{0,700}if \(ok && ui\.owe\) toast\(NET_MATH_FIRST, \d+\);\n\s+if \(ok === null && ui\.owe\) ui\.owe = null;\n\s+ui\.netLeft = netAnswer\(ui\.netLeft, gain\);/);
 });
 
 // ───────────── 🚚 이사 대작전 ─────────────
