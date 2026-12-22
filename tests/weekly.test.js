@@ -130,8 +130,8 @@ test('📚 국어 — 읽은 글 · 처음 읽을 때(★를 받은 판, v314) �
 test('⏱️ 어디에 시간을 썼나 — 화면별 초의 몫 · 기록이 없는 주는 —', () => {
   const daily = [{ date: day(0), uMath: 600, uKor: 200, uEn: 200, uHouse: 300, uShop: 100, uCatch: 0, uBattle: 0, uDex: 100, uHome: 400, uStats: 50, uLock: 50 }];
   const m = weeklyModel({ daily }, TODAY);
-  assert.deepEqual(vals(m, 'use', '공부 화면'), [null, null, null, 0.5]);
-  assert.deepEqual(vals(m, 'use', '놀이 화면(집·상점·잡기·배틀·도감)'), [null, null, null, 0.25]);
+  assert.deepEqual(vals(m, 'use', '공부 화면(수학·국어·영어·음악)'), [null, null, null, 0.5]);
+  assert.deepEqual(vals(m, 'use', '놀이 화면(집·게임기·증권·상점·잡기·배틀·도감)'), [null, null, null, 0.25]);
 });
 
 test('🔤 값 글자 · ↑↓ — 없는 값은 — · %·분·초 · 분은 1분, %는 1%p 안 차이는 → · 좋은 쪽이 없으면 색 없음', () => {
@@ -172,7 +172,7 @@ test('📤 올리기 — getWeekly가 있으면 usage/weekly.md · 못 만들면
 test('🔌 잇기 — 📊 카드(이번 주 요약 위 · 못 그려도 나머지 그대로) · 📤 weeklyNow · 앱 셸 · 국어 읽기 줄의 🧠(y)', () => {
   const st = read('js/stats.js');
   assert.ok(st.includes("cw.insertAdjacentHTML('beforeend', weeklyHtml(weeklyModel({ daily, math, profile: getProfileSnapshot(), logMax: LOG_MAX }, today)));"));
-  assert.ok(st.indexOf("card('📈 주간 흐름')") < st.indexOf("card('이번 주 (최근 7일)')"));
+  assert.ok(st.indexOf("card('📈 주간 흐름')") < st.indexOf("card('🎤 영어 — 이번 주 (최근 7일)')"));
   assert.ok(st.indexOf("card('🚀 로켓단')") < st.indexOf("card('📈 주간 흐름')"));
   assert.ok(st.includes("for (const s of cw.querySelectorAll('.wk-scroll')) s.scrollLeft = s.scrollWidth;"), '폰에서는 최근 주가 먼저 보이게');
   assert.ok(read('css/style.css').includes('.wk-t th[scope="row"], .wk-t thead th:first-child { position: sticky; left: 0;'), '항목 이름은 왼쪽에 붙어 있게');

@@ -332,6 +332,7 @@ test('🔌 낚시터 잇기 — 홈 띠 대물 한 줄 · 창에 big·bigDone ·
   assert.match(lv, /onHook: \(deep\) => log\.put\(\{ \[FISH_HOOK\[0\]\]: 1, \[FISH_HOOK\[1\]\]: deep \? 1 : 0 \}\),/);
   assert.match(lv, /onNetFree: \(\) => log\.put\(\{ \[FISH_NET_FREE\]: 1 \}\),/);
   assert.match(lv, /\.\.\.\(r\.big \? \{ big: true \} : \{\}\)/, '결과 카드에 🎯');
-  assert.match(src('sw.js'), /const CACHE_VERSION = 'v477';/);
-  assert.match(src('js/version.js'), /export const APP_VERSION = 'v477';/);
+  const ver = (f, re) => Number((re.exec(src(f)) || [])[1]);
+  assert.ok(ver('sw.js', /const CACHE_VERSION = 'v(\d+)';/) >= 477);
+  assert.ok(ver('js/version.js', /export const APP_VERSION = 'v(\d+)';/) >= 477);
 });

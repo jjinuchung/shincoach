@@ -550,18 +550,18 @@ export async function renderStats() {
     for (const s of cw.querySelectorAll('.wk-scroll')) s.scrollLeft = s.scrollWidth;
   } catch (e) { console.warn('📈 주간 흐름 못 그림:', e); }
 
-  const c1 = card('이번 주 (최근 7일)');
+  const c1 = card('🎤 영어 — 이번 주 (최근 7일)'); // v478 — 이 칸은 영어 기록만 (모든 과목은 위 📈 주간 흐름)
   const sum = el('div', 'stats-summary');
   const kpi = (v, l) => { const k = el('div', 'stats-kpi'); k.appendChild(el('div', 'v', v)); k.appendChild(el('div', 'l', l)); return k; };
-  sum.appendChild(kpi(fmtDur(wSec), '학습 시간'));
-  sum.appendChild(kpi(`${wDays}일`, '학습한 날'));
+  sum.appendChild(kpi(fmtDur(wSec), '영어 시간'));
+  sum.appendChild(kpi(`${wDays}일`, '영어 한 날'));
   sum.appendChild(kpi(`${wSent}문장`, '한 문장'));
   sum.appendChild(kpi(wAtt ? `${Math.round((wPass / wAtt) * 100)}%` : '-', `말하기 통과 (${wPass}/${wAtt})`));
   sum.appendChild(kpi(`⏭ ${wSkip}`, `직접 넘김 · 3번 해 보고 넘어감 ${wGave}`));
   sum.appendChild(kpi(wPz ? `${Math.round((wPzOk / wPz) * 100)}%` : '-', `🧩 퍼즐 정답 (${wPzOk}/${wPz})`));
   sum.appendChild(kpi(`${wRv}문장`, '🔁 복습한 문장'));
   sum.appendChild(kpi(`${rv.dueCount}문장`, `🔁 오늘 복습할 것 (👑 ${rv.graduated} 완성)`));
-  sum.appendChild(kpi(fmtDur(allSec), '전체 누적'));
+  sum.appendChild(kpi(fmtDur(allSec), '영어 전체 누적'));
   c1.appendChild(sum);
   const bars = el('div', 'stats-bars');
   const maxSec = Math.max(60, ...week.map((d) => d.seconds));

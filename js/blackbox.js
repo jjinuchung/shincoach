@@ -37,14 +37,17 @@ const navOk = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.ca
 export const SPANS_KEEP = 5;
 
 /** 화면 id(view-…) → 이름 · 🎹 음악은 v407 (11-09 아버님 「음악을 태블릿으로 연주할 때 앱이 닫히고 태블릿 첫 화면이 나온다」) */
-const VIEW_KO = { home: '🏠 홈', library: '🎬 영어 목록', player: '🎤 영어', math: '🔢 수학', korean: '📚 국어', pokedex: '🎒 도감', stats: '📊 기록', music: '🎹 음악' };
-/** 겹친 창 id → 이름 (앞에 뜨는 것부터) */
+const VIEW_KO = { home: '🏠 홈', library: '🎬 영어 목록', player: '🎤 영어', math: '🔢 수학', korean: '📚 국어', pokedex: '🎒 도감', stats: '📊 기록', music: '🎹 음악', nonsul: '🖊️ 논술', letters: '📮 편지' };
+/** 겹친 창 id → 이름 (앞에 뜨는 것부터 — 기록엔 앞의 넷만 남으니 안쪽 창을 그 바탕 창보다 먼저) · v478 — 홈 위 창들이 「홈」으로만 남던 것 */
 export const OVERLAY_KO = [
   ['timeup', '⏳ 잠금'], ['battle', '⚔️ 배틀'], ['rocket', '🚀 로켓단'], ['catch', '🎯 잡기'], ['evolve', '✨ 진화'], ['hatch', '🥚 부화'],
-  ['review', '🔁 복습'], ['puzzle', '🧩 퍼즐'], ['essay', '✍️ 에세이'], ['match', '🔤 단어 잇기'], ['game', '🎮 게임기'], ['house', '🏡 집'], ['shop', '🛒 상점'], ['market', '🛒 시장'], // 🎮 v444 — 게임기는 집 위에 뜬다
+  ['review', '🔁 복습'], ['puzzle', '🧩 퍼즐'], ['essay', '✍️ 에세이'], ['match', '🔤 단어 잇기'],
+  ['grammar-note', '📝 문법 쪽지'], ['spell-note', '🔤 철자 쪽지'], ['bday', '🎂 생일 파티'], ['mon', '🐾 포켓몬 상세'], ['kitchen', '🍳 주방'], ['fridge', '🧊 냉장고'], // v478
+  ['game', '🎮 게임기'], ['house', '🏡 집'], ['shop', '🛒 상점'], ['market', '🛒 시장'], // 🎮 v444 — 게임기는 집 위에 뜬다
   ['shadow-overlay', '🗣 따라 말하기'], ['pn-arrive', '🐾 음악 포켓몬 옴'], ['pn-intro', '🐾 음악 안내'],
   ['en-test', '📝 영상 시험'], // v430 — 플레이어 위 불투명 창 (영상 중 나가짐을 가를 때 시험 창이었는지)
   ['il-isle', '🏝️ 섬 탐험'], // v456 — 홈 위에 뜬 창 · 장면 줄은 isleview.sceneLine(걷기·오르기·날기 · 동굴·등대·지도)
+  ['lk-dex', '📖 물고기 도감'], ['lk-gear', '🎒 채비 가게'], ['aq-tank', '🐠 아쿠아리움'], ['lk-lake', '🎣 낚시터'], ['jr-trip', '🎒 대여행'], ['mv-trip', '🚚 이사 대작전'], ['stock', '🏦 증권'], // v478
 ];
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);

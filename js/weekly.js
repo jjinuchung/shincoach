@@ -170,17 +170,20 @@ export function weeklyModel(src = {}, today) {
     note: `처음 읽을 때 = 그 글로 ★를 받은 판 · 다시 읽을 때 = ★★·★★★를 받은 판 · ${sumStart ? `날마다 합계는 ${md(sumStart)}부터 세요(그다음 날부터 시작하는 주가 온전) — 그 전 주는 ` : ''}읽기 일지(최근 ${READS_MAX}편)로${readCut ? ' · 일지가 꽉 차 오래된 주는 —' : ''} · 🧠은 10/18(v287)부터 적어요`,
   });
 
-  // ⏱️ 어디에 시간을 썼나 — 화면별 머문 초(🕒 v272부터) · 공부(수학·국어·영어) · 놀이(집·상점·잡기·배틀·도감)
-  const STUDY = ['uMath', 'uKor', 'uEn'];
-  const PLAY = ['uHouse', 'uShop', 'uCatch', 'uBattle', 'uDex'];
-  const ALL = [...STUDY, ...PLAY, 'uHome', 'uStats', 'uLock'];
+  // ⏱️ 어디에 시간을 썼나 — 화면별 머문 초(🕒 v272부터) · 공부(수학·국어·영어·음악) · 문제를 풀며 노는 곳(대여행·낚시터·섬) · 놀이(집·게임기·증권·상점·잡기·배틀·도감)
+  //   v478 — 음악·게임기·증권·대여행·낚시터·섬이 분모에서 빠져 공부 몫이 크게 보이던 것 · 화면 자리(usage.PLACES)를 더하면 여기 셋 중 하나에도 (시험이 견준다)
+  const STUDY = ['uMath', 'uKor', 'uEn', 'uMusic'];
+  const MIXED = ['uJourney', 'uLake', 'uIsle'];
+  const PLAY = ['uHouse', 'uGame', 'uStock', 'uShop', 'uCatch', 'uBattle', 'uDex'];
+  const ALL = [...STUDY, ...MIXED, ...PLAY, 'uHome', 'uStats', 'uLock'];
   const share = (w, fs) => { const all = ALL.reduce((a, f) => a + sum(w, f), 0); return all > 0 ? fs.reduce((a, f) => a + sum(w, f), 0) / all : null; };
   groups.push({
     key: 'use', title: '⏱️ 어디에 시간을 썼나', rows: [
-      row('공부 화면', '%', 'up', weeks.map((w) => share(w, STUDY))),
-      row('놀이 화면(집·상점·잡기·배틀·도감)', '%', 'down', weeks.map((w) => share(w, PLAY))),
+      row('공부 화면(수학·국어·영어·음악)', '%', 'up', weeks.map((w) => share(w, STUDY))),
+      row('문제 풀며 놀기(대여행·낚시터·섬)', '%', '', weeks.map((w) => share(w, MIXED))),
+      row('놀이 화면(집·게임기·증권·상점·잡기·배틀·도감)', '%', 'down', weeks.map((w) => share(w, PLAY))),
     ],
-    note: '화면별 시간은 10/16(v272)부터 적어요',
+    note: '화면별 시간은 10/16(v272)부터 적어요 · 나머지는 홈·기록·잠금 화면 · v478부터 음악·게임기·증권·대여행·낚시터·섬도 넣어 지난주들까지 다시 셌어요(그 전에 올린 글의 %와는 견주지 마세요)',
   });
   return { today, weeks, groups };
 }
