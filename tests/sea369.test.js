@@ -24,7 +24,8 @@ const RIVER_KEYS = SPECIES.filter((s) => s.home === 'river').map((s) => s.key);
 const SEA_KEYS = SPECIES.filter((s) => s.home === 'sea').map((s) => s.key);
 const minOf = (k) => SPECIES.find((s) => s.key === k).min;
 /** 도감에 keys를 채운 낚시 저장값 */
-const dexWith = (keys) => ({ dex: Object.fromEntries(keys.map((k) => [k, { n: 1, best: minOf(k), d: '2026-10-30' }])), paid: {} });
+// 🎯 오늘의 대물 💰는 fish477이 본다 — 여기선 「이미 받음」으로 두어 어느 날 돌려도 같게 (12-23 그날 대물과 겹쳐 깨짐)
+const dexWith = (keys) => ({ dex: Object.fromEntries(keys.map((k) => [k, { n: 1, best: minOf(k), d: '2026-10-30' }])), paid: {}, bigDay: '2099-12-31' });
 
 test('🌊 바다 9종 — 원고 그대로(이름·별·길이) · 강 뒤 · 그림 · 별마다 두 종 짝(참돔만 혼자) · 확인한 최대 길이 아래 · 외래종·📸 없음 · 소개 한 줄 원고 그대로', () => {
   assert.equal(SPECIES.length, 44, 'v386 배 11종이 뒤에');

@@ -29,7 +29,8 @@ const BOAT_KEYS = SPECIES.filter((s) => s.home === 'boat').map((s) => s.key);
 const OCTO = ['jukkumi', 'chammuneo', 'daemuneo'];
 const SQUID = ['gabojing', 'changkkol'];
 const minOf = (k) => SPECIES.find((s) => s.key === k).min;
-const dexWith = (keys) => ({ dex: Object.fromEntries(keys.map((k) => [k, { n: 1, best: minOf(k), d: '2026-11-02' }])), paid: {} });
+// 🎯 오늘의 대물 💰는 fish477이 본다 — 여기선 「이미 받음」으로 두어 어느 날 돌려도 같게 (12-23 그날 대물과 겹쳐 깨짐)
+const dexWith = (keys) => ({ dex: Object.fromEntries(keys.map((k) => [k, { n: 1, best: minOf(k), d: '2026-11-02' }])), paid: {}, bigDay: '2099-12-31' });
 /** 바다까지 열린 도감(저수지 10 · 강 6) + 바다 n종 */
 const upToSea = (n) => [...LAKE_KEYS.slice(0, 10), ...RIVER_KEYS.slice(0, 6), ...SEA_KEYS.slice(0, n)];
 

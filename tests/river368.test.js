@@ -27,7 +27,8 @@ function m32(seed) { let a = (Math.imul(seed >>> 0, 0x9e3779b1) ^ 0x2545f491) >>
 const LAKE_KEYS = SPECIES.filter((s) => s.home === 'lake').map((s) => s.key);
 const RIVER_KEYS = SPECIES.filter((s) => s.home === 'river').map((s) => s.key);
 /** 저수지 도감 n종을 채운 낚시 저장값 */
-const dexWith = (keys) => ({ dex: Object.fromEntries(keys.map((k) => [k, { n: 1, best: SPECIES.find((s) => s.key === k).min, d: '2026-10-29' }])), paid: {} });
+// 🎯 오늘의 대물 💰는 fish477이 본다 — 여기선 「이미 받음」으로 두어 어느 날 돌려도 같게 (12-23 그날 대물과 겹쳐 깨짐)
+const dexWith = (keys) => ({ dex: Object.fromEntries(keys.map((k) => [k, { n: 1, best: SPECIES.find((s) => s.key === k).min, d: '2026-10-29' }])), paid: {}, bigDay: '2099-12-31' });
 
 test('🏞️ 강 8종 — 원고 그대로(이름·별·길이) · 저수지 16 뒤 · 고유 키 · 그림 · 📸는 어름치만 · 소개 한 줄 원고 그대로', () => {
   assert.equal(SPECIES.length, 44, 'v369 바다 9종 · v386 배 11종이 뒤에 붙음');

@@ -221,11 +221,13 @@ test('★ 🧾 하루 기록 쓰기 차례 — 하나씩 차례로 · 못 쓴 �
 });
 
 const stored = () => fakeIdb.get('profile', 'me');
+// 🎯 오늘의 대물 💰는 fish477이 본다 — 여기선 「이미 받음」으로 두어 어느 날 돌려도 같게 (12-23 그날 대물과 겹쳐 깨짐)
+const BIG_GOT = { bigDay: '2099-12-31' };
 test('★ 💾 저장 경로 — 두 창이 한꺼번에 낚아도 도감·💰가 맞게 · 하루 40 · 저장된 프로필에 · 저장이 실패하면 없던 일', async () => {
   await initProfile();
   await flushProfile();
   const cur = stored() || emptyProfile();
-  fakeIdb.put('profile', { ...cur, coins: 50, coinsEarned: 0, updatedAt: (cur.updatedAt || 0) + 1 });
+  fakeIdb.put('profile', { ...cur, coins: 50, coinsEarned: 0, fishing: { dex: {}, paid: {}, ...BIG_GOT }, updatedAt: (cur.updatedAt || 0) + 1 });
   await reloadProfile();
   const fish = [{ key: 'bungeo', cm: 31 }, { key: 'bungeo', cm: 22 }, { key: 'megi', cm: 50 }, { key: 'jangeo', cm: 60 }, { key: 'ingeo', cm: 40 }, { key: 'pirami', cm: 9 }];
   const rs = await Promise.all([...fish.map((f) => lakeCatch(f)), ...fish.map((f) => lakeCatch(f))]);
@@ -249,7 +251,7 @@ test('★ 🐟 도감에 적기 — 저장된 뒤에만 낚은 마리 +1 · 저�
   await initProfile();
   await flushProfile();
   const cur = stored() || emptyProfile();
-  fakeIdb.put('profile', { ...cur, coins: 10, fishing: { dex: {}, paid: {} }, updatedAt: (cur.updatedAt || 0) + 1 });
+  fakeIdb.put('profile', { ...cur, coins: 10, fishing: { dex: {}, paid: {}, ...BIG_GOT }, updatedAt: (cur.updatedAt || 0) + 1 });
   await reloadProfile();
   const puts = [];
   const put = (d) => puts.push(d);
