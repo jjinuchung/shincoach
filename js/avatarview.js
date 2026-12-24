@@ -6,6 +6,7 @@
 // 🧢 v293: 🧤 장갑 칸 · [🧢 트레이너 차림 한 번에 입기] — 진우가 누를 때만(앱이 모습을 바꾸지 않는다) · 이미 그 차림이면 숨김
 import { SKINS, HAIRS, HAIR_COLORS, EYES, WEAR, SLOT_KO, SLOT_EMPTY_OK, LOOK_BASE, NAME_MAX, OUTFITS, wearById, avatarOf, wearBuyCheck, wearCost, avatarMakeRule, avatarLookRule, avatarNameRule, wearBuyRule, outfitRule, wearingOutfit, outfitPatch, canWear } from './avatar.js';
 import { avatarSvg, avatarSrc } from './avatarart.js';
+import { vietOn } from './season.js'; // 🏮 베트남 기념 가게는 ⚙ 베트남 꾸미기가 켜진 동안만 (v481)
 import { sfx, unlock as sfxUnlock } from './sfx.js';
 
 const STONE_EMOJI = { stone_math: '🔷', stone_english: '🔶' };
@@ -83,8 +84,28 @@ export function closetOf(profile, slot) {
 /** 👕 가게에 보일 옷 — 아직 안 산 것(처음부터 있는 옷은 빼고) · 특별한 옷은 따로 · 🎣 낚시 채비 가게 옷(lake)은 빼고 (순수) */
 export function shopOf(profile) {
   const bag = (profile && profile.items) || {};
-  const left = WEAR.filter((w) => w.price && !w.lake && !((Number(bag[w.id]) || 0) > 0)); // 값이 있는 옷만 — 처음부터 있는 옷·❄️🌧️ 날씨 옷(v462)은 값이 없다
+  const left = WEAR.filter((w) => w.price && !w.lake && !w.viet && !((Number(bag[w.id]) || 0) > 0)); // 값이 있는 옷만 — 처음부터 있는 옷·❄️🌧️ 날씨 옷(v462)은 값이 없다
   return { plain: left.filter((w) => !w.special).map((w) => w.id), special: left.filter((w) => w.special).map((w) => w.id) };
+}
+
+/** 🏮 베트남 기념 가게 물건 (v481) — 차례 그대로 · 산 것도 「내 옷」으로 남는다 (순수) */
+export function vietShopOf() {
+  return WEAR.filter((w) => w.viet).map((w) => w.id);
+}
+/**
+ * 🏮 베트남 기념 가게 (v481) — ⚙ 베트남 꾸미기가 꺼졌으면 null · 🛒 가구 상점 맨 위와 👕 옷 가게 앞에 같은 것이 선다(ctx는 closetBox와 같다)
+ */
+export function vietShopBox(ctx, open = vietOn()) {
+  if (!open) return null;
+  const pf = ctx.profile;
+  const look = avatarOf(pf).look;
+  const sec = el('div', 'house-sec closet-shop viet-shop');
+  sec.appendChild(el('h3', 'house-h', '🏮 베트남 기념 가게'));
+  sec.appendChild(el('p', 'house-note', '베트남에서만 살 수 있는 옷이에요 — 다른 가게에는 없어요! 산 옷은 언제나 내 옷이에요. 두 번 눌러 사요.'));
+  const g = el('div', 'house-shop-grid');
+  for (const id of vietShopOf()) g.appendChild(shopCard(ctx, pf, look, id, true));
+  sec.appendChild(g);
+  return sec;
 }
 
 /**
@@ -212,6 +233,8 @@ function dressBox(ctx, pf, a) {
       });
     })));
   }
+  const viet = vietShopBox(ctx);
+  if (viet) groups.appendChild(viet);
   groups.appendChild(shopBox(ctx, pf, look));
   wrap.appendChild(groups);
   return wrap;
@@ -240,27 +263,30 @@ function shopBox(ctx, pf, look) {
   }
   return sec;
 }
-function shopCard(ctx, pf, look, id) {
+function shopCard(ctx, pf, look, id, viet = false) {
   const w = wearById(id);
-  const c = wearBuyCheck(pf, id);
+  const c = wearBuyCheck(pf, id, viet);
+  const mine = c.why === 'owned'; // 🏮 산 것도 남는 가게(v481)에서만 — 옷 가게는 안 산 것만 보인다
   const armed = cs.buyArm === id;
-  const b = el('button', `house-shop-item closet-shop-item${c.why === 'short' ? ' is-short' : ''}${armed ? ' is-arm' : ''}`);
+  const b = el('button', `house-shop-item closet-shop-item${c.why === 'short' ? ' is-short' : ''}${mine ? ' is-done' : ''}${armed ? ' is-arm' : ''}`);
   b.type = 'button';
   b.dataset.wear = id;
   b.insertAdjacentHTML('beforeend', imgOf({ ...look, [w.slot]: id }, 'closet-shop-art'));
   b.appendChild(el('span', 'house-shop-name', w.ko));
   b.appendChild(el('span', 'house-shop-price', wearPriceText(id)));
-  b.appendChild(el('span', 'house-shop-have', armed ? '한 번 더 누르면 사요' : ''));
-  b.addEventListener('click', () => shopTap(ctx, id));
+  b.appendChild(el('span', 'house-shop-have', mine ? '✅ 내 옷' : armed ? '한 번 더 누르면 사요' : ''));
+  b.addEventListener('click', () => shopTap(ctx, id, viet));
   return b;
 }
-async function shopTap(ctx, id) {
+async function shopTap(ctx, id, viet = false) {
   const w = wearById(id);
   const name = `👕 ${w.ko}`;
-  const c = wearBuyCheck(ctx.profile, id);
+  if (viet && !vietOn()) { cs.buyArm = ''; ctx.say('🏮 베트남 기념 가게가 문을 닫았어요'); ctx.redraw(); return; } // 다른 창에서 ⚙를 껐을 때
+  const c = wearBuyCheck(ctx.profile, id, viet);
   if (!c.ok) {
     cs.buyArm = '';
-    ctx.say(c.why === 'short' ? `${name} — ${wearShortText(c)}가 모자라요. 배우고 다시 와요!` : '다시 해 볼까요?');
+    ctx.say(c.why === 'short' ? `${name} — ${wearShortText(c)}가 모자라요. 배우고 다시 와요!`
+      : c.why === 'owned' ? `${name} — 벌써 내 옷이에요! 옷장에서 입어요` : c.why === 'made' ? '먼저 👕 옷장에서 내 캐릭터를 만들어요' : '다시 해 볼까요?');
     ctx.redraw();
     return;
   }
@@ -272,7 +298,7 @@ async function shopTap(ctx, id) {
   }
   cs.buyArm = '';
   sfxUnlock();
-  const r = await runQ(ctx, (p) => wearBuyRule(p, id, Date.now()), `${name}${eul(w.ko)} 샀어요! 바로 ${WEAR_VERB[w.slot]}`);
+  const r = await runQ(ctx, (p) => wearBuyRule(p, id, Date.now(), true, viet), `${name}${eul(w.ko)} 샀어요! 바로 ${WEAR_VERB[w.slot]}`);
   if (r && r.ok) sfx.ding();
 }
 

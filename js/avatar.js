@@ -95,6 +95,14 @@ export const WEAR = [
   // 🎣 낚시 채비 가게에서만 파는 옷 (v368 · lake — 👕 옷 가게 목록엔 안 나옴 · 사면 옷장에서 입는다)
   { id: 'a_hat_fish', slot: 'hat', ko: '낚시 모자', price: 300, lake: true, art: { kind: 'bucket', color: '#7d8a4e', ink: '#5b6638' } },
   { id: 'a_top_fishvest', slot: 'top', ko: '낚시 조끼', price: 300, lake: true, art: { color: '#e9e4d4', ink: '#6f7a45', trim: '#d8c48a', pattern: 'vest', pockets: '#55602f' } },
+  // 🏮 베트남 기념 가게에서만 파는 옷 (v481 — 아버님 「한 1,000에 · 다른 데는 절대 못 사」) — ⚙ 베트남 꾸미기가 켜진 동안만 열린다 · 산 옷은 가게가 닫혀도 늘 입는다 · 그림은 전통 옷 모양을 새로 그린 것
+  { id: 'a_vn_hat', slot: 'hat', ko: '베트남 갓', price: 1000, viet: true, art: { kind: 'nonla', color: '#f3dfae', ink: '#c0392f' } },
+  { id: 'a_vn_turban', slot: 'hat', ko: '칸동 모자', price: 1000, viet: true, art: { kind: 'khan', color: '#c8372f', ink: '#f2c230' } },
+  { id: 'a_vn_top_red', slot: 'top', ko: '빨간 아오자이', price: 1000, viet: true, art: { pattern: 'aodai', color: '#cf3a35', ink: '#f6c945' } },
+  { id: 'a_vn_top_blue', slot: 'top', ko: '파란 아오자이', price: 1000, viet: true, art: { pattern: 'aodai', color: '#2f74c4', ink: '#f7e3a1' } },
+  { id: 'a_vn_top_lotus', slot: 'top', ko: '연꽃 티셔츠', price: 1000, viet: true, art: { pattern: 'lotus', color: '#fff6e6', ink: '#ee6f9f' } },
+  { id: 'a_vn_bot', slot: 'bottom', ko: '하얀 비단 바지', price: 1000, viet: true, art: { color: '#f4f1ea' } },
+  { id: 'a_vn_bag', slot: 'bag', ko: '대나무 바구니', price: 1000, viet: true, art: { kind: 'basket', color: '#d9a958', ink: '#a8743a' } },
   // ❄️🌧️ 날씨 이벤트 옷 (v462 · wx.js) — 가게엔 없음 · 그 날씨 퍼즐 아홉 조각마다 한 벌(set번째) · 입을 수 있나는 받은 벌 수(profile.wx.sets)로
   { id: 'a_wx_snow1_hat', slot: 'hat', ko: '눈송이 털모자', wx: 'snow', set: 1, art: { kind: 'earflap', color: '#3f7fd0', ink: '#ffffff', pom: '#ffffff' } },
   { id: 'a_wx_snow1_top', slot: 'top', ko: '목도리 패딩', wx: 'snow', set: 1, art: { pattern: 'puffer', color: '#e8604c', ink: '#f6f1e7', scarf: '#2f6cc0', scarfInk: '#ffffff' } },
@@ -140,6 +148,8 @@ export const LOOK_BASE = Object.freeze({ skin: 's2', hair: 'short', hairColor: '
  */
 export const OUTFITS = [
   { id: 'trainer', ko: '트레이너 차림', emoji: '🧢', wear: { top: 'a_top_trainer', bottom: 'a_bot_jean', shoes: ['a_shoe_run', 'a_shoe_basic'], gloves: 'a_glove_green', hat: 'a_hat_trainer', bag: 'a_bag_trainer', cape: '' } },
+  // 🏮 베트남 차림 (v481) — 갓 · 아오자이(둘 중 가진 것) · 비단 바지를 다 가졌을 때만 옷장에 보인다 · 신발·가방·망토는 그대로
+  { id: 'viet', ko: '베트남 차림', emoji: '🏮', wear: { hat: ['a_vn_hat', 'a_vn_turban'], top: ['a_vn_top_red', 'a_vn_top_blue'], bottom: 'a_vn_bot' } },
   // ❄️🌧️ 날씨 이벤트 차림 (v462) — 그 벌을 받았을 때만 옷장에 보인다(outfitPatch가 null) · 바지·가방·망토는 그대로
   { id: 'wx_snow1', ko: '눈 오는 날 차림', emoji: '❄️', wx: 'snow', set: 1, wear: { hat: 'a_wx_snow1_hat', top: 'a_wx_snow1_top', gloves: 'a_wx_snow1_glove', shoes: 'a_wx_snow1_shoe' } },
   { id: 'wx_snow2', ko: '빨간 눈 오는 날 차림', emoji: '❄️', wx: 'snow', set: 2, wear: { hat: 'a_wx_snow2_hat', top: 'a_wx_snow2_top', gloves: 'a_wx_snow2_glove', shoes: 'a_wx_snow2_shoe' } },
@@ -405,11 +415,13 @@ export function wearCost(id) {
 }
 /**
  * 살 수 있나 (순수) — 👕 옷 가게 화면과 사기 규칙이 같은 판정을 쓴다.
- * why: 'unknown' 파는 옷이 아님(처음부터 있는 옷 포함) · 'made' 캐릭터를 먼저 만들어야 · 'owned' 이미 있음(옷은 하나씩) · 'short'
+ * why: 'unknown' 파는 옷이 아님(처음부터 있는 옷 포함) · 'viet' 🏮 베트남 기념 가게에서만 파는 옷 · 'made' 캐릭터를 먼저 만들어야 · 'owned' 이미 있음(옷은 하나씩) · 'short'
+ * viet = 🏮 베트남 기념 가게에서 사는 중인가 (v481 — 다른 가게에서는 못 산다)
  */
-export function wearBuyCheck(profile, id) {
+export function wearBuyCheck(profile, id, viet = false) {
   const w = wearById(id);
   if (!w || !w.price) return { ok: false, why: 'unknown' }; // 값이 있는 옷만 산다 — 처음부터 있는 옷·❄️🌧️ 날씨 옷(v462)은 값이 없다
+  if (w.viet && viet !== true) return { ok: false, why: 'viet' };
   if (!avatarOf(profile).made) return { ok: false, why: 'made' };
   if (ownedOf(profile, id) > 0) return { ok: false, why: 'owned' };
   const cost = wearCost(id);
@@ -423,8 +435,8 @@ export function wearBuyCheck(profile, id) {
   return { ok: true };
 }
 /** 👕 옷 사기 — 💰 + 스톤(저장된 가방으로 판정) · 사면 바로 입는다(wear false면 안 입음) · 되팔지 않는다 */
-export function wearBuyRule(profile, id, now, wear = true) {
-  const c = wearBuyCheck(profile, id);
+export function wearBuyRule(profile, id, now, wear = true, viet = false) {
+  const c = wearBuyCheck(profile, id, viet);
   if (!c.ok) return { ok: false, why: c.why };
   const cost = wearCost(id);
   profile.coins = (Number(profile.coins) || 0) - cost.coins;

@@ -4109,6 +4109,8 @@ span.bd-mart, span.bd-fart { display: flex; align-items: center; justify-content
 .closet-opt.is-none { align-content: center; }
 .closet-x { font-size: 1.3rem; line-height: 64px; }
 .closet-opt-name { font-size: 0.72rem; font-weight: 700; line-height: 1.2; text-align: center; }
+.viet-shop { background: #fff8ea; border: 2px solid #f2b04c; border-radius: 16px; padding: 12px; } /* 🏮 베트남 기념 가게 (v481) */
+.viet-shop .house-h { color: #b93815; }
 .closet-shop-art { display: block; width: 64px; height: 80px; }
 @media (max-width: 640px) {
   .closet { grid-template-columns: minmax(0, 1fr); }

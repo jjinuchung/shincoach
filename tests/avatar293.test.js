@@ -35,7 +35,8 @@ test('🧢 트레이너 차림 넷은 처음부터 무료 · 가게에 없다 ·
   assert.equal(WEAR_VERB.gloves, '꼈어요');
   assert.equal(OFF_VERB.gloves, '벗었어요');
   assert.equal(wearById('a_hat_trainer').art.kind, 'ash');
-  assert.equal(OUTFITS.filter((o) => !o.wx).length, 1, '❄️🌧️ 날씨 차림(v462 wx — 받은 벌만 보임)은 tests/wx462에서');
+  assert.equal(OUTFITS.filter((o) => !o.wx && o.id !== 'viet').length, 1, // 🏮 베트남 차림(v481)은 다 가졌을 때만 — tests/viet481
+    '❄️🌧️ 날씨 차림(v462 wx — 받은 벌만 보임)은 tests/wx462에서');
   assert.deepEqual([OUTFITS[0].id, OUTFITS[0].ko], ['trainer', '트레이너 차림']);
 });
 

@@ -295,6 +295,7 @@ function topPattern(a) {
     case 'star': return `<polygon points="${starPts(50, 69.5, 7, 3)}" fill="${k}"/>`;
     case 'bolt': return `<polygon points="52.6,61.6 43.6,72 49,72 45.6,80.6 56.6,68.4 51.2,68.4 55.2,61.6" fill="${k}"/>`;
     case 'dots': return [[41, 62.5], [54, 63.5], [47.4, 69], [59, 71], [40.4, 75.4], [52.4, 77], [60, 80.6], [45, 81.6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.75" fill="${k}"/>`).join('');
+    case 'lotus': return ['M50 76 Q38 74 37.6 66.4 Q44.4 67 50 76 Z', 'M50 76 Q62 74 62.4 66.4 Q55.6 67 50 76 Z', 'M50 76 Q41.6 70.4 43.6 62.8 Q49 66 50 76 Z', 'M50 76 Q58.4 70.4 56.4 62.8 Q51 66 50 76 Z', 'M50 76 Q45.8 67.4 50 60.6 Q54.2 67.4 50 76 Z'].map((d) => `<path d="${d}" fill="${k}" stroke="${shade(k, 0.3)}" stroke-width="0.7" stroke-linejoin="round"/>`).join('') + '<path d="M40 78.4 Q50 81.4 60 78.4" fill="none" stroke="#3f9a5b" stroke-width="2" stroke-linecap="round"/>'; // 🏮 연꽃 (v481)
     case 'galaxy': return `<polygon points="${starPts(50, 69, 5.6, 2.4)}" fill="${k}"/>` + [[40, 62, 1.1], [59.6, 63, 0.9], [42, 78.4, 1], [58, 79, 1.2], [37.6, 70.4, 0.8], [62.4, 72, 0.9], [46, 74.6, 0.6], [55, 60.6, 0.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${k}"/>`).join('');
     default: return '';
   }
@@ -316,6 +317,17 @@ function torso(c, top) {
     out += ln(c, 'M36 64.6 Q50 66.6 64 64.6 M35.6 71.4 Q50 73.4 64.4 71.4 M35.2 78 Q50 80 64.8 78', shade(a.color, 0.28), 0.9);
     out += `<path d="M50 59 V83.2" stroke="${a.ink}" stroke-width="1.4"/>`;
   }
+  if (a.pattern === 'aodai') {
+    // 🏮 아오자이 (v481) — 옆이 트인 긴 앞자락(다리 위로) · 비스듬한 여밈과 단추 · 금빛 꽃 무늬 · 목깃
+    const k = a.ink;
+    const flower = (x, y, r) => [0, 72, 144, 216, 288].map((g) => `<ellipse cx="${x}" cy="${y - r}" rx="${r * 0.55}" ry="${r * 0.8}" transform="rotate(${g} ${x} ${y})" fill="${k}"/>`).join('') + `<circle cx="${x}" cy="${y}" r="${r * 0.45}" fill="${shade(a.color, 0.2)}"/>`;
+    out += part(c, 'M37 80.4 L63 80.4 L64.6 102.4 Q50 106 35.4 102.4 Z', a.color, { sh: 'M57 78 H68 V108 H58.4 Z', extra: `<path d="M34 100.4 Q50 104 66 100.4" fill="none" stroke="${k}" stroke-width="1.8"/>${flower(44, 92.6, 2.5)}${flower(55.6, 87.4, 2)}` });
+    out += `<path d="M36.6 80.4 H63.4" stroke="${a.color}" stroke-width="3"/>`;
+    out += flower(43.6, 73, 2.3);
+    out += ln(c, 'M50 59.4 Q58 61.4 62.6 66.6', shade(a.color, 0.35), 1);
+    out += [[53.4, 60.4], [57.6, 62.2], [61, 65]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.1" fill="${k}" stroke="${LINE}" stroke-width="0.4"/>`).join('');
+    out += part(c, 'M43.6 54.4 Q50 57.8 56.4 54.4 L57 58.4 Q50 62 43 58.4 Z', a.color, { top: `<path d="M43.4 55 Q50 58.4 56.6 55" fill="none" stroke="${k}" stroke-width="1.1"/>`, sw: 1.1 });
+  }
   if (a.pattern === 'raincoat') {
     // 🌧️ 비옷 (v462) — 가운데 여밈 · 막대 단추 셋 · 주머니 둘 · 아래 반사띠
     out += `<path d="M50 58.6 V83.4" stroke="${shade(a.color, 0.3)}" stroke-width="1.2"/>`;
@@ -330,11 +342,12 @@ function arm(c, skin, top, gloves, outer) {
   const sleeveCol = a.pattern === 'vest' ? a.ink : a.color;
   const sleeveExtra = a.pattern === 'stripe' ? [62.5, 68].map((y) => `<path d="M28 ${y} H42" stroke="${a.ink}" stroke-width="2.6"/>`).join('')
     : a.pattern === 'puffer' ? `<path d="M30.6 66.4 Q35 67.6 39.6 66.8" fill="none" stroke="${shade(a.color, 0.28)}" stroke-width="0.9"/>` : '';
-  const hem = `<path d="M29 70.8 L40.4 72.4 L40.4 76 L29 76 Z" fill="${shade(sleeveCol, 0.12)}"/>`;
+  const hem = a.pattern === 'aodai' ? '' : `<path d="M29 70.8 L40.4 72.4 L40.4 76 L29 76 Z" fill="${shade(sleeveCol, 0.12)}"/>`;
   const trimCuff = a.pattern === 'vest' && a.trim ? `<path d="M30.6 71.6 L38.6 72.9" stroke="${a.trim}" stroke-width="1.6" stroke-linecap="round"/>` : '';
   // 안쪽(몸 쪽) 그림자 — 오른팔(outer=1)은 뒤집히므로 같은 모양이 바깥쪽 그림자가 된다
   const armSh = outer ? 'M28 60 H33.4 Q32 70 32.6 90 H28 Z' : 'M35.2 60 H42 V90 H35.6 Q36.4 72 35.2 60 Z';
-  const fore = part(c, FOREARM, skin, { sh: armSh, shK: 0.12 });
+  const long = a.pattern === 'aodai'; // 🏮 긴소매 (v481)
+  const fore = part(c, FOREARM, long ? sleeveCol : skin, { sh: armSh, shK: 0.12, ...(long ? { extra: `<path d="M29 79.6 L38 80.6" stroke="${a.ink}" stroke-width="2.2"/>` } : {}) });
   const fist = part(c, FIST, skin, { sh: outer ? 'M27 76 H31.4 Q30.4 82 31.6 88 H27 Z' : 'M34.6 76 H40 V88 H34.8 Q35.8 82 34.6 76 Z', shK: 0.12 })
     + ln(c, 'M31.2 83.4 Q33.2 84.6 35.8 83.2', shade(skin, 0.35), 0.8);
   let glove = '';
@@ -367,6 +380,12 @@ function capeFront(c, w) {
 }
 function bagBack(c, w) {
   if (!w) return '';
+  if (w.art.kind === 'basket') { // 🏮 대나무 바구니 (v481) — 어깨 옆으로 보이게 조금 넓게 · 엮은 무늬
+    const k = w.art.ink;
+    const weave = [59, 64.6, 70.2, 75.8, 81.4].map((y, i) => `<path d="M20 ${y} H80" stroke="${k}" stroke-width="1.2" stroke-dasharray="4 2.4" stroke-dashoffset="${i % 2 ? 3.2 : 0}"/>`).join('') + [26, 31, 69, 74].map((x) => `<path d="M${x} 54 V88" stroke="${k}" stroke-width="0.8" opacity="0.7"/>`).join('');
+    return part(c, 'M22.6 54.6 L77.4 54.6 L72.6 85.6 Q50 89.4 27.4 85.6 Z', w.art.color, { sh: 'M66 50 H82 V92 H62 Z', shK: 0.18, extra: weave })
+      + part(c, 'M21 52 Q50 49 79 52 L79 56.8 Q50 53.8 21 56.8 Z', shade(w.art.color, 0.14), { extra: `<path d="M18 54.4 H82" stroke="${k}" stroke-width="1" stroke-dasharray="2.4 2"/>` });
+  }
   return part(c, 'M30.6 57 C30.6 53.2 33.4 51.4 37 51.4 L63 51.4 C66.6 51.4 69.4 53.2 69.4 57 L69.4 80.6 C69.4 83 67.8 84.6 65.4 84.6 L34.6 84.6 C32.2 84.6 30.6 83 30.6 80.6 Z', w.art.color, { sh: 'M56 48 H72 V88 H56 Z', shK: 0.2 })
     + ln(c, 'M45 51.6 Q50 47.2 55 51.6', LINE, 1.6);
 }
@@ -431,6 +450,18 @@ function hat(c, w) {
       + part(c, 'M31.4 25 C31.4 11 39.4 5 50 5 C60.6 5 68.6 11 68.6 25 Q50 27 31.4 25 Z', col, { sh: 'M58 0 H72 V30 H60 Q64 14 58 0 Z', extra: `<path d="M28 18.6 H72 V24 H28 Z" fill="${k}"/>` })
       + ln(c, 'M20 27.6 Q50 33 80 27.6', shade(col, 0.25), 0.8);
   }
+  if (a.kind === 'nonla') { // 🏮 베트남 갓 (v481) — 뾰족한 원뿔 · 엮은 테 · 턱끈
+    const straw = shade(col, 0.24);
+    const strap = '<path d="M29.4 29 Q30.4 47 43.6 55.4 M70.6 29 Q69.6 47 56.4 55.4" fill="none" stroke="' + k + '" stroke-width="1.7" stroke-linecap="round"/>';
+    const rings = [[41, 10.4, 59, 2], [33, 16.4, 67, 2.8], [25, 22.4, 75, 3.6]].map(([x1, y, x2, q]) => `<path d="M${x1} ${y} Q50 ${y + q * 1.6} ${x2} ${y}" fill="none" stroke="${straw}" stroke-width="1"/>`).join('');
+    const ribs = [20, 32, 44, 56, 68, 80].map((x) => `<path d="M50 2 L${x} 34" stroke="${straw}" stroke-width="0.6" opacity="0.65"/>`).join('');
+    return strap + part(c, 'M50 1.8 Q51.4 1.8 52.6 3.2 L89.4 27.2 Q90.6 29 88 29.8 Q50 36.6 12 29.8 Q9.4 29 10.6 27.2 L47.4 3.2 Q48.6 1.8 50 1.8 Z', col, { sh: 'M52 0 L94 26 V40 H64 Q62 16 52 0 Z', shK: 0.13, hi: 'M44 7.6 L22 23 Q28 24.4 33 24.6 Z', hiK: 0.45, extra: ribs + rings });
+  }
+  if (a.kind === 'khan') { // 🏮 칸동 (v481) — 겹겹이 두른 둥근 천 모자
+    const folds = [[17.4, 13.2], [21.4, 17.2], [25.2, 21]].map(([y, m]) => `<path d="M20 ${y} Q50 ${m - 4} 80 ${y}" fill="none" stroke="${shade(col, 0.28)}" stroke-width="1"/>`).join('');
+    return part(c, 'M23.6 27.6 C20.8 24.4 21.6 16.4 26.6 13.4 Q50 3.4 73.4 13.4 C78.4 16.4 79.2 24.4 76.4 27.6 Q50 20 23.6 27.6 Z', col, { sh: 'M60 0 H84 V34 H64 Q68 16 60 0 Z', shK: 0.14, extra: folds, top: `<path d="M18 28 Q50 18.8 82 28" fill="none" stroke="${k}" stroke-width="2.4"/>` })
+      + part(c, 'M50 9.4 L54.6 15.4 L50 21.4 L45.4 15.4 Z', k, { sw: 1 }) + `<circle cx="50" cy="15.4" r="1.5" fill="${shade(col, 0.1)}"/>`;
+  }
   if (a.kind === 'bucket') { // 낚시 모자 · 🌧️ 비옷 모자
     return part(c, 'M17 25.8 Q50 16.4 83 25.8 Q87 32.4 50 31.8 Q13 32.4 17 25.8 Z', shade(col, 0.08), { sh: 'M14 28.6 Q50 31 88 28.6 V36 H14 Z', shK: 0.15 })
       + part(c, 'M29.6 25.4 C30 11.4 39 5.6 50 5.6 C61 5.6 70 11.4 70.4 25.4 Q50 23.2 29.6 25.4 Z', col, { sh: 'M59 0 H74 V30 H61 Q65 14 59 0 Z', extra: `<path d="M28 18.4 H72 V23.6 H28 Z" fill="${k}"/>` });
@@ -464,9 +495,15 @@ export function avatarSvg(look, opts = {}) {
   const cls = opts.cls ? ` class="${esc(opts.cls)}"` : '';
   // 발밑 그림자 — 방 바닥에 서 있게 (opts.shadow === false면 뺀다: 작은 고르기 칸)
   const ground = opts.shadow === false ? '' : '<ellipse cx="50" cy="118.8" rx="21" ry="3.3" fill="#000" opacity="0.14"/>';
-  const body = capeBack(c, cape) + bagBack(c, bag) + hairBack(c, L.hair, hc)
+  // 🏮 갓은 뾰족해서 머리카락이 위로 삐져나오지 않게 갓 아래만 그린다 (v481)
+  const under = (svg) => {
+    if (!ht || ht.art.kind !== 'nonla') return svg;
+    const { id, def } = clipOf(c, 'M0 26 H100 V124 H0 Z');
+    return `${def}<g clip-path="url(#${id})">${svg}</g>`;
+  };
+  const body = capeBack(c, cape) + bagBack(c, bag) + under(hairBack(c, L.hair, hc))
     + legs(c, bottom, sh) + neck(c, skin) + torso(c, top) + arms(c, skin, top, gl) + bagFront(c, bag) + capeFront(c, cape) + scarf(c, top.art)
-    + ears(c, skin) + face(c, skin) + brows(c, hc) + eyes(c, L.eyes) + noseMouth(c, skin, L.eyes) + hairFront(c, L.hair, hc, skin) + hat(c, ht);
+    + ears(c, skin) + face(c, skin) + brows(c, hc) + eyes(c, L.eyes) + noseMouth(c, skin, L.eyes) + under(hairFront(c, L.hair, hc, skin)) + hat(c, ht);
   return `<svg${cls} viewBox="0 0 100 124" xmlns="http://www.w3.org/2000/svg" role="img"${opts.title ? '' : ' aria-hidden="true"'}>${title}`
     + (c.defs.length ? `<defs>${c.defs.join('')}</defs>` : '') + ground + `<g class="av-body">${body}</g></svg>`;
 }

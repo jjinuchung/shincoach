@@ -35,7 +35,7 @@ import { avatarOf, partnerSpot, avatarMoveRule, avatarFloorRule } from './avatar
 import { geoOf, cellFoot, stairBox, holeBox, stairBackSvg, stairFrontSvg, holeBackSvg, holeFrontSvg } from './stairart.js'; // 🪜 계단 그림·자리 (v435 · 순수)
 import { actorOf, dropActor, leave as stairLeave, arriveStart as stairArriveStart, arrive as stairArrive } from './stairview.js'; // 🪜 오르내리기 연출 (v435)
 import { avatarSvg, clearAvatarSrc } from './avatarart.js';
-import { closetBox, closetReset, tagOf } from './avatarview.js'; // 👕 옷장 탭
+import { closetBox, closetReset, tagOf, vietShopBox } from './avatarview.js'; // 👕 옷장 탭
 import { syncHatMarks } from './hatmarks.js'; // 🧢 지우 모자 무늬 받기 (v293)
 import { PLAYS, playSpot, bondOf, chainOf, bondTier, palHome, hasPlayable, partnerOf, lensRoom } from './homeplay.js'; // 🎮 일상 행동 규칙 (순수, 2026-10-18)
 import { SCENE_OF, playLines, skyOf } from './playart.js';
@@ -388,9 +388,14 @@ function render() {
   body.innerHTML = '';
   const panel = ui.tab === 'room' && (ui.evoAsk || ui.pick);
   body.classList.toggle('is-shop', ui.tab === 'shop' || ui.tab === 'closet' || ui.tab === 'album' || !!panel); // 한 칸(가로 화면에서도)
-  if (ui.tab === 'shop') body.appendChild(shopBox());
+  const closetCtx = () => ({ profile: getProfileSnapshot(), run, say, redraw: render, goTab });
+  if (ui.tab === 'shop') {
+    const viet = vietShopBox(closetCtx()); // 🏮 베트남 기념 가게 — 맨 위 (v481 · ⚙ 베트남 꾸미기가 켜졌을 때만)
+    if (viet) body.appendChild(viet);
+    body.appendChild(shopBox());
+  }
   else if (ui.tab === 'album') body.appendChild(albumView()); // 📷 (v384)
-  else if (ui.tab === 'closet') body.appendChild(closetBox({ profile: getProfileSnapshot(), run, say, redraw: render, goTab }));
+  else if (ui.tab === 'closet') body.appendChild(closetBox(closetCtx()));
   else if (ui.evoAsk) body.appendChild(evoAskBox());
   else if (ui.pick) body.appendChild(pickBox());
   else {
