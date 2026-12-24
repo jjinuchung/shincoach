@@ -27,7 +27,7 @@
 //   ask ctx.again(같은 칸·다른 수 · 카드 머리 「🔁 숫자만 바꿔 한 번 더」) · 🤷 모르겠어요 뒤 「알겠어요」까지는 시간이 간다
 // 성능: 안 움직이는 층은 따로 한 장(하늘이 조금 바뀔 때만 다시) · 화면 배율 2배까지 · 느리면 저절로 가벼운 그림 · 화면이 숨으면 멈춤
 import {
-  STARS, FIGHT, speciesOf, castSpot, openSpots, rollFish, fightStart, fightStep, fightAnswer, netAnswer, cellRoll, cellFish, cellFate,
+  STARS, FIGHT, speciesOf, castSpot, openSpots, rollFish, fightStart, fightStep, fightAnswer, netAnswer, cellRoll, cellFish, cellFate, friendFish,
   pickSubject, askOrder, activeStep, dayLeftSec, BADGE_KO, weatherTilt, nibbleExtra,
   spotsOf, PLACES, PLACE_KO, PLACE_EMOJI, RIVER_NEED, SEA_NEED, SEA_SAFE, GEAR, gearOf, baitTilt, mixTilt, weatherLine, PHOTO_SAY, syncPick, josaOf,
   stageLevel, lvBadge, stepLevel, lvTop, stepUpLine, redoBadge, REDO_OK, netOwe, netGain, NET_MATH_FIRST, AGAIN_BADGE,
@@ -289,7 +289,7 @@ function lakeDex() {
   try { rows = ui.host.dexRows() || []; } catch { rows = []; }
   ui.paused = true;
   ui.dexOpen = true;
-  openDexView(rows, { onClose: () => { if (ui === me) { ui.dexOpen = false; ui.paused = false; ui.last = 0; ui.touchAt = performance.now(); } } });
+  openDexView(rows, { friends: ui.host.friendDex ? ui.host.friendDex() : [], onClose: () => { if (ui === me) { ui.dexOpen = false; ui.paused = false; ui.last = 0; ui.touchAt = performance.now(); } } });
 }
 /**
  * 도감 창 (낚시터 위 · 홈 띠 「📖 도감」 둘 다) — rows = fishing.dexRows(도감)
@@ -330,6 +330,20 @@ export function openDexView(rows, opts = {}) {
     body.appendChild(el('h3', 'lk-dex-place', `${PLACE_EMOJI[pl]} ${PLACE_KO[pl]}`));
     if (openOk[pl]) body.appendChild(dexGrid(list.filter((r) => homeOf(r) === pl)));
     else body.appendChild(el('p', 'lk-dex-lock', '🔒 물고기를 더 만나면 길이 열려요'));
+  }
+  const pals = Array.isArray(opts.friends) ? opts.friends : []; // 🧸 만난 친구 (v482 — 만난 뒤에만 칸이 생긴다)
+  if (pals.length) {
+    body.appendChild(el('h3', 'lk-dex-place', '🧸 낚시하다 만난 친구'));
+    const g = el('div', 'lk-dex-grid');
+    for (const f of pals) {
+      const c = el('div', 'lk-dex-card');
+      const img = el('img', 'lk-dex-friend');
+      img.alt = '';
+      img.src = f.url;
+      c.append(img, el('div', 'lk-dex-name', f.ko), el('div', 'lk-dex-meta', `처음 만난 날 ${String(f.d).slice(5)}`));
+      g.appendChild(c);
+    }
+    body.appendChild(g);
   }
   dexRoot.appendChild(body);
   dexDone = typeof opts.onClose === 'function' ? opts.onClose : null;
@@ -1026,6 +1040,11 @@ function bite() {
 /** 입질 때 걸린 것 — 🟢 지가르데 셀(2% · 오늘 찾을 수 있을 때만 · v371) 아니면 물고기(🌦️ 날씨 × 🎒 미끼 — v368) */
 function biteFish() {
   const h = ui.host;
+  if (typeof h.friendNow === 'function') { // 🧸 낚시터 친구 (v482 — 하루 한 번)
+    let id = '';
+    try { id = h.friendNow(); } catch { id = ''; }
+    if (id) { friendPic(id); return friendFish(ui.spot, id); }
+  }
   if (typeof h.cellOk === 'function' && cellRoll(Math.random, h.cellOdds) && h.cellOk()) return cellFish(ui.spot);
   return rollFish(ui.spot, ui.chum, ui.streak, Math.random, tiltNow(), h.forceStar || 0);
 }
@@ -1037,7 +1056,8 @@ function hookSet() {
   ui.fs = fightStart(ui.fish, ui.spot.m, deep);
   ui.marks = 0;
   ui.ink = null;
-  if (ui.fish.cell) toast('🟢 물속에서 초록빛이 반짝여요! 꾹 감아요', 2200);
+  if (ui.fish.friend) toast('🧸 어? 물속에 누가 있어요! 꾹 감아요', 2200);
+  else if (ui.fish.cell) toast('🟢 물속에서 초록빛이 반짝여요! 꾹 감아요', 2200);
   else toast(deep ? HOOK_FAST : HOOK_SLOW, 2000);
   ui.st = 'fight';
   ui.float.sink = 1;
@@ -1097,7 +1117,7 @@ async function netStep() {
   if (ok === null && ui.owe) ui.owe = null;
   ui.netLeft = netAnswer(ui.netLeft, gain);
   ui.netPos = (FIGHT.netM * ui.netLeft) / ui.netTotal;
-  if (!ok && !freed) { splash(fishXY().x, WATER_Y, 8); try { sfx.splash(); } catch { /* 무시 */ } toast(ui.fish && !ui.fish.cell && softOf(ui.fish.key) ? `첨벙! ${speciesOf(ui.fish.key).ko}${josaOf(speciesOf(ui.fish.key).ko, '이', '가')} 버텨요` : '첨벙! 물고기가 버텨요', 1300); }
+  if (!ok && !freed) { splash(fishXY().x, WATER_Y, 8); try { sfx.splash(); } catch { /* 무시 */ } toast(ui.fish && ui.fish.friend ? '첨벙! 조금만 더 당겨 봐요' : ui.fish && !ui.fish.cell && softOf(ui.fish.key) ? `첨벙! ${speciesOf(ui.fish.key).ko}${josaOf(speciesOf(ui.fish.key).ko, '이', '가')} 버텨요` : '첨벙! 물고기가 버텨요', 1300); }
   if (ui.netLeft <= 0) { ui.st = 'scoop'; ui.scoopAt = ui.gclock; after(1100, landed); return; }
   after(ok ? 700 : 900, netStep);
 }
@@ -1109,6 +1129,7 @@ async function landed() {
 }
 /** 도감에 적기 — 저장된 뒤에만 「낚았다」 카드 · 못 적으면 물고기는 뜰채에 둔 채 「🔁 다시 적기」(Codex 170차 — 잡았다고 보이는데 도감·💰가 조용히 사라지던 것) */
 async function keepFish(f) {
+  if (f.friend) { await keepFriend(f); return; }
   if (f.cell) { await keepCell(f); return; }
   const me = ui;
   const h = ui.host;
@@ -1120,6 +1141,41 @@ async function keepFish(f) {
   try { sfx.success(); } catch { /* 무시 */ }
   ui.caught.push(f);
   showResult(f, info);
+}
+/** 🧸 친구 사진을 미리 읽어 둔다 (캔버스에 그리게 · v482) */
+function friendPic(id) {
+  const me = ui;
+  const i = ui.host.friendInfo ? ui.host.friendInfo(id) : null;
+  ui.friend = i ? { ...i, img: null } : null;
+  if (!i || !i.url) return;
+  const img = new Image();
+  img.onload = () => { if (ui === me && ui.friend && ui.friend.url === i.url) ui.friend.img = img; };
+  img.src = i.url;
+}
+/** 🧸 친구를 만남 (v482) — 적힌 뒤에만 카드 · 못 적으면 🔁 · 다른 창에서 오늘 이미 만났으면 인사만 하고 간다 */
+async function keepFriend(f) {
+  const me = ui;
+  let r = null;
+  try { r = ui.host.onFriend ? await ui.host.onFriend(f.friend) : null; } catch { r = null; }
+  if (ui !== me) return;
+  if (!r || (!r.ok && r.why !== 'day')) { keepFailed(f); return; }
+  ui.palJump = performance.now();
+  try { sfx.success(); } catch { /* 무시 */ }
+  const i = ui.friend || { ko: '친구', say: '', url: '' };
+  if (r.ok) ui.caught.push({ ...f, ko: i.ko });
+  const box = q$('.lk-res');
+  box.innerHTML = '';
+  const card = el('div', 'lk-res-card is-friend');
+  if (i.url) { const img = el('img', 'lk-res-friend'); img.alt = i.ko; img.src = i.url; card.appendChild(img); }
+  card.appendChild(el('div', 'lk-res-name', `🧸 ${i.ko}${josaOf(i.ko, '을', '를')} 만났어요!`));
+  card.appendChild(el('p', 'lk-res-say', i.say || (r.first ? '처음 만난 친구예요. 반가워!' : '또 놀러 왔어요. 안녕!')));
+  // 다른 창에서 오늘 친구를 이미 만났으면(why 'day') 도감에 적지 않았으니 그렇게 말하지 않는다 (Codex 353 P3)
+  card.appendChild(el('p', 'lk-res-say', r.ok ? '함께 놀다가 손을 흔들고 돌아갔어요. 📖 도감에 사진을 남겼어요.' : '손을 흔들고 돌아갔어요. 다음에 또 만나요!'));
+  const again = againBtn(box);
+  card.appendChild(again);
+  box.appendChild(card);
+  box.hidden = false;
+  again.focus();
 }
 /** 🟢 낚은 셀을 큐브에 (v371) — 저장된 뒤에만 「낚았다」 · 못 적으면 뜰채에 둔 채 🔁 · 다른 창이 오늘 낚시 셀을 먼저 받았거나 큐브가 찼으면 물속으로 */
 async function keepCell(f) {
@@ -1140,8 +1196,8 @@ function keepFailed(f) {
   const box = q$('.lk-res');
   box.innerHTML = '';
   const card = el('div', 'lk-res-card');
-  card.appendChild(el('div', 'lk-res-name', f.cell ? '🎒 큐브에 못 넣었어요' : '📖 도감에 못 적었어요'));
-  card.appendChild(el('p', 'lk-res-say', f.cell ? '🟢 지가르데 셀 — 셀은 뜰채에 그대로 있어요. 다시 넣어 볼까요?' : `${kindEmoji(f.key)} ${speciesOf(f.key).ko} — ${softOf(f.key) ? '' : '물고기는 '}뜰채에 그대로 있어요. 다시 적어 볼까요?`));
+  card.appendChild(el('div', 'lk-res-name', f.friend ? '📖 도감에 못 적었어요' : f.cell ? '🎒 큐브에 못 넣었어요' : '📖 도감에 못 적었어요'));
+  card.appendChild(el('p', 'lk-res-say', f.friend ? '🧸 친구가 옆에서 기다리고 있어요. 다시 적어 볼까요?' : f.cell ? '🟢 지가르데 셀 — 셀은 뜰채에 그대로 있어요. 다시 넣어 볼까요?' : `${kindEmoji(f.key)} ${speciesOf(f.key).ko} — ${softOf(f.key) ? '' : '물고기는 '}뜰채에 그대로 있어요. 다시 적어 볼까요?`));
   const again = el('button', 'lk-res-btn', '🔁 다시 적기');
   again.type = 'button';
   again.addEventListener('click', () => {
@@ -1293,9 +1349,19 @@ function cellGone() {
   box.hidden = false;
   again.focus();
 }
+/** 🧸 줄을 잡은 친구 (v482) — 사진 · 아직 못 읽었으면 🧸 */
+function drawFriend(c, img, x, y, tilt) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(tilt);
+  if (img) { const h = 130; const w = h * (img.width / img.height || 0.8); c.drawImage(img, -w / 2, -h / 2, w, h); }
+  else { c.font = '72px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🧸', 0, 0); }
+  c.restore();
+}
 function resetFish() {
   ui.st = 'ready';
   ui.fish = null;
+  ui.friend = null;
   ui.fs = null;
   ui.float = null;
   ui.shadows = [];
@@ -1315,7 +1381,7 @@ function dayEnd() {
   card.appendChild(el('p', 'lk-res-say', '오늘 낚시는 여기까지! 내일 또 와요.'));
   if (ui.caught.length) {
     const list = el('ul', 'lk-end-list');
-    for (const f of ui.caught) list.appendChild(el('li', '', f.cell ? (f.core ? '🔴 지가르데 코어' : '🟢 지가르데 셀') : `${speciesOf(f.key).ko} ${f.cm.toFixed(1)}cm${speciesOf(f.key).photo ? ' 📸' : ''}`));
+    for (const f of ui.caught) list.appendChild(el('li', '', f.friend ? `🧸 ${f.ko}` : f.cell ? (f.core ? '🔴 지가르데 코어' : '🟢 지가르데 셀') : `${speciesOf(f.key).ko} ${f.cm.toFixed(1)}cm${speciesOf(f.key).photo ? ' 📸' : ''}`));
     card.appendChild(list);
   }
   const home = el('button', 'lk-res-btn', '🏠 집으로');
@@ -1515,7 +1581,8 @@ function draw(now) {
       if (ik >= 1 || st !== 'fight') ui.ink = null;
       else drawInk(ctx, ui.ink.x, ui.ink.y, 70, ui.reduce ? 0.3 : ik);
     }
-    if (ui.fish.cell) drawCell(ctx, x, y, L * 0.8, { wob: Math.sin(now / (surge ? 60 : 200)) * (surge ? 0.3 : 0.12), glow: !ui.lite }); // 🟢 v371
+    if (ui.fish.friend) drawFriend(ctx, ui.friend && ui.friend.img, x, y, Math.sin(now / (surge ? 60 : 220)) * (surge ? 0.22 : 0.1)); // 🧸 v482
+    else if (ui.fish.cell) drawCell(ctx, x, y, L * 0.8, { wob: Math.sin(now / (surge ? 60 : 200)) * (surge ? 0.3 : 0.12), glow: !ui.lite }); // 🟢 v371
     else drawFish(ctx, ui.fish.key, x, y, L, { flip: true, wag: Math.sin(now / (surge ? 60 : 160)) * (surge ? 0.4 : 0.2), pitch: st === 'fight' ? -0.12 : 0, lite: ui.lite }); // 느린 기기면 무늬·빨판·마디를 줄임 (Codex 189차)
     if (surge) {
       ctx.fillStyle = '#ffb37a';

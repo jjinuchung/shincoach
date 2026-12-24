@@ -313,6 +313,61 @@ export function cellRoll(rng = Math.random, odds = CELL_ODDS) {
 export function cellFish(spot) {
   return { key: 'zygcell', star: CELL_STAR, cm: CELL_CM, g: 0, badges: [], place: placeOfSpot(spot), cell: true };
 }
+// 🧸 낚시터 친구 (v482 — 비공개 저장소 사진 · lakefriend.js) — 셀처럼 물고기 대신 걸린다 · 하루 한 번
+/** 입질마다 친구가 올 확률 · 한 번도 못 만난 친구가 있으면 더 자주 */
+export const FRIEND_ODDS = 0.06;
+export const FIRST_ODDS = 0.25;
+const PAL_ID = /^[a-z0-9]{1,20}$/;
+const PAL_MAX = 40;
+/** 만난 친구 장부 고쳐 읽기 (순수) — { id: { n, d, l } } */
+export function palsOf(raw) {
+  const out = {};
+  if (!isObj(raw)) return out;
+  for (const k of Object.keys(raw).filter((x) => PAL_ID.test(x)).sort().slice(0, PAL_MAX)) {
+    const e = raw[k];
+    if (!isObj(e) || !isDay(e.d) || !isDay(e.l)) continue;
+    out[k] = { n: Math.max(1, Math.min(99999, nz(e.n))), d: e.d < e.l ? e.d : e.l, l: e.d < e.l ? e.l : e.d };
+  }
+  return out;
+}
+/** 병합 (순수) — 만난 수는 큰 쪽 · 처음 날은 이른 쪽 · 마지막 날은 늦은 쪽(그날 또 만나지 않게) */
+export function mergePals(a, b) {
+  const x = palsOf(a);
+  const y = palsOf(b);
+  for (const k of Object.keys(y)) x[k] = hasOwn(x, k) ? { n: Math.max(x[k].n, y[k].n), d: x[k].d < y[k].d ? x[k].d : y[k].d, l: x[k].l > y[k].l ? x[k].l : y[k].l } : y[k];
+  return palsOf(x);
+}
+/** 오늘 이미 친구를 만났나 (순수 — 시계가 뒤로 갔어도 또 오지 않게 「오늘이거나 뒤」) */
+export function friendMet(raw, day) {
+  return Object.values(palsOf(raw && raw.pals)).some((e) => e.l >= day);
+}
+/** 이 입질에 올 친구 id ('' = 안 옴 · 순수) — ids = 사진까지 받은 친구들 · 못 만난 친구 먼저, 다 만났으면 오래 안 만난 친구부터 */
+export function friendRoll(raw, ids, day, rng = Math.random, odds) {
+  const list = (Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && PAL_ID.test(x));
+  if (!list.length || !isDay(day) || friendMet(raw, day)) return '';
+  const pals = palsOf(raw && raw.pals);
+  const fresh = list.filter((x) => !hasOwn(pals, x));
+  if (!cellRoll(rng, odds === undefined ? (fresh.length ? FIRST_ODDS : FRIEND_ODDS) : odds)) return '';
+  if (fresh.length) return fresh[Math.min(fresh.length - 1, Math.floor(rng() * fresh.length))];
+  return list.slice().sort((a, b) => (pals[a].l < pals[b].l ? -1 : pals[a].l > pals[b].l ? 1 : 0))[0];
+}
+/** 친구가 걸린 「물고기」 — 셀과 같은 꼴 · friend = 친구 id */
+export function friendFish(spot, id) {
+  return { key: 'friend', star: CELL_STAR, cm: 60, g: 0, badges: [], place: placeOfSpot(spot), friend: id };
+}
+/** 🧸 친구를 만남 (프로필 규칙 — 저장된 프로필로 · 하루 한 번) → { ok, first, n } · why 'day' 오늘 이미 · 'bad' */
+export function friendRule(p, id, now) {
+  if (typeof id !== 'string' || !PAL_ID.test(id)) return { ok: false, why: 'bad' };
+  const today = dayKeyOf(now);
+  const lk = lakeOf(p.fishing);
+  if (friendMet(lk, today)) return { ok: false, why: 'day' };
+  const pals = palsOf(lk.pals);
+  const e = hasOwn(pals, id) ? pals[id] : null;
+  pals[id] = { n: (e ? e.n : 0) + 1, d: e ? e.d : today, l: today };
+  lk.pals = palsOf(pals);
+  p.fishing = lk;
+  return { ok: true, first: !e, n: pals[id].n };
+}
 /**
  * 셀을 큐브에 넣은 결과 → 'ok' · 'gone'(다른 창이 오늘 낚시 셀을 먼저 받았거나 큐브가 다 참 — 물속으로) ·
  * 'retry'(저장 실패·모르는 까닭 — 뜰채에 둔 채 🔁 · 모르는 까닭으로 셀을 놓아주지 않게, Codex 175차)
@@ -445,6 +500,7 @@ export const LV_BADGE = { 2: '🐠 제법 큰 물고기 문제', 3: '🐋 큰 �
 export function lvBadge(stage, fish) {
   const lv = stageLevel(stage, fish);
   if (lv < 2) return '';
+  if (fish.friend && stage !== 'hook') return '🧸 반가운 친구 문제';
   if (fish.cell && stage !== 'hook') return '🟢 반짝이는 손님 문제';
   return LV_BADGE[lv] || '';
 }
@@ -618,7 +674,8 @@ export function lakeOf(raw) {
   if (isDay(r.day)) paid[r.day] = Math.max(nz(paid[r.day]), nz(r.coins));
   const pick = pickRawOf(r.pick);
   // bigDay = 🎯 오늘의 대물 💰를 마지막으로 받은 날 (v477 — 하루 한 번)
-  return { dex, paid: paidOf(paid), ...(pick ? { pick } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(isDay(r.bigDay) ? { bigDay: r.bigDay } : {}) };
+  const pals = palsOf(r.pals); // 🧸 만난 친구 (v482)
+  return { dex, paid: paidOf(paid), ...(pick ? { pick } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(isDay(r.bigDay) ? { bigDay: r.bigDay } : {}), ...(Object.keys(pals).length ? { pals } : {}) };
 }
 export function copyLake(raw) {
   return lakeOf(raw);
@@ -642,8 +699,9 @@ export function mergeLake(a, b) {
   const pick = !x.pick ? y.pick : !y.pick ? x.pick : y.pick.at > x.pick.at ? y.pick : x.pick;
   const mk = Object.keys(more).sort().slice(0, MORE_MAX);
   // 🎯 대물 받은 날은 늦은 쪽 (v477 — 옛 백업이 오늘 받은 것을 지워 한 번 더 받게 하지 않게)
+  const pals = mergePals(x.pals, y.pals); // 🧸 (v482)
   const bigDay = [x.bigDay, y.bigDay].filter(Boolean).sort().pop() || '';
-  return { dex, paid: paidOf(paid), ...(pick ? { pick: { ...pick } } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(bigDay ? { bigDay } : {}) };
+  return { dex, paid: paidOf(paid), ...(pick ? { pick: { ...pick } } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(bigDay ? { bigDay } : {}), ...(Object.keys(pals).length ? { pals } : {}) };
 }
 /**
  * 🐟 한 마리 낚음 (프로필 규칙 — xp.houseDo 안에서 저장된 프로필로) — 도감 · 💰(하루 한도까지) · 날은 트랜잭션 안의 시각으로

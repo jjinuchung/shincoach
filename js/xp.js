@@ -40,7 +40,7 @@ import { copyJourney, startRule as jrStartRule, answerRule as jrAnswerRule, swap
 import { copyAqua, aquaTierRule, aquaBuyRule, aquaPutRule, aquaTakeRule, aquaSlotRule } from './aquarium.js'; // 🐠 진우 아쿠아리움 (v399 — 순수)
 import { copyTour, tourEndRule, bookRule as tourBookRule } from './aquatour.js'; // 🎟️ 아쿠아리움 손님 맞이 (v401 — 순수)
 import { copyPiano, pianoOf, tapRule as pianoTapRule, listenRule as pianoListenRule, monsDueRule as pianoMonsDueRule, musicTakeRule, musicGiveBackRule, musicJudgedRule, musicThrowsLeft } from './piano.js'; // 🎹 음악 과목 (v402 — 순수 · v404 음악 포켓몬 · v429 🎯 잡기 기회)
-import { copyLake, catchRule as lakeCatchRule, gearBuyRule as lakeGearRule, pickRule as lakePickRule, gearOf as lakeGearOf } from './fishing.js'; // 🎣 학습 낚시터 도감·💰 · 🎒 채비·고른 물가(v368) (순수)
+import { copyLake, catchRule as lakeCatchRule, friendRule as lakeFriendRule, gearBuyRule as lakeGearRule, pickRule as lakePickRule, gearOf as lakeGearOf } from './fishing.js'; // 🎣 학습 낚시터 도감·💰 · 🎒 채비·고른 물가(v368) (순수)
 import { copyEnTest, enTestOf, enTestRule, enTakeRule, enGiveBackRule, enThrowsLeft as enLeftOf, enDayKey } from './entest.js'; // 🎬 영어 영상 시험 칸·💰·🎯 영어 잡기 장부 (v430 — 순수)
 import { enTestsNow } from './entestsync.js'; // 🎬 시험이 있는 영상 제목 (v430 — 받아 둔 사본 · 화면 없음)
 import { restStartRule, restCancelRule, restClaimRule, rollLuck, expOf } from './rest.js'; // 💊 회복 캡슐 규칙 (순수)
@@ -1167,6 +1167,10 @@ export function lakeRaw() {
 /** 🐟 한 마리 낚음 — { key, cm } → { ok, first, best, coins } · 날은 트랜잭션 안의 시각으로 */
 export function lakeCatch(fish) {
   return houseDo((p) => lakeCatchRule(p, fish, Date.now()));
+}
+/** 🧸 낚시터 친구를 만남 (v482) — 하루 한 번 · 저장된 프로필로 한 트랜잭션 */
+export function lakeFriend(id) {
+  return houseDo((p) => lakeFriendRule(p, id, Date.now()));
 }
 /** 🎒 채비 사기 (v368) — 미끼·찌·낚싯대 색은 낚시 규칙 · 모자·조끼는 옷장 규칙(wearBuyRule — 사면 바로 입음) · 저장된 프로필로 한 트랜잭션(두 창이 두 번 사지 않게) */
 export function lakeBuy(id) {

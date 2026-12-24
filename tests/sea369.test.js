@@ -303,7 +303,7 @@ test('🔤 가게 알림 조사 — 받침에 맞게(「크릴을 샀어요」 �
   for (const g of GEAR) assert.match(`${g.ko}${josaOf(g.ko, '을', '를')}`, /(을|를)$/);
   const fv = src('js/fishview.js');
   assert.doesNotMatch(fv, /\}를 (샀어요|끼웠어요)|'를 끼웠어요'|'로 바꿨어요'/, '조사를 글자로 박지 않음');
-  assert.equal((fv.match(/josaOf\(/g) || []).length, 5, '칩 끼웠어요 · 가게 끼웠어요 · 바꿨어요 · 샀어요 · v386 🐙 「참문어가 버텨요」');
+  assert.equal((fv.match(/josaOf\(/g) || []).length, 6, '🧸 v482 친구를 만났어요 · 칩 끼웠어요 · 가게 끼웠어요 · 바꿨어요 · 샀어요 · v386 🐙 「참문어가 버텨요」');
 });
 
 test('★ 두 창이 함께 (Codex 173차) — 강 6종째를 동시에 낚아도 「바다 열렸어요」·새 종은 한 결과에만 · 크릴을 동시에 두 번 사도 💰 300 한 번', async () => {

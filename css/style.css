@@ -6312,6 +6312,8 @@ button.lt-card:focus-visible { outline: 3px solid #7c3aed; outline-offset: 1px; 
 .lk-res-card.is-zyg .lk-res-say { word-break: keep-all; }
 .lk-res-zyg { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 14px; background: #e6f7ec; }
 .lk-res-zyg-title { color: #14532d; font-weight: 800; font-size: 1.1rem; word-break: keep-all; }
+.lk-res-friend { height: 210px; max-width: 100%; object-fit: contain; } /* 🧸 v482 */ .lk-res-card.is-friend .lk-res-say { word-break: keep-all; }
+.lk-dex-friend { display: block; height: 110px; margin: 0 auto; object-fit: contain; }
 .lk-res-zyg-art { width: 120px; height: 120px; object-fit: contain; }
 .lk-dex-lock { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed #cfdcda; background: #f3f7f6; color: #4f6a6e; }
 .lk-shop-coins { padding: 4px 12px; border-radius: 999px; background: #fff0c2; color: #8a5a00; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }

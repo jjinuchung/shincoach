@@ -31,6 +31,7 @@ import { initBlackbox, noteBoot } from './blackbox.js'; // 🛑 앱이 저절로
 import { APP_VERSION } from './version.js';
 import { loadHatMarks } from './hatmarks.js'; // 🧢 받아 둔 지우 모자 무늬를 그림에 (v293)
 import { loadFx, syncFx } from './battlefx.js'; // 🐸 받아 둔 기술 그림을 메모리에 · 받기 (v306)
+import { loadFriends, syncFriends } from './lakefriend.js'; // 🧸 낚시터 친구 사진 (v482)
 import { loadRamen, syncRamen } from './ramen.js'; // 🍜 받아 둔 라면 목록·봉지를 메모리에 · 받기 (v467)
 import { initUpdate, updView } from './update.js'; // 🆕 새 버전 받기 — 받는 중 % · 큰 창 [지금 바꾸기][나중에] (v425)
 
@@ -207,6 +208,7 @@ async function main() {
   try { updView(); } catch { /* 판 글이 없어도 시작은 계속 */ }
   // 🐸 기술 그림 — 받아 둔 것을 올리고, 앱이 자리 잡은 뒤 받기(10분에 한 번까지 · 열쇠가 없으면 묻지도 않는다)
   loadFx().catch(() => 0).then(() => setTimeout(() => { syncFx().catch(() => {}); }, 8000));
+  loadFriends().catch(() => 0).then(() => setTimeout(() => { syncFriends().catch(() => {}); }, 11000));
   loadRamen().catch(() => 0).then(() => setTimeout(() => { syncRamen().catch(() => {}); }, 9000));
   // 버튼 연결을 가장 먼저 — 뒤의 어떤 단계가 실패해도 UI는 동작해야 함
   initPlayer({ showView, onTakeTool: openTakeTool });
