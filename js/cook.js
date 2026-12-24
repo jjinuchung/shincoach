@@ -18,7 +18,7 @@
 //  ⑦ 🌶️ 매콤한 맛(여섯째) — 불꽃 타입이 좋아한다(짭짤 → 매콤) · 그 전에 「짭짤」을 알려 준 불꽃 포켓몬은 다시 모르는 것으로(매콤 요리를 처음 줄 때 다시 알려 준다)
 //  ⑧ 🌀 뒤죽박죽 요리 — 어울리지 않게 섞을 때만(디저트 + 고기·생선 · 고기·생선·달걀·만두·피자 얼리기 · 아이스크림·빙수 굽기·끓이기) ·
 //     실패 화면 없음 · 📖 요리책 맨 끝 숨은 칸 · 주면 「으음…? 그래도 고마워!」(✨ 없음 · 💗 하루 한 번은 그대로)
-//  ⑨ 🍱 보관 — 다 만든 요리를 「내 요리」에 12개까지 · 나중에 😋 먹기(보상 없음 — 먹는 재미만) · 🤝 그때 파트너에게 주기
+//  ⑨ 🍱 보관 — 다 만든 요리를 「내 요리」에(처음엔 12개까지 → v480 진우 바람으로 개수 제한 없음) · 나중에 😋 먹기(보상 없음 — 먹는 재미만) · 🤝 그때 파트너에게 주기
 //  · 요리 그림은 img/cook/<요리 id>.webp (아버님 계정 Codex 그림 만들기 · 상표·글자 없음) — 나만의 요리는 도구마다 바탕 그림 + 넣은 재료 그림
 //
 // v467 (2026-12-20 아버님 「생선 재료는 진우가 낚은 물고기로 · 조림 같은 생선 요리」 「진짜 라면 봉지로 라면 재료」 → 기본안 「추천대로」 + 「라면 여덟 가지 더」)
@@ -60,7 +60,6 @@ export const BASE = [
 export const BOARD_MAX = 4;
 export const SEASON_MAX = 2;
 /** 🍱 보관할 수 있는 요리 수 (v465) */
-export const BOX_MAX = 12;
 
 /** 맛 여섯 — 파트너가 좋아하는 맛(첫 타입)과 견준다 · 🌶️ 매콤은 v465 */
 export const FLAVORS = {
@@ -558,7 +557,7 @@ const AT_MAX = 1e14;
 /** 보관함 바꾼 횟수의 끝 */
 const REV_MAX = 1e9;
 
-/** 보관함 고쳐 읽기 (순수 · 새 배열) — 아는 도구 · 맞는 꼴 · 보관한 때가 겹치지 않음 · 때 차례 · 12개까지 */
+/** 보관함 고쳐 읽기 (순수 · 새 배열) — 아는 도구 · 맞는 꼴 · 보관한 때가 겹치지 않음 · 때 차례 · 개수 제한 없음(v480) */
 function boxOf(raw) {
   if (!Array.isArray(raw)) return [];
   const seen = new Set();
@@ -571,7 +570,7 @@ function boxOf(raw) {
     seen.add(at);
     out.push({ t: e.t, ids: list, at });
   }
-  return out.sort((a, b) => a.at - b.at).slice(0, BOX_MAX);
+  return out.sort((a, b) => a.at - b.at);
 }
 
 /** 저장된 요리 기록 고쳐 읽기 (새 객체) — 모르는 요리·깨진 날·포켓몬 번호는 뺀다 · 🌶️ 매콤 전에 안 불꽃 포켓몬은 다시 모르는 것으로 */
@@ -680,14 +679,13 @@ export function cookGiveRule(profile, tool, ids, now) {
 }
 
 /**
- * 🍱 다 만든 요리를 보관함에 (v465) — 12개까지 · 보관한 때는 트랜잭션 안의 시각(겹치면 한 칸 뒤로)
- * why: 'bad' 도구·재료 꼴이 틀림 · 'full' 보관함이 꽉 참 → { ok, at, n: 보관한 수 }
+ * 🍱 다 만든 요리를 보관함에 (v465) — 개수 제한 없음(v480) · 보관한 때는 트랜잭션 안의 시각(겹치면 한 칸 뒤로)
+ * why: 'bad' 도구·재료 꼴이 틀림 → { ok, at, n: 보관한 수 }
  */
 export function cookKeepRule(profile, tool, ids, now) {
   const list = idsOk(ids);
   if (!list || !own(TOOLS, tool)) return { ok: false, why: 'bad' };
   const c = cookOf(profile.cook);
-  if (c.box.length >= BOX_MAX) return { ok: false, why: 'full' };
   let at = Math.floor(Number(now));
   if (!Number.isSafeInteger(at) || at <= 0 || at > AT_MAX) at = 1;
   while (c.box.some((x) => x.at === at)) at += 1;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { seasonOf, xmasOf, xmasDayOf, fallOf, seasonOn, mountSeason, unmountSeason, FALL_N, BULB_N, XMAS_HELLO } from '../js/season.js';
+import { seasonOf, xmasOf, xmasDayOf, fallOf, seasonOn, mountSeason, unmountSeason, FALL_N, BULB_N, XMAS_HELLO, vietOn, VIET_WORDS, vietWordOf } from '../js/season.js';
 
 const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const D = (m, d) => new Date(2026, m - 1, d, 10, 0, 0);
@@ -62,6 +62,7 @@ function fakeDoc() {
       get className() { return this._cls; }, set className(v) { this._cls = String(v); },
       get classList() { const s = new Set(this._cls.split(/\s+/).filter(Boolean)); return { contains: (c) => s.has(c) }; },
       get innerHTML() { return this._html; }, set innerHTML(v) { this._html = String(v); },
+      get nextSibling() { const c = this.parent ? this.parent.children : []; return c[c.indexOf(this) + 1] || null; },
       get firstElementChild() { return this.children[0] || null; },
       setAttribute(k, v) { this.attrs[k] = String(v); },
       appendChild(c) { return this.insertBefore(c, null); },
@@ -227,4 +228,65 @@ test('🧒 아이 화면 글 — 크리스마스 인사에 셈·재촉 없음 ·
   assert.equal(XMAS_HELLO, '🎄 메리 크리스마스! 오늘은 무엇을 공부할까?');
   assert.ok(!/\d/.test(XMAS_HELLO));
   for (const ch of XMAS_HELLO) assert.ok(ch.codePointAt(0) < 0x1fa70, `Emoji 13+ 아님: ${ch}`);
+});
+
+// ───────────── 🏮 베트남 꾸미기 (v480) ─────────────
+test('🏮 켜짐 읽기 — 처음엔 꺼짐 · 또렷이 true일 때만', () => {
+  const st = (v) => ({ getItem: () => v });
+  assert.equal(vietOn(st('{"vietOn":true}')), true);
+  for (const v of [null, '{}', '{"vietOn":false}', '{"vietOn":1}', '깨진']) assert.equal(vietOn(st(v)), false, String(v));
+  assert.equal(vietOn(null), false);
+});
+test('🏮 오늘의 말 — 하루 하나 차례로 · 같은 날은 같은 말 · 겹치는 말 없음', () => {
+  assert.equal(new Set(VIET_WORDS.map((w) => w[0])).size, VIET_WORDS.length);
+  for (const w of VIET_WORDS) assert.ok(w.length === 3 && w.every(Boolean));
+  assert.deepEqual(vietWordOf(new Date(2026, 11, 24, 0, 1)), vietWordOf(new Date(2026, 11, 24, 23, 59)));
+  const seen = Array.from({ length: VIET_WORDS.length }, (_, i) => vietWordOf(new Date(2026, 11, 20 + i))[0]);
+  assert.equal(new Set(seen).size, VIET_WORDS.length, '한 바퀴에 모두 한 번 · 해가 바뀌어도');
+});
+test('🏮 베트남 꾸미기 — 계절 대신 야자수·꽃잎 · 크리스마스엔 전구와 등불 번갈아·인사 그대로 · 26일부터 등불만 · 끄면 겨울로', () => {
+  const doc = fakeDoc();
+  mountSeason(doc, D(12, 24), true, false);
+  assert.equal(mountSeason(doc, D(12, 24), true, true), 'viet-xmas');
+  assert.equal(doc.root.dataset.season, 'viet');
+  assert.deepEqual(order(doc), ['season-side', 'season-fall', 'topbar', 'home-main', 'storage-info'], '눈 땅 없음');
+  assert.equal(doc.home.querySelector(':scope > .season-side').className, 'season-side is-palm');
+  assert.equal(count(doc.home.querySelector(':scope > .season-fall').innerHTML, /<svg/g), 0, '눈송이 없음');
+  let l = doc.bar.querySelector('.season-lights');
+  assert.deepEqual([count(l.innerHTML, /<i /g), count(l.innerHTML, /is-lan/g)], [BULB_N, BULB_N / 2]);
+  assert.equal(doc.ask.textContent, XMAS_HELLO);
+  const main = doc.home.querySelector('.home-main');
+  assert.deepEqual(main.children.map((c) => c.className), ['home-ask', 'viet-word'], '인사 바로 아래');
+  const w1 = main.children[1];
+  const [vi, sound, ko] = vietWordOf(D(12, 24));
+  for (const x of [vi, sound, ko]) assert.ok(w1.innerHTML.includes(x), x);
+  // 다시 불러도 한 벌
+  mountSeason(doc, D(12, 24), true, true);
+  assert.equal(main.children.length, 2);
+  // 날이 바뀌면 같은 칸에 새 말 · 등불만
+  assert.equal(mountSeason(doc, D(12, 26), true, true), 'viet');
+  assert.equal(main.children[1], w1);
+  assert.ok(w1.innerHTML.includes(vietWordOf(D(12, 26))[0]));
+  l = doc.bar.querySelector('.season-lights');
+  assert.equal(count(l.innerHTML, /is-lan/g), BULB_N);
+  assert.equal(doc.bar.children.length, 1);
+  assert.equal(doc.ask.textContent, '오늘은 무엇을 공부할까?');
+  // 끄면 원래 겨울
+  assert.equal(mountSeason(doc, D(12, 26), true, false), 'winter');
+  assert.equal(main.children.length, 1);
+  assert.equal(doc.bar.children.length, 0);
+  assert.equal(doc.home.querySelector(':scope > .season-side').className, 'season-side is-snowman');
+  // 계절 꾸미기를 꺼 두어도 베트남만 켤 수 있고 · 둘 다 끄면 모두 거둠
+  assert.equal(mountSeason(doc, D(12, 26), false, true), 'viet');
+  assert.equal(mountSeason(doc, D(12, 26), false, false), '');
+  assert.equal(main.children.length, 1);
+  assert.deepEqual(order(doc), ['topbar', 'home-main', 'storage-info']);
+});
+test('🏮 ⚙ 연결 — 처음 꺼짐 · 저장 전에 읽어 저장 · 열 때 채움', () => {
+  const pl = src('js/player.js');
+  assert.match(pl, /^    vietOn: false,/m);
+  const at = pl.indexOf("settings.vietOn = $('set-viet-on').checked;");
+  assert.ok(at > 0 && at < pl.indexOf('saveSettings();', at));
+  assert.ok(pl.includes("$('set-viet-on').checked = settings.vietOn === true;"));
+  assert.match(src('index.html'), /<input type="checkbox" id="set-viet-on">/);
 });

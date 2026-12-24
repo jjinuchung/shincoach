@@ -3664,6 +3664,7 @@ function loadSettings() {
     isleMin: FISH_DAY_MIN, // 🏝️ 섬 탐험 하루 분 (v456, 아버님 「추천대로」 20분 — 낚시터와 같은 값)
     stockOn: true, stockCap: STOCK_CAP, // 🏦 포켓몬 증권시장 (v319) — 🔒 부모가 끄기·투자 한도
     seasonOn: true, // ❄️ 계절 꾸미기 (v461) — 홈 화면만 · 태블릿이 느리면 끈다 · season.js가 같은 localStorage에서 읽는다
+    vietOn: false, // 🏮 베트남 꾸미기 (v480) — 홈 화면만 · 켜면 계절 대신 · season.js가 같은 localStorage에서 읽는다
     wxCity: '', // 🌦️ 날씨 이벤트 도시 (v462) — ''면 꺼짐 · wx.js CITIES id · wxview.js가 같은 localStorage에서 읽는다(도시만 — 집 주소 아님)
     cloudBackup: false, // ☁️ 이 기기를 매일 백업 (v361) — 처음엔 꺼짐 · 진우 태블릿에서만 켠다 · cloudbackup.js가 같은 localStorage에서 읽는다
     // 🔢 수학 숫자판 (2026-10-01) — 켜짐이 기본. math.js가 같은 localStorage에서 읽는다
@@ -3882,6 +3883,7 @@ function initSettingsDialog() {
     settings.stockOn = $('set-stock-on').checked; // 🏦 증권시장 (v319)
     settings.stockCap = stockCapOf($('set-stock-cap').value);
     settings.seasonOn = $('set-season-on').checked; // ❄️ 계절 꾸미기 (v461)
+    settings.vietOn = $('set-viet-on').checked; // 🏮 베트남 꾸미기 (v480)
     settings.wxCity = $('set-wx-city').value; // 🌦️ 날씨 이벤트 도시 (v462 — 목록에 없는 값이면 wx.cityById가 꺼짐으로 읽는다)
     settings.mathPad = $('set-mathpad').checked;
     const cloudWasOn = settings.cloudBackup === true;
@@ -3966,6 +3968,7 @@ function openSettings() {
     $('set-stock-on').checked = settings.stockOn !== false; // 🏦 증권시장 (v319)
     $('set-stock-cap').value = String(stockCapOf(settings.stockCap));
     $('set-season-on').checked = settings.seasonOn !== false; // ❄️ 계절 꾸미기 (v461)
+    $('set-viet-on').checked = settings.vietOn === true; // 🏮 베트남 꾸미기 (v480)
     $('set-wx-city').value = typeof settings.wxCity === 'string' ? settings.wxCity : ''; // 🌦️ 날씨 이벤트 (v462 — 목록에 없는 값이면 빈 칸)
     if ($('set-wx-city').value !== (settings.wxCity || '')) $('set-wx-city').value = '';
     $('set-wx-line').textContent = '';

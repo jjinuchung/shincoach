@@ -4,6 +4,8 @@
 // 무게: 떨어지는 것 20개·전구 16개 — 모두 transform·opacity 움직임만(태블릿 2GB) · 홈이 숨으면(display:none) 함께 멈춘다 · 움직임 줄이기면 멈춘 그림
 // 덧칸은 모두 #view-home 맨 앞(위쪽 띠 앞)에 둔다 — 뒤에 오는 홈 내용(position: relative)이 그 위에 그려져 카드·글자·단추를 가리지 않는다 · 누름은 받지 않는다
 // ⚙ 「계절 꾸미기」 끄기(seasonOn false)면 덧칸·바탕을 모두 거둔다 — 기기별(shincoach.settings · player.js loadSettings가 기본값 true)
+// 🏮 베트남 꾸미기 (v480 — 아버님 「베트남의 느낌도」): ⚙에서 켤 때만(처음엔 꺼짐) 계절 대신 야자수·논라·등불·꽃잎 + 오늘의 베트남 말 한마디(보상·시험 없음) ·
+//   크리스마스 전구(등불과 번갈아)·인사는 그대로 · 계절 꾸미기를 꺼 두어도 이것만 켤 수 있다
 // 순수: seasonOf · xmasOf · xmasDayOf · fallOf · seasonOn — DOM: mountSeason(doc, now, on) · unmountSeason(doc)
 export const FALL_N = 20;
 export const BULB_N = 16;
@@ -44,7 +46,44 @@ export function seasonOn(store = globalThis.localStorage) {
   try { return (JSON.parse((store && store.getItem('shincoach.settings')) || '{}') || {}).seasonOn !== false; } catch { return true; }
 }
 
+/** ⚙ 베트남 꾸미기 켜짐 — 처음엔 꺼짐 · 못 읽으면 꺼짐 (v480) */
+export function vietOn(store = globalThis.localStorage) {
+  try { return (JSON.parse((store && store.getItem('shincoach.settings')) || '{}') || {}).vietOn === true; } catch { return false; }
+}
+/** 오늘의 베트남 말 — [베트남 글자, 소리(남북이 조금 달라 가깝게만), 뜻] (v480) */
+export const VIET_WORDS = [
+  ['Phở', '퍼', '쌀국수'],
+  ['Bánh mì', '바인 미', '바게트 샌드위치'],
+  ['Một, hai, ba', '못, 하이, 바', '하나, 둘, 셋'],
+  ['Xin chào', '신 짜오', '안녕하세요'],
+  ['Cảm ơn', '깜 언', '고맙습니다'],
+  ['Ngon quá', '응온 꽈', '정말 맛있어요'],
+  ['Bao nhiêu tiền?', '바오 니에우 띠엔?', '얼마예요?'],
+  ['Đẹp quá', '뎁 꽈', '정말 예뻐요'],
+  ['Hẹn gặp lại', '헨 갑 라이', '또 만나요'],
+  ['Tạm biệt', '땀 비엣', '안녕히 계세요'],
+  ['Xin lỗi', '신 로이', '미안합니다'],
+  ['Nước', '느억', '물'],
+];
+/** 그날의 말 (순수) — 날마다 하나씩 차례로 · 기기 시계의 날 */
+export function vietWordOf(d) {
+  const n = VIET_WORDS.length;
+  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+  return VIET_WORDS[((day % n) + n) % n];
+}
+
 const ART = {
+  // 🌴 야자수 + 👒 논라 + 등불 둘
+  palm: '<svg viewBox="0 0 120 150" aria-hidden="true">'
+    + '<ellipse cx="60" cy="141" rx="50" ry="7" fill="#e9cf94"/>'
+    + '<path d="M55 141 Q50 92 64 46 L71 48 Q61 94 68 141 Z" fill="#a9744a" stroke="#6b4428" stroke-width="2" stroke-linejoin="round"/>'
+    + '<path d="M55 122 L66 120 M54 104 L64 102 M56 86 L65 85 M59 69 L67 69" stroke="#6b4428" stroke-width="1.8" stroke-linecap="round"/>'
+    + [['M66 46 Q42 22 10 40 Q38 36 66 46', '#2f9e57'], ['M66 46 Q88 20 116 36 Q92 34 66 46', '#2f9e57'], ['M66 46 Q36 40 16 72 Q40 54 66 46', '#3fb56a'], ['M66 46 Q98 42 112 70 Q92 54 66 46', '#3fb56a'], ['M66 46 Q56 14 30 8 Q56 24 66 46', '#268048'], ['M66 46 Q76 14 100 8 Q78 24 66 46', '#268048']]
+      .map(([d, c]) => `<path d="${d} Z" fill="${c}" stroke="#1d5e33" stroke-width="1.8" stroke-linejoin="round"/>`).join('')
+    + '<circle cx="61" cy="51" r="5" fill="#7a4b2a" stroke="#4a2c17" stroke-width="1.4"/><circle cx="71" cy="52" r="5" fill="#7a4b2a" stroke="#4a2c17" stroke-width="1.4"/>'
+    + [[26, 62, '#e5484d'], [102, 60, '#f59e0b']].map(([x, y, c]) => `<path d="M${x} ${y - 4} V${y + 6}" stroke="#6b4428" stroke-width="1.4"/><ellipse cx="${x}" cy="${y + 15}" rx="10" ry="9.5" fill="${c}" stroke="#7c2d12" stroke-width="1.4"/><path d="M${x} ${y + 6} V${y + 24} M${x - 5} ${y + 7} Q${x - 9} ${y + 15} ${x - 5} ${y + 23} M${x + 5} ${y + 7} Q${x + 9} ${y + 15} ${x + 5} ${y + 23}" fill="none" stroke="#fff3c4" stroke-width="1.1" opacity="0.8"/><path d="M${x} ${y + 25} V${y + 34}" stroke="#facc15" stroke-width="2.6" stroke-linecap="round"/>`).join('')
+    + '<path d="M91 112 L117 137 Q91 146 65 137 Z" fill="#f3dfae" stroke="#9a7437" stroke-width="2" stroke-linejoin="round"/><path d="M83 120 Q91 123 99 120 M75 128 Q91 133 107 128" fill="none" stroke="#c9a25c" stroke-width="1.5"/>'
+    + '</svg>',
   // 눈송이 — 여섯 갈래 · 하늘빛 테두리 위에 흰 선(연한 바탕에서도 보이게 — 움직이는 것엔 그림자 필터를 쓰지 않는다)
   flake: '<svg viewBox="-10 -10 20 20" aria-hidden="true">'
     + [['#8fb8e8', 3.2], ['#fff', 1.6]].map(([c, w]) => `<g stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">`
@@ -94,16 +133,18 @@ export function unmountSeason(doc = document) {
   for (const c of LAYERS) { const el = home.querySelector(`:scope > .${c}`); if (el) el.remove(); }
   const lights = home.querySelector('.season-lights');
   if (lights) lights.remove();
+  const word = home.querySelector('.viet-word');
+  if (word) word.remove();
   const ask = home.querySelector('.home-ask');
   if (ask && ask.dataset.base && ask.textContent !== ask.dataset.base) ask.textContent = ask.dataset.base;
 }
 
-/** 홈 화면 꾸밈 얹기 (DOM) — 몇 번 불러도 한 벌 · 계절·날이 바뀌면 그 칸만 다시 · now·on은 시험이 줄 수 있다 · 돌려주는 것: 'winter-xmas' 같은 열쇠(꺼짐이면 '') */
-export function mountSeason(doc = document, now = new Date(), on = seasonOn()) {
-  if (!on) { unmountSeason(doc); return ''; }
+/** 홈 화면 꾸밈 얹기 (DOM) — 몇 번 불러도 한 벌 · 계절·날이 바뀌면 그 칸만 다시 · now·on은 시험이 줄 수 있다 · viet = 🏮 베트남 꾸미기(계절 대신) · 돌려주는 것: 'winter-xmas'·'viet' 같은 열쇠(꺼짐이면 '') */
+export function mountSeason(doc = document, now = new Date(), on = seasonOn(), viet = vietOn()) {
+  if (!on && !viet) { unmountSeason(doc); return ''; }
   const home = doc.getElementById('view-home');
   if (!home) return '';
-  const season = seasonOf(now);
+  const season = viet ? 'viet' : seasonOf(now);
   const xmas = xmasOf(now);
   const root = doc.documentElement;
   if (root.dataset.season !== season) root.dataset.season = season;
@@ -113,7 +154,7 @@ export function mountSeason(doc = document, now = new Date(), on = seasonOn()) {
   if (season === 'winter' && !ground) placeLayer(home, layerEl(doc, 'season-ground'), 'season-ground');
   else if (season !== 'winter' && ground) ground.remove();
   // 🎄 트리(12/1~25) · ⛄ 눈사람(12/26~2월) — 넓은 화면 오른쪽 아래(가운데 카드를 가리지 않는 곳)
-  const want = xmas ? 'tree' : season === 'winter' ? 'snowman' : '';
+  const want = viet ? 'palm' : xmas ? 'tree' : season === 'winter' ? 'snowman' : '';
   let side = home.querySelector(':scope > .season-side');
   if (side && side.dataset.k !== want) { side.remove(); side = null; }
   if (want && !side) {
@@ -134,18 +175,37 @@ export function mountSeason(doc = document, now = new Date(), on = seasonOn()) {
   }
   // 🎄 전구 줄 — 위쪽 띠 아래
   const bar = home.querySelector(':scope > .topbar');
-  const lights = home.querySelector('.season-lights');
-  if (xmas && bar && !lights) {
+  // 🏮 베트남이면 등불 줄 — 크리스마스엔 전구와 번갈아, 그 뒤엔 등불만
+  const hang = viet ? (xmas ? 'mix' : 'lan') : xmas ? 'xmas' : '';
+  let lights = home.querySelector('.season-lights');
+  if (lights && lights.dataset.k !== hang) { lights.remove(); lights = null; }
+  if (hang && bar && !lights) {
     const el = layerEl(doc, 'season-lights');
-    el.innerHTML = Array.from({ length: BULB_N }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+    el.dataset.k = hang;
+    const lan = (i) => hang === 'lan' || (hang === 'mix' && i % 2 === 1);
+    el.innerHTML = Array.from({ length: BULB_N }, (_, i) => `<i${lan(i) ? ' class="is-lan"' : ''} style="--i:${i}"></i>`).join('');
     bar.appendChild(el);
-  } else if (!xmas && lights) lights.remove();
+  }
   // 12/24·25 인사 — 원래 말은 data-base에 두고 되돌린다
   const ask = home.querySelector('.home-ask');
   if (ask) {
     if (!ask.dataset.base) ask.dataset.base = ask.textContent;
     const text = xmasDayOf(now) ? XMAS_HELLO : ask.dataset.base;
     if (ask.textContent !== text) ask.textContent = text;
+    // 🏮 오늘의 베트남 말 — 인사 바로 아래 한 줄(누르는 것 아님)
+    let word = home.querySelector('.viet-word');
+    if (!viet) { if (word) word.remove(); } else {
+      const [vi, sound, ko] = vietWordOf(now);
+      if (!word) {
+        word = doc.createElement('p');
+        word.className = 'viet-word';
+        home.querySelector('.home-main').insertBefore(word, ask.nextSibling);
+      }
+      if (word.dataset.k !== vi) {
+        word.dataset.k = vi;
+        word.innerHTML = `<span>🏮 오늘의 베트남 말</span> <b>${sound}</b> <i lang="vi">${vi}</i> <span>${ko}</span>`;
+      }
+    }
   }
   return `${season}${xmas ? '-xmas' : ''}`;
 }

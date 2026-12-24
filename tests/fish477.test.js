@@ -328,7 +328,7 @@ test('🔌 낚시터 잇기 — 홈 띠 대물 한 줄 · 창에 big·bigDone ·
   assert.match(lv, /bigDone: bigDone\(lakeRaw\(\), today\),/);
   assert.match(lv, /bigNow: \(\) => \(\{ big: bigTargetOf\(lakeRaw\(\), clockDay\(\)\), done: bigDone\(lakeRaw\(\), clockDay\(\)\) \}\),/);
   assert.match(lv, /weatherNow: \(\) => testWeather\(\) \|\| weatherOf\(clockDay\(\)\),/, '새날 날씨 (Codex 346 P2-4)');
-  assert.match(src('js/db.js'), /const DB_VERSION = 7;/, '옛 v476 창은 닫힘 — 대물 받은 날을 지우지 못하게 (Codex 346 P2-2)');
+  assert.ok(Number((/const DB_VERSION = (\d+);/.exec(src('js/db.js')) || [])[1]) >= 7, '옛 v476 창은 닫힘 — 대물 받은 날을 지우지 못하게 (Codex 346 P2-2)');
   assert.match(lv, /onHook: \(deep\) => log\.put\(\{ \[FISH_HOOK\[0\]\]: 1, \[FISH_HOOK\[1\]\]: deep \? 1 : 0 \}\),/);
   assert.match(lv, /onNetFree: \(\) => log\.put\(\{ \[FISH_NET_FREE\]: 1 \}\),/);
   assert.match(lv, /\.\.\.\(r\.big \? \{ big: true \} : \{\}\)/, '결과 카드에 🎯');

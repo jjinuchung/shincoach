@@ -1024,7 +1024,7 @@ export function cookDone(tool, ids) {
 export function cookGive(tool, ids) {
   return houseDo((p) => cookGiveRule(p, tool, ids, Date.now()));
 }
-/** 🍱 다 만든 요리를 보관함에 (v465) — 12개까지 · 보관한 때는 트랜잭션 안에서 */
+/** 🍱 다 만든 요리를 보관함에 (v465) — 개수 제한 없음(v480) · 보관한 때는 트랜잭션 안에서 */
 export function cookKeep(tool, ids) {
   return houseDo((p) => cookKeepRule(p, tool, ids, Date.now()));
 }

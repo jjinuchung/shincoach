@@ -13,7 +13,7 @@
 // 규칙·자료는 cook.js(순수), 저장은 xp.cookDone·cookGive(저장된 프로필로 한 트랜잭션) — 이 파일은 그리고 잇기만.
 // 그림판은 처음 열 때 만들어 body에 붙인다(냉장고 fridgeview와 같은 꼴 · 🏠 집 창 위) · 닫으면 안을 비운다(v451에서 배운 것 — 숨은 채 남지 않게)
 // 움직임은 끝나면 멈춘다 — 불·거품만 요리하는 동안 돌고 무대를 비우면 사라진다
-import { BOARD_MAX, SEASON_MAX, BOX_MAX, FLAVORS, TOOLS, TOOL_IDS, CHOP_EN, RECIPES, ICE_COLOR, MESS_ID, MESS_KO, ingById, recipeById, prepOf, usableIngs, canUse, dishOf, dishImg, favFlavor, flavorOf, hintIng, cookOf, kitchenPlaced, seasonById, isSeason, splitIds, FISH_FORMS, fishFormsOf, fishBookKey, ramenBookKey, RAMEN_SNACK, dexOf, FISH_PRE, RAMEN_DRY, ramenOver, TOP_OVER, EGG_BEAT } from './cook.js';
+import { BOARD_MAX, SEASON_MAX, FLAVORS, TOOLS, TOOL_IDS, CHOP_EN, RECIPES, ICE_COLOR, MESS_ID, MESS_KO, ingById, recipeById, prepOf, usableIngs, canUse, dishOf, dishImg, favFlavor, flavorOf, hintIng, cookOf, kitchenPlaced, seasonById, isSeason, splitIds, FISH_FORMS, fishFormsOf, fishBookKey, ramenBookKey, RAMEN_SNACK, dexOf, FISH_PRE, RAMEN_DRY, ramenOver, TOP_OVER, EGG_BEAT } from './cook.js';
 import { topById } from './food.js'; // 🧅 라면·떡볶이 재료 (v471 — 썬 그림)
 import { ramenList, pairList, ramenInfo, ramenId, ramenSig } from './ramenlist.js'; // 🍜 받아 둔 라면 목록 (v467)
 import { bagUrl, syncRamen } from './ramen.js'; // 🍜 받아 둔 봉지 그림 (v467)
@@ -58,7 +58,7 @@ const STIR_EPS = 1e-6;
 // phase: 'board' 도마 | 'cook' 손놀이 | 'done' 다 만듦 · board = [{ id, st }] (st: whole · half · piece · cracked · ready) · seas = 양념 접시 [id] (v465)
 // eat = 😋 먹는 중 { at, bites, key: 요리 그림 열쇠, style: 먹는 꼴, seed, plan: 먹는 길(첫 입에 정해 그대로), anim: 한 입 그림 중 } (v465 · v470 — 🍱 내 요리 안) · quiz = 📋 주문서를 보는 중 · star = 이번 판 문제를 맞힘(✨ 정성 가득 · v469)
 // seq: 열 때·요리마다 올림(닫은 뒤 늦게 끝난 일은 버린다) · gest = 무대 손놀이 하나 · drag = 재료 끌기 · stroke = 도마 긋기 · raf = 🧊 꾹 누르기 그림 틀(닫을 때 끊는다)
-const ui = { box: null, open: false, wired: false, seq: 0, phase: 'board', board: [], seas: [], tool: '', ids: [], dish: null, busy: false, lastFocus: null, onClose: null, sayT: 0, gest: null, drag: null, stroke: null, raf: 0, eat: null, boxFromDone: false, quiz: false, star: false };
+const ui = { box: null, open: false, wired: false, seq: 0, phase: 'board', board: [], seas: [], tool: '', ids: [], dish: null, busy: false, lastFocus: null, onClose: null, sayT: 0, gest: null, drag: null, stroke: null, raf: 0, eat: null, quiz: false, star: false };
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function el(tag, cls, text) {
@@ -264,7 +264,6 @@ export const COOK_WHY = {
   none: '도마의 재료가 🧺 내 음식에 없어요 — 다른 화면에서 버렸나 봐요',
   nopal: '🤝 파트너가 있어야 줄 수 있어요',
   bad: '다시 해 볼까요?',
-  full: '🍱 내 요리가 꽉 찼어요 — 위의 🍱 내 요리에서 먹거나 주면 자리가 생겨요',
   gone: '그 요리가 벌써 없어요 — 다른 화면에서 먹거나 줬나 봐요',
   save: '저장이 안 됐어요 — 다시 해 볼까요?',
 };
@@ -435,7 +434,6 @@ export function closeCook() {
   ui.board = [];
   ui.seas = [];
   ui.eat = null;
-  ui.boxFromDone = false;
   setInert(false);
   const back = ui.lastFocus;
   ui.lastFocus = null;
@@ -1135,7 +1133,7 @@ async function onGive() {
   if (!r || !r.ok) { say(COOK_WHY[r && r.why] || COOK_WHY.save); return; }
   backToBoard(showGive(r, dish.ko));
 }
-/** 🍱 보관하기 (v465) — 꽉 찼으면 카드에 그대로(먹거나 주고 오라고) */
+/** 🍱 보관하기 (v465 · v480 개수 제한 없음) */
 async function onKeep() {
   if (ui.phase !== 'done' || ui.busy || !ui.dish) return;
   const seq = ui.seq;
@@ -1144,7 +1142,6 @@ async function onKeep() {
   let r = null;
   try { r = await cookKeep(ui.tool, ui.ids); } catch { r = null; } finally { if (ui.seq === seq) ui.busy = false; }
   if (!ui.open || ui.seq !== seq) return;
-  if (r && r.why === 'full') { openBox(true); say('🍱 내 요리가 꽉 찼어요 — 하나를 먹거나 주고 닫으면, 만든 요리를 다시 보관할 수 있어요.'); return; }
   if (!r || !r.ok) { say(COOK_WHY[r && r.why] || COOK_WHY.save); return; }
   sound('ding');
   backToBoard(`🍱 ${dish.ko}${eul(dish.ko)} 내 요리에 넣었어요 — 위의 🍱 내 요리에서 먹거나 줄 수 있어요.`);
@@ -1176,14 +1173,10 @@ function drawBox() {
   $q('.ck-box').innerHTML = `${head}<div class="ck-kg">${cards || '<p class="ck-none ck-kempty">아직 보관한 요리가 없어요 — 요리를 다 만들고 🍱 보관하기를 눌러요.</p>'}</div>`;
 }
 /**
- * 🍱 내 요리 열기 — fromDone = 완성 카드에서 보관함이 꽉 차 왔다(카드를 잠깐 숨기고, 닫으면 같은 카드로 돌아가 다시 보관할 수 있게 — Codex 308차 P2)
- * 그 밖의 완성 카드·요리 중에는 열지 않는다
+ * 🍱 내 요리 열기 — 완성 카드·요리 중에는 열지 않는다
  */
-function openBox(fromDone = false) {
-  if (!ui.open || ui.phase === 'cook' || profileLoading()) return;
-  if (ui.phase === 'done' && !fromDone) return;
-  ui.boxFromDone = ui.phase === 'done';
-  if (ui.boxFromDone) $q('.ck-done').hidden = true;
+function openBox() {
+  if (!ui.open || ui.phase === 'cook' || ui.phase === 'done' || profileLoading()) return;
   $q('.ck-book').hidden = true;
   ui.eat = null;
   say(getPartner() ? '보관한 요리를 먹거나 파트너에게 줄 수 있어요.' : '보관한 요리를 먹을 수 있어요.');
@@ -1197,11 +1190,8 @@ function closeBox(msg) {
   $q('.ck-box').hidden = true;
   $q('.ck-box').innerHTML = '';
   setInert(false);
-  const back = ui.boxFromDone && ui.phase === 'done' && ui.dish;
-  ui.boxFromDone = false;
-  if (back) $q('.ck-done').hidden = false; // 만든 요리 카드로 — 🍱 보관하기를 다시 누를 수 있다
   if (msg) say(msg);
-  focusOn(back ? '[data-do="keep"]' : '.ck-boxbtn');
+  focusOn('.ck-boxbtn');
 }
 /** 🍱 목록을 다시 그린 뒤 초점 — 그 요리의 [😋 먹기]가 남았으면 거기, 아니면 [닫기] (Codex 308차 P3) */
 function focusBox(at) {

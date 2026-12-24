@@ -4,7 +4,7 @@ import { fakeIdb } from './fakeidb.js'; // ★ db.js·xp.js보다 먼저
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { BASE, BOARD_MAX, SEASON_MAX, BOX_MAX, FLAVORS, ODD_FLAVOR, flavorOf, TOOL_IDS, RECIPES, TYPE_FLAVOR, MESS_ID, MESS_KO, dishImg, seasonById, isSeason, splitIds, ingById, recipeById, prepOf, canUse, usableIngs, matchRecipe, mixDish, dishOf, isMess, favFlavor, hintIng, cookOf, mergeCook, cookRule, cookGiveRule, cookKeepRule, cookEatRule, cookGiveBoxRule, TOP_OVER } from '../js/cook.js';
+import { BASE, BOARD_MAX, SEASON_MAX, FLAVORS, ODD_FLAVOR, flavorOf, TOOL_IDS, RECIPES, TYPE_FLAVOR, MESS_ID, MESS_KO, dishImg, seasonById, isSeason, splitIds, ingById, recipeById, prepOf, canUse, usableIngs, matchRecipe, mixDish, dishOf, isMess, favFlavor, hintIng, cookOf, mergeCook, cookRule, cookGiveRule, cookKeepRule, cookEatRule, cookGiveBoxRule, TOP_OVER } from '../js/cook.js';
 import { FOODS, SPICES, TOPS, spiceById, foodById, zoneOwned } from '../js/food.js';
 import { KITCHEN_ID, FRIDGE_ID, spiceBuyCheck, spiceBuyRule, foodBuyCheck, houseStartRule, houseBuyRule, placeRule } from '../js/house.js';
 import { bondOf } from '../js/homeplay.js';
@@ -62,7 +62,6 @@ test('🧂 양념 자료 — 열 가지(뿌리기 넷 💰100 · 짜기 여섯 �
   assert.equal(spiceById('constructor'), null);
   assert.deepEqual(splitIds([E, KET, RICE, 'base_salt']), { main: [E, RICE], seas: [KET, 'base_salt'] });
   assert.equal(SEASON_MAX, 2);
-  assert.equal(BOX_MAX, 12);
 });
 
 test('🌶️ 맛 여섯 — 매콤은 불꽃이 좋아한다 · 🌀 뒤죽박죽 맛은 아무도 안 좋아한다', () => {
@@ -175,7 +174,7 @@ test('🌶️ 좋아하는 맛 다시 알기 — fv 없는(v464까지) 기록의
   assert.equal(p.cook.fav[CHAR], dayNum(NOW));
 });
 
-test('🍱 보관 — 12개까지 · 보관한 때가 열쇠(겹치면 한 칸 뒤) · 바꾼 횟수 · 꼴이 틀리면 막음', () => {
+test('🍱 보관 — 개수 제한 없음(v480) · 보관한 때가 열쇠(겹치면 한 칸 뒤) · 바꾼 횟수 · 꼴이 틀리면 막음', () => {
   const p = home();
   assert.deepEqual(cookKeepRule(p, 'pan', [E, KET], NOW), { ok: true, at: NOW, n: 1 });
   assert.deepEqual(cookKeepRule(p, 'pan', [E], NOW), { ok: true, at: NOW + 1, n: 2 }, '같은 때면 한 칸 뒤');
@@ -183,14 +182,15 @@ test('🍱 보관 — 12개까지 · 보관한 때가 열쇠(겹치면 한 칸 �
   assert.equal(p.cook.rev, 2);
   assert.deepEqual(cookKeepRule(p, 'oven', [E], NOW), { ok: false, why: 'bad' });
   assert.deepEqual(cookKeepRule(p, 'pan', [KET], NOW), { ok: false, why: 'bad' });
-  for (let i = 2; i < BOX_MAX; i++) assert.equal(cookKeepRule(p, 'pot', [E], NOW + 100 + i).ok, true);
-  assert.deepEqual(cookKeepRule(p, 'pot', [E], NOW + 999), { ok: false, why: 'full' });
-  assert.equal(p.cook.box.length, BOX_MAX);
+  for (let i = 2; i < 300; i++) assert.deepEqual(cookKeepRule(p, 'pot', [E], NOW + 100 + i), { ok: true, at: NOW + 100 + i, n: i + 1 });
+  assert.equal(p.cook.box.length, 300);
+  assert.equal(cookEatRule(p, NOW).ok, true, '많아도 처음 것부터 그대로 꺼내짐');
+  assert.equal(p.cook.box.length, 299);
   assert.equal(cookKeepRule(home(), 'pan', [E], 'x').at, 1, '깨진 시각은 1');
   assert.equal(cookKeepRule(home({ placed: false }), 'pan', [E], NOW).ok, true, '보관은 조리대 자리와 상관없음(이미 만든 요리)');
 });
 
-test('🍱 보관함 읽기 — 모르는 도구·꼴이 틀린 요리·깨진 때·겹친 때는 뺀다 · 때 차례 · 12개까지 · 바꾼 횟수는 0~10억', () => {
+test('🍱 보관함 읽기 — 모르는 도구·꼴이 틀린 요리·깨진 때·겹친 때는 뺀다 · 때 차례 · 많아도 자르지 않음(v480 · 병합도) · 바꾼 횟수는 0~10억', () => {
   const box = [
     { t: 'pan', ids: [E], at: 30 }, { t: 'oven', ids: [E], at: 31 }, { t: 'pan', ids: [KET], at: 32 }, { t: 'pan', ids: [E], at: 30 },
     { t: 'pot', ids: [E], at: -1 }, { t: 'pot', ids: [E], at: 1.5 }, 'x', null, { t: 'bowl', ids: ['food_apple', 'food_grape'], at: 10 },
@@ -199,7 +199,8 @@ test('🍱 보관함 읽기 — 모르는 도구·꼴이 틀린 요리·깨진 �
   assert.equal(cookOf({ rev: 7 }).rev, 7);
   for (const bad of [-1, 1.5, 'x', 2e9]) assert.equal(cookOf({ rev: bad }).rev, 0, String(bad));
   const many = Array.from({ length: 20 }, (_, i) => ({ t: 'pan', ids: [E], at: 100 - i }));
-  assert.deepEqual(cookOf({ box: many }).box.map((e) => e.at), Array.from({ length: 12 }, (_, i) => 81 + i), '이른 때부터 12개');
+  assert.deepEqual(cookOf({ box: many }).box.map((e) => e.at), Array.from({ length: 20 }, (_, i) => 81 + i), '모두 · 이른 때부터');
+  assert.equal(mergeCook({ box: many, rev: 3 }, { box: [], rev: 1 }).box.length, 20);
 });
 
 test('😋 먹기 · 🤝 보관했다 주기 — 꺼내면 바꾼 횟수가 오른다 · 없으면 gone · 파트너가 없으면 보관함 그대로 · 💗는 요리하고 주기와 같은 하루 한 번', () => {
@@ -318,7 +319,7 @@ test('🖐️ 화면 조각 — 넣은 양념 그림(짜기 줄 · 뿌리기 점
   assert.equal(hintLine(recipeById('omurice'), { [E]: 1 }), '케첩이 들어가요 · 🛒 마트', '그림 글자 없는 양념은 이름만');
   assert.deepEqual(hintIng(recipeById('omurice'), { [E]: 1, [KET]: 1 }), { id: RICE, shop: false });
   assert.equal(doneLine(dishOf('ice', [E])), '앗, 뒤죽박죽 요리가 됐어요! 어울리지 않는 재료끼리 섞였나 봐요');
-  assert.ok(COOK_WHY.full && COOK_WHY.gone);
+  assert.ok(!COOK_WHY.full && COOK_WHY.gone, 'v480 꽉 참 없음');
   assert.deepEqual([SHAKE_PX, SQUEEZE_MS, BITES], [260, 700, 4], '😋 v470부터 네 입(꼴·자국은 cookeat.js)');
   assert.equal(ingById(KET).sea, true);
   assert.equal(ingById(E).sea, false);
@@ -338,16 +339,13 @@ test('🔗 잇기 — 주방(양념 접시 · 🍱 내 요리 · 보관하기 ·
   assert.match(fn(cv, 'async function onBoxTap('), /r = await cookGiveBox\(at\);/);
   assert.match(fn(cv, 'function waitPress('), /if \(!ui\.open \|\| ui\.seq !== seq \|\| ui\.gest !== g \|\| t0 === null\) return;/, '그림 틀은 제 차례·제 손놀이만');
   assert.match(fn(cv, 'function showGive('), /r\.mess \? '으음…\? 그래도 고마워!'/);
-  // Codex 308차 — ① 꽉 찬 보관함: 완성 카드를 잠깐 숨기고 🍱 내 요리 → 닫으면 같은 카드(다시 보관) ② 덮개 안 말 줄 ③ 덮개 동안 뒤는 inert · 다시 그린 뒤 초점
-  assert.match(fn(cv, 'async function onKeep('), /if \(r && r\.why === 'full'\) \{ openBox\(true\);/);
+  // Codex 308차 — ① (v480 개수 제한이 없어져 「꽉 참」 길은 없앰 — 완성 카드에선 열지 않는다) ② 덮개 안 말 줄 ③ 덮개 동안 뒤는 inert · 다시 그린 뒤 초점
+  assert.doesNotMatch(cv, /내 요리가 꽉/);
   const ob = fn(cv, 'function openBox(');
-  assert.match(ob, /if \(ui\.phase === 'done' && !fromDone\) return;/);
-  assert.match(ob, /if \(ui\.boxFromDone\) \$q\('\.ck-done'\)\.hidden = true;/);
+  assert.match(ob, /ui\.phase === 'cook' \|\| ui\.phase === 'done' \|\| profileLoading\(\)\) return;/);
   assert.match(ob, /setInert\(true\);/);
   const cb = fn(cv, 'function closeBox(');
-  assert.match(cb, /const back = ui\.boxFromDone && ui\.phase === 'done' && ui\.dish;/);
-  assert.match(cb, /if \(back\) \$q\('\.ck-done'\)\.hidden = false;/);
-  assert.match(cb, /focusOn\(back \? '\[data-do="keep"\]' : '\.ck-boxbtn'\);/);
+  assert.match(cb, /focusOn\('\.ck-boxbtn'\);/);
   assert.match(fn(cv, 'function say('), /querySelectorAll\('\.ck-msg, \.ck-omsg'\)/);
   assert.match(fn(cv, 'function drawBox('), /<p class="ck-omsg" aria-live="polite">/);
   assert.match(fn(cv, 'function drawBook('), /<p class="ck-omsg" aria-live="polite">/);
