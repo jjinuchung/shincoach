@@ -19,18 +19,26 @@
 //   boss: { d: 날, id: 오늘의 지킴이, hit: 맞힌 수, miss: 틀린 수, r: ''|'w'|'l', c: 0|1 } — 등대 꼭대기 문제 대결(하루 한 판) ·
 //         맞히면 지킴이 체력 한 칸 · 틀리면 ❤️ 한 칸(그날 동굴을 연 수만큼 🍎 바람 열매로 ❤️ 한 칸씩 더) · 이기면 🎯 한 번(c — 던지기 기회를 썼나)
 //         병합은 늦은 날 · 같은 날이면 결과는 이김 > 짐 > 아직, 수는 큰 쪽(두 기기가 같은 날 두 번 대결하지 못하게)
+// v483 🌀 태풍 섬(12-25 아버님 「바람섬 맨 끝 나룻배로 … 태풍섬 같은 걸로 · 더 어렵게 · 바위에서 갑자기 바위 괴물이」) — 자리·조개·일의 id가 t_로 시작:
+//   나루터 → 수수께끼 동굴 → 돌탑 괴물 「와르르」(새로 지음 · 문제로 겨룸) → 높은 절벽(🌿) → 바위 밀기 → 회오리·번개 구름 → 하늘 종
+//   와르르는 이기면 비켜 준 채로 남는다(done.t_giant) · 져도 잃는 것 없이 바로 다시 · 겨루는 동안의 수는 저장하지 않는다(창 안에서만)
+//   하늘 종(t_bell)은 울린 그날만 태풍이 잠든다 — cday.t_bell(날마다 다시 분다) · done.t_bell은 처음 울린 날(섬 지도)
 import { dayNum } from './korean.js';
 import { haveOf } from './evolve.js';
 import { MON_TYPES } from './montypes.js';
 
-/** 바람 섬 반짝 조개 여덟 — 넷마다 하나 늘리기 */
-export const SHELLS = ['w_beach', 'w_cave1', 'w_ledge', 'w_ledge2', 'w_cave2', 'w_rock', 'w_lamp', 'w_cave3'];
-/** 동굴 셋 — 1·3은 수수께끼 문(공부 문제) · 2는 바위 밀기(문제 없음 · 쉬어 가는 방) */
-export const CAVES = ['w_cave1', 'w_cave2', 'w_cave3'];
-/** 한 번 하면 남는 일 — 🌿 덩굴 · 🔥 모닥불 · 🔥 등불(지도) */
-export const DONES = ['w_vine', 'w_fire', 'w_lamp'];
+/** 반짝 조개 — 바람 섬 여덟 · 태풍 섬 여덟(v483) · 넷마다 하나 늘리기 */
+export const SHELLS = ['w_beach', 'w_cave1', 'w_ledge', 'w_ledge2', 'w_cave2', 'w_rock', 'w_lamp', 'w_cave3',
+  't_beach', 't_cave1', 't_giant', 't_ledge', 't_ledge2', 't_cave2', 't_isle', 't_bell'];
+/** 동굴 — 바람 섬 1·3과 태풍 섬 1은 수수께끼 문(공부 문제) · 2는 바위 밀기(문제 없음 · 쉬어 가는 방) */
+export const CAVES = ['w_cave1', 'w_cave2', 'w_cave3', 't_cave1', 't_cave2'];
+/** 한 번 하면 남는 일 — 🌿 덩굴 · 🔥 모닥불 · 🔥 등불(지도) · 태풍 섬 🌿 덩굴 · 돌탑 괴물 와르르 · 🔔 하늘 종(지도) */
+export const DONES = ['w_vine', 'w_fire', 'w_lamp', 't_vine', 't_giant', 't_bell'];
+/** 그 일에 쓰는 타입 힘 (없으면 힘 없이) */
+export const DONE_POWER = { w_vine: 'grass', w_fire: 'fire', w_lamp: 'fire', t_vine: 'grass' };
 /** 자리(지도 그림·이어 하기) — 가 본 자리만 지도에 칠해진다(몇 % 같은 셈 글은 없음) */
-export const SPOTS = ['w_beach', 'w_cave1', 'w_cliff', 'w_top', 'w_cave2', 'w_rock', 'w_light', 'w_cave3', 'w_dock'];
+export const SPOTS = ['w_beach', 'w_cave1', 'w_cliff', 'w_top', 'w_cave2', 'w_rock', 'w_light', 'w_cave3', 'w_dock',
+  't_dock', 't_cave1', 't_giant', 't_cliff', 't_top', 't_cave2', 't_rock', 't_rock2', 't_bell', 't_port'];
 /** 조개 몇 개마다 하나 늘리나 */
 export const SET = 4;
 export const HEART_BASE = 3;
@@ -38,6 +46,10 @@ export const ST_BASE = 100;
 export const ST_STEP = 25;
 /** 날마다 다시 잠기는 수수께끼 동굴 (v476) — 바위 밀기(w_cave2)는 문제가 없어 한 번 열면 그대로 */
 export const DAILY_CAVES = ['w_cave1', 'w_cave3'];
+/** 날마다 다시 하는 것의 마지막 날(cday) — 수수께끼 동굴 둘 · 🔔 하늘 종(그날만 태풍이 잠든다 · v483) */
+const CDAY_KEYS = [...DAILY_CAVES, 't_bell'];
+/** 돌탑 괴물 와르르의 돌 수 — 맞힐 때마다 하나씩 떨어진다 (v483) */
+export const GIANT_HP = 5;
 /** 🏆 지킴이 체력 칸 */
 export const BOSS_HP = 5;
 /** 틀린 수의 끝(❤️ 3 + 조개 둘 + 🍎 둘보다 넉넉히) */
@@ -73,7 +85,7 @@ const count = (o) => Object.keys(o).length;
 /** 저장된 섬 기록 고쳐 읽기 (새 객체) — 모르는 id·깨진 날·조개보다 많은 차례는 뺀다 */
 export function isleOf(raw) {
   const r = isObj(raw) ? raw : {};
-  const out = { shells: daysOf(r.shells, SHELLS), caves: daysOf(r.caves, CAVES), done: daysOf(r.done, DONES), seen: daysOf(r.seen, SPOTS), picks: {}, mates: null, pos: null, cday: daysOf(r.cday, DAILY_CAVES), boss: bossOf(r.boss) };
+  const out = { shells: daysOf(r.shells, SHELLS), caves: daysOf(r.caves, CAVES), done: daysOf(r.done, DONES), seen: daysOf(r.seen, SPOTS), picks: {}, mates: null, pos: null, cday: daysOf(r.cday, CDAY_KEYS), boss: bossOf(r.boss) };
   const max = Math.floor(count(out.shells) / SET);
   if (isObj(r.picks)) {
     // 1부터 끊김 없이 — 빠진 차례 뒤의 것은 버린다(늘린 수와 차례가 어긋나지 않게)
@@ -234,6 +246,10 @@ export function caveOpen(isle, id, day) {
   const i = isleOf(isle);
   return DAILY_CAVES.includes(id) ? i.cday[id] === day : !!i.caves[id];
 }
+/** 🌀 태풍 섬이 오늘 잠잠한가 — 오늘 하늘 종을 울렸나 (v483) */
+export function stormCalm(isle, day) {
+  return !!day && isleOf(isle).cday.t_bell === day;
+}
 /** 🍎 오늘 모은 바람 열매 — 오늘 연 수수께끼 동굴마다 하나 · 오늘 지킴이 대결에서 ❤️ 한 칸씩 더 (v476) */
 export function fruitsOf(isle, day) {
   const i = isleOf(isle);
@@ -338,16 +354,27 @@ export function bossGiveBackRule(profile, day, rid) {
   return { ok: true };
 }
 /**
- * 🌿🔥 한 번 하면 남는 일 → { ok, isNew, mon } · 덩굴은 🌿, 모닥불·등불은 🔥 힘을 쓸 포켓몬이 있어야
+ * 🌿🔥 한 번 하면 남는 일 → { ok, isNew, mon } · 덩굴은 🌿, 모닥불·등불은 🔥 힘을 쓸 포켓몬이 있어야(와르르·하늘 종은 힘 없이 · mon 0)
+ * 🔔 하늘 종은 날마다 — rang: 오늘 처음 울렸나 (v483)
  * why 'bad' 모르는 일 · 'nopower' 그 타입 힘을 쓸 포켓몬이 없음(동료를 바꾸면 됨)
  */
 export function doneRule(profile, id, now) {
   if (!DONES.includes(id)) return { ok: false, why: 'bad' };
   const i = isleOf(profile.isle);
-  const mon = powerMon(profile, id === 'w_vine' ? 'grass' : 'fire');
+  const need = DONE_POWER[id];
+  const mon = need ? powerMon(profile, need) : 0;
+  const t = today(now);
+  if (id === 't_bell') {
+    const isNew = !i.done.t_bell;
+    const rang = i.cday.t_bell !== t;
+    if (isNew) i.done.t_bell = t;
+    i.cday.t_bell = t;
+    profile.isle = i;
+    return { ok: true, isNew, mon, rang };
+  }
   if (i.done[id]) return { ok: true, isNew: false, mon };
-  if (!mon) return { ok: false, why: 'nopower' };
-  i.done[id] = today(now);
+  if (need && !mon) return { ok: false, why: 'nopower' };
+  i.done[id] = t;
   profile.isle = i;
   return { ok: true, isNew: true, mon };
 }
@@ -406,7 +433,8 @@ export const ISLE_Q = { math: ['isleMathQ', 'isleMathOk'], english: ['isleEnQ', 
 export const ISLE_AT = { math: 'isleMathAt', english: 'isleEnAt', korean: 'isleKorAt', nonsul: 'isleNsAt' };
 /** 창에 머문 초(🕒) · 탐험 초(하루 20분 셈) · 🔒 부모가 더 준 분 · 그날 주운 조개 · 그날 푼 동굴 */
 export const ISLE_DAY = { u: 'uIsle', sec: 'isleSec', bonus: 'isleBonus', shell: 'isleShell', cave: 'isleCave', music: 'isleMusicSec', musicOff: 'isleMusicOff', musicOn: 'isleMusicOn',
-  bossW: 'isleBossW', bossL: 'isleBossL', caught: 'isleCaught', fled: 'isleFled' }; // 🏆 지킴이 이김·짐 · 🎯 잡음·놓침 (v476 · 동굴은 v476부터 그날 연 수 — 다시 잠긴 동굴도)
+  bossW: 'isleBossW', bossL: 'isleBossL', caught: 'isleCaught', fled: 'isleFled',
+  giantW: 'isleGiantW', giantL: 'isleGiantL', bell: 'isleBell' }; // 🏆 지킴이 이김·짐 · 🎯 잡음·놓침 (v476 · 동굴은 v476부터 그날 연 수 — 다시 잠긴 동굴도)
 const nz = (v) => Math.max(0, Math.floor(Number(v) || 0));
 /** 📤 사용 기록 한 줄 (순수) — 그날 아무것도 안 했으면 '' · fmtMin(초) → 「N분」 */
 export function isleDayLine(d, fmtMin) {
@@ -424,13 +452,18 @@ export function isleDayLine(d, fmtMin) {
   const bl = nz(d[ISLE_DAY.bossL]);
   const cg = nz(d[ISLE_DAY.caught]);
   const fl = nz(d[ISLE_DAY.fled]);
-  if (!sec && !qs.length && !shell && !cave && !bonus && !mus && !mOff && !mOn && !bw && !bl && !cg && !fl) return '';
+  const gw = nz(d[ISLE_DAY.giantW]); // 🌀 태풍 섬 (v483) — 와르르와 겨뤄 이김·짐 · 🔔 하늘 종
+  const gl = nz(d[ISLE_DAY.giantL]);
+  const bell = nz(d[ISLE_DAY.bell]);
+  if (!sec && !qs.length && !shell && !cave && !bonus && !mus && !mOff && !mOn && !bw && !bl && !cg && !fl && !gw && !gl && !bell) return '';
   const parts = [`🏝️ 섬 탐험 ${fmtMin(sec)}`];
   if (qs.length) parts.push(`맞힘/낸 문제 ${qs.join(' · ')}`);
   if (cave) parts.push(`🧩 동굴 ${cave}`);
   if (shell) parts.push(`🐚 조개 ${shell}`);
   if (bw || bl) parts.push(`🏆 지킴이 ${bw ? '이김' : '짐'}`); // 하루 한 판 (v476)
   if (cg || fl) parts.push(`🎯 ${cg ? '잡음' : '놓침'}`);
+  if (gw || gl) parts.push(`🌀 와르르 ${[gw ? '이김' : '', gl ? `짐 ${gl}` : ''].filter(Boolean).join('·')}`);
+  if (bell) parts.push('🔔 하늘 종');
   if (bonus) parts.push(`🔒 부모 +${bonus}분`);
   // 🎵 섬 음악(v457) — 들린 시간 · 진우가 🎵로 끈 수·다시 켠 수
   if (mus || mOff || mOn) parts.push(`🎵 음악 ${fmtMin(mus)}${mOff ? ` · 🔇 끔 ${mOff}번` : ''}${mOn ? ` · 다시 켬 ${mOn}번` : ''}`);

@@ -1,24 +1,25 @@
 // 🏝️ 섬 탐험 그림 (v456) — 캔버스에 코드로 그린다(그림 파일 없음 · 포켓몬만 앱이 받아 둔 그림)
 // 세계 자료는 isleworld.js · 이 파일은 받은 상태를 그리기만 한다(상태를 고치지 않는다)
 // 남의 게임 그림을 옮기지 않는다 — 방패연·기력 반달·바람 섬·등대는 새로 지은 것
-import { VW, VH, WALK, CLIMB, groundAt } from './isleworld.js';
+// 태풍 섬 걷기·날기 장면과 돌탑 괴물은 islestorm.js(v483 — 이 파일의 도구를 빌려 쓴다)
+import { VW, VH, WALK, CLIMB, climbOf, groundAt } from './isleworld.js';
 import { lookOf, skinById, hairColorById, wearById } from './avatar.js';
 
-const LINE = '#3b302b';
+export const LINE = '#3b302b';
 const TAU = Math.PI * 2;
 
 // ───────────── 도구 ─────────────
-function ell(C, x, y, rx, ry, f) { C.beginPath(); C.ellipse(x, y, rx, ry, 0, 0, TAU); C.fillStyle = f; C.fill(); }
-function rr(C, x, y, w, h, r, f, s = LINE) { C.beginPath(); C.roundRect(x, y, w, h, r); C.fillStyle = f; C.fill(); if (s) { C.strokeStyle = s; C.lineWidth = 3; C.stroke(); } }
-function hexMix(a, b, t) {
+export function ell(C, x, y, rx, ry, f) { C.beginPath(); C.ellipse(x, y, rx, ry, 0, 0, TAU); C.fillStyle = f; C.fill(); }
+export function rr(C, x, y, w, h, r, f, s = LINE) { C.beginPath(); C.roundRect(x, y, w, h, r); C.fillStyle = f; C.fill(); if (s) { C.strokeStyle = s; C.lineWidth = 3; C.stroke(); } }
+export function hexMix(a, b, t) {
   const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const x = p(a);
   const y = p(b);
   const k = Math.max(0, Math.min(1, t));
   return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('')}`;
 }
-function poly(C, x, y, pts, k) { C.beginPath(); pts.forEach(([a, b], i) => (i ? C.lineTo(x + a * k, y + b * k) : C.moveTo(x + a * k, y + b * k))); C.closePath(); }
-function cloud(C, x, y, s) { C.fillStyle = 'rgba(255,255,255,.88)'; C.beginPath(); C.ellipse(x, y, 70 * s, 26 * s, 0, 0, TAU); C.ellipse(x - 40 * s, y + 6 * s, 40 * s, 20 * s, 0, 0, TAU); C.ellipse(x + 30 * s, y - 14 * s, 44 * s, 28 * s, 0, 0, TAU); C.fill(); }
+export function poly(C, x, y, pts, k) { C.beginPath(); pts.forEach(([a, b], i) => (i ? C.lineTo(x + a * k, y + b * k) : C.moveTo(x + a * k, y + b * k))); C.closePath(); }
+export function cloud(C, x, y, s) { C.fillStyle = 'rgba(255,255,255,.88)'; C.beginPath(); C.ellipse(x, y, 70 * s, 26 * s, 0, 0, TAU); C.ellipse(x - 40 * s, y + 6 * s, 40 * s, 20 * s, 0, 0, TAU); C.ellipse(x + 30 * s, y - 14 * s, 44 * s, 28 * s, 0, 0, TAU); C.fill(); }
 
 /** 아바타 모습 → 색 (진우가 꾸민 옷·머리 그대로) */
 export function paletteOf(look) {
@@ -28,16 +29,21 @@ export function paletteOf(look) {
 }
 
 // 씨앗 있는 무작위 — 그릴 때마다 같은 돌·구름
-function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
-const R1 = rng(11);
+export function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+/** 절벽 바위·금·풀 — 섬마다 한 번 만들어 둔다 */
+function scenery(CLIMB, seed) {
+const R1 = rng(seed);
 const STONES = Array.from({ length: 170 }, () => { const rx = 46 + R1() * 84; const ry = 24 + R1() * 40; return { x: R1() * VW, y: CLIMB.top + 40 + R1() * (CLIMB.H - CLIMB.top), rx, ry, c: R1(), pts: Array.from({ length: 7 }, (_, i) => { const a = i / 7 * TAU + R1() * 0.5; const k = 0.72 + R1() * 0.36; return [Math.cos(a) * rx * k, Math.sin(a) * ry * k]; }) }; });
 const CRACKS = Array.from({ length: 46 }, () => { let x = R1() * VW; let y = CLIMB.top + 60 + R1() * 2000; const p = [[x, y]]; for (let i = 0; i < 3; i++) { x += (R1() - 0.5) * 50; y += 22 + R1() * 36; p.push([x, y]); } return p; });
 const TUFTS = Array.from({ length: 26 }, () => ({ x: R1() * VW, y: CLIMB.top + 120 + R1() * 2000 }));
+return { STONES, CRACKS, TUFTS };
+}
+const SCENERY = { w: scenery(CLIMB, 11) };
+const sceneryOf = (isle) => (SCENERY[isle] = SCENERY[isle] || scenery(climbOf(isle), 47));
 const R2 = rng(29);
 const CLOUDS = Array.from({ length: 12 }, (_, i) => ({ x: i * 560 + R2() * 200, y: 40 + R2() * 150, s: 0.7 + R2() * 0.6 }));
 const DROPS = Array.from({ length: 110 }, () => ({ x: R2() * VW, y: R2() * VH, l: 14 + R2() * 16 }));
 const BLOCKS = Array.from({ length: 30 }, () => { const rx = 44 + R2() * 60; const ry = 22 + R2() * 26; return { x: 1330 + R2() * 980, y: 300 + R2() * 380, pts: Array.from({ length: 7 }, (_, i) => { const a = i / 7 * TAU + R2() * 0.5; const k = 0.72 + R2() * 0.36; return [Math.cos(a) * rx * k, Math.sin(a) * ry * k]; }), c: R2() }; });
-const inSlab = (x, y) => x > CLIMB.slab.x1 && x < CLIMB.slab.x2 && y > CLIMB.slab.y2 && y < CLIMB.slab.y1;
 
 // ───────────── 아이 ─────────────
 function legs(C, x, y, sw, pal) {
@@ -120,13 +126,28 @@ export function mon(C, im, x, y, size, flip) {
   if (!im || !im.complete || !im.naturalWidth) return;
   C.save(); C.translate(x, y); if (flip) C.scale(-1, 1); C.drawImage(im, -size / 2, -size / 2, size, size); C.restore();
 }
-function rain(C, on, t, calm) {
+export function rain(C, on, t, calm) {
   if (!on) return;
   C.fillStyle = 'rgba(60,80,95,.12)'; C.fillRect(0, 0, VW, VH);
   C.strokeStyle = 'rgba(225,238,245,.55)'; C.lineWidth = 2; C.beginPath();
   const o = calm ? 0 : t * 700;
   for (const d of DROPS) { const y = (d.y + o) % VH; const x = (d.x - o * 0.25 + VW * 4) % VW; C.moveTo(x, y); C.lineTo(x - d.l * 0.3, y + d.l); }
   C.stroke();
+}
+const LEAVES = Array.from({ length: 16 }, () => ({ x: R2() * VW, y: 60 + R2() * 600, r: R2() * TAU, s: 0.7 + R2() * 0.7 }));
+/** 💨 돌풍 (v483) — 조짐(G.warn)이면 잎이 날리고, 불면(G.k) 흰 줄이 오른쪽에서 왼쪽으로 · 움직임 줄이기면 멈춘 줄 */
+export function gustLines(C, G, t, calm) {
+  if (!G.warn && !G.k) return;
+  const tt = calm ? 0 : t;
+  for (const f of LEAVES.slice(0, G.k ? 16 : 7)) {
+    const x = (((f.x - tt * (G.k ? 900 : 420) * f.s) % (VW + 80)) + VW + 80) % (VW + 80) - 40;
+    const y = f.y + Math.sin(tt * 5 + f.r) * 18;
+    C.save(); C.translate(x, y); C.rotate(f.r + tt * 6); ell(C, 0, 0, 9 * f.s, 4.5 * f.s, '#7fae5a'); C.restore();
+  }
+  if (!G.k) return;
+  C.strokeStyle = `rgba(255,255,255,${0.6 * G.k})`; C.lineWidth = 4; C.lineCap = 'round'; C.beginPath();
+  for (let i = 0; i < 9; i++) { const x = (((i * 260 - tt * 1300) % (VW + 300)) + VW + 300) % (VW + 300) - 150; const y = 70 + i * 74; C.moveTo(x + 150, y); C.quadraticCurveTo(x + 60, y - 16, x, y + 4); }
+  C.stroke(); C.lineCap = 'butt';
 }
 /** 반짝이·물방울·불똥 */
 export function dots(C, parts, ox, oy) {
@@ -143,19 +164,26 @@ function sky(C, top, bot, dusk, rainy) {
 // ───────────── 오르기 장면 (앞에서) ─────────────
 /** S = { camY, P, pal, vine(0~1), taken{조개}, rain, t, calm, st, stMax, show, dusk } */
 export function drawClimb(C, S) {
+  const CLIMB = climbOf(S.P.isle);
+  const { STONES, CRACKS, TUFTS } = sceneryOf(S.P.isle === 't' ? 't' : 'w');
+  const inSlab = (x, y) => x > CLIMB.slab.x1 && x < CLIMB.slab.x2 && y > CLIMB.slab.y2 && y < CLIMB.slab.y1;
+  // 태풍 섬은 푸른 잿빛 바위 (v483)
+  const K = S.P.isle === 't'
+    ? { a: S.rain ? '#5b6474' : '#7d8798', b: S.rain ? '#4a5261' : '#687284', s: S.rain ? ['#717b8c', '#667081', '#667081'] : ['#98a3b4', '#8a95a7', '#7f8a9c'] }
+    : { a: S.rain ? '#7d7064' : '#94795c', b: S.rain ? '#6b5f53' : '#82684d', s: S.rain ? ['#94877a', '#887a6c', '#887a6c'] : ['#b59b7c', '#a88d6e', '#9c8163'] };
   const cy = S.camY;
   const t = S.t;
   sky(C, '#7cc8ef', '#d7f0fb', S.dusk, S.rain);
   for (const c of CLOUDS.slice(0, 4)) cloud(C, (c.x * 0.35) % VW, c.y - cy * 0.15, c.s);
   const wt = CLIMB.top - cy;
   if (wt < VH) {
-    const g = C.createLinearGradient(0, Math.max(0, wt), 0, VH); g.addColorStop(0, S.rain ? '#7d7064' : '#94795c'); g.addColorStop(1, S.rain ? '#6b5f53' : '#82684d');
+    const g = C.createLinearGradient(0, Math.max(0, wt), 0, VH); g.addColorStop(0, K.a); g.addColorStop(1, K.b);
     C.fillStyle = g; C.fillRect(0, Math.max(0, wt), VW, VH);
     for (const s of STONES) {
       if (s.y + s.ry < cy - 10 || s.y - s.ry > cy + VH || inSlab(s.x, s.y)) continue;
       const y = s.y - cy;
       poly(C, s.x + 5, y + 7, s.pts, 1); C.fillStyle = 'rgba(52,36,24,.3)'; C.fill();
-      poly(C, s.x, y, s.pts, 1); C.fillStyle = S.rain ? (s.c < 0.5 ? '#94877a' : '#887a6c') : (s.c < 0.33 ? '#b59b7c' : s.c < 0.66 ? '#a88d6e' : '#9c8163'); C.fill();
+      poly(C, s.x, y, s.pts, 1); C.fillStyle = K.s[S.rain ? (s.c < 0.5 ? 0 : 1) : s.c < 0.33 ? 0 : s.c < 0.66 ? 1 : 2]; C.fill();
       poly(C, s.x - s.rx * 0.08, y - s.ry * 0.14, s.pts, 0.72); C.fillStyle = 'rgba(255,246,228,.16)'; C.fill();
     }
     const sb = CLIMB.slab;
@@ -194,17 +222,18 @@ export function drawClimb(C, S) {
   moon(C, S.P.x + 52, S.P.y - cy - 122, S.st, S.stMax, S.show);
   dots(C, S.parts, 0, cy);
   rain(C, S.rain, t, S.calm);
+  if (S.gust) gustLines(C, S.gust, t, S.calm);
 }
 
 // ───────────── 걷기·날기 장면 (옆에서) ─────────────
-function mound(C, x, y, w, h, fill, open) {
+export function mound(C, x, y, w, h, fill, open) {
   C.fillStyle = fill; C.beginPath(); C.ellipse(x, y, w, h, 0, Math.PI, 0); C.fill();
   C.strokeStyle = 'rgba(40,28,18,.35)'; C.lineWidth = 3; C.stroke();
   C.fillStyle = open ? '#5a4a3a' : '#2b221b'; C.beginPath(); C.roundRect(x - 34, y - 78, 68, 78, [34, 34, 0, 0]); C.fill();
   C.strokeStyle = LINE; C.lineWidth = 3; C.stroke();
   if (open) { C.fillStyle = 'rgba(255,230,150,.55)'; C.beginPath(); C.roundRect(x - 26, y - 68, 52, 68, [26, 26, 0, 0]); C.fill(); }
 }
-function landPath(C, pts, cx, bottom) {
+export function landPath(C, pts, cx, bottom) {
   C.beginPath();
   C.moveTo(pts[0][0] - cx, bottom);
   for (const [x, y] of pts) C.lineTo(x - cx, y);

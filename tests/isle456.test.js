@@ -37,7 +37,7 @@ test('🐚 조개 줍기 · 넷마다 고를 것 · ❤️ 하트 / 💪 기력 
   assert.deepEqual(pickRule(p, 'h', T), { ok: true, k: 'h', hearts: HEART_BASE + 1, stMax: ST_BASE });
   assert.equal(shellSlots(p.isle), 0, '고르면 조개 칸이 빈다');
   assert.deepEqual(pickRule(p, 's', T), { ok: false, why: 'none' }, '고를 것이 없으면');
-  for (const id of SHELLS.slice(4)) shellRule(p, id, T);
+  for (const id of SHELLS.slice(4, 8)) shellRule(p, id, T);
   assert.equal(pendingPicks(p.isle), 1);
   assert.deepEqual(pickRule(p, 's', T), { ok: true, k: 's', hearts: HEART_BASE + 1, stMax: ST_BASE + ST_STEP });
   assert.equal(heartsOf(p.isle), 4);
@@ -233,12 +233,13 @@ test('🗺️ 땅 — 해변·절벽(높은 쪽)·바다 · 자리·문·절벽 
   assert.equal(landAt(5000), 'far');
   assert.equal(landAt(2800), '');
   for (const [id, x] of Object.entries(WALK.spots)) { assert.ok(SPOTS.includes(id)); assert.notEqual(groundAt(x), null, `${id} 자리는 땅 위`); }
-  for (const id of SPOTS) assert.ok(id in WALK.spots);
+  for (const id of SPOTS.filter((s) => s.startsWith('w_'))) assert.ok(id in WALK.spots);
   for (const id of Object.keys(WALK.shells)) assert.ok(SHELLS.includes(id));
   for (const id of Object.keys(CLIMB.shells)) assert.ok(SHELLS.includes(id));
-  assert.equal(SHELLS.length, 8, '조개 여덟 = 고르기 둘');
+  const mine = (list) => list.filter((s) => s.startsWith('w_')); // v483부터 태풍 섬(t_) 것도 같은 목록에
+  assert.equal(mine(SHELLS).length, 8, '조개 여덟 = 고르기 둘');
   // 땅 위 조개 둘 + 오르기 둘 + 동굴 셋 + 등대 하나 — 모두 주울 자리가 있다
-  assert.deepEqual([...Object.keys(WALK.shells), ...Object.keys(CLIMB.shells), ...CAVES, 'w_lamp'].sort(), [...SHELLS].sort());
+  assert.deepEqual([...Object.keys(WALK.shells), ...Object.keys(CLIMB.shells), ...mine(CAVES), 'w_lamp'].sort(), mine(SHELLS).sort());
   const P = walkStart('w_beach');
   run(P, () => 1, { st: 100, stMax: 100, fire: false }, 10, (q) => q.wall);
   assert.ok(P.wall && atCliff(P), '절벽 앞에서 막힘');

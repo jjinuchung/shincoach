@@ -52,7 +52,7 @@ class FakeCtx {
 // ───────────────────── 곡 원고 ─────────────────────
 
 test('🎼 곡 둘 — 바람 섬(G 116 · 16마디) · 수수께끼 동굴(C 96 · 8마디) · 마디마다 4박 · 음 꼴 · 멜로디는 너무 높지도 낮지도 않게', () => {
-  assert.deepEqual(Object.values(ISLE_SONGS).map((s) => [s.id, s.title, s.bpm, s.bars.length]), [['wind', '바람 섬', 116, 16], ['cave', '수수께끼 동굴', 96, 8]]);
+  assert.deepEqual(Object.values(ISLE_SONGS).map((s) => [s.id, s.title, s.bpm, s.bars.length]), [['wind', '바람 섬', 116, 16], ['cave', '수수께끼 동굴', 96, 8], ['storm', '태풍 섬', 126, 16]]);
   for (const song of Object.values(ISLE_SONGS)) {
     song.bars.forEach(([chord, mel], i) => {
       const m = parseMelody(mel);
@@ -68,6 +68,8 @@ test('🎼 곡 둘 — 바람 섬(G 116 · 16마디) · 수수께끼 동굴(C 96
   const notes = (s) => s.bars.flatMap(([c, m]) => [...c.split(/\s+/), ...parseMelody(m).map((n) => n.note)]).filter((n) => n !== 'r');
   assert.ok(notes(ISLE_SONGS.wind).every((n) => !/b|#/.test(n) || /^F#/.test(n)), 'G장조');
   assert.ok(notes(ISLE_SONGS.cave).every((n) => !/b|#/.test(n)), 'C장조');
+  assert.ok(notes(ISLE_SONGS.storm).every((n) => !/b|#/.test(n) || /^[FC]#/.test(n)), '태풍 섬은 D장조 (v483)');
+  assert.ok(ISLE_SONGS.storm.bars.at(-1)[0].startsWith('D2'), '태풍 섬도 으뜸화음으로 끝남');
   assert.ok(ISLE_SONGS.wind.bars.at(-1)[0].startsWith('G2'), '바람 섬은 으뜸화음으로 끝나 처음으로');
   assert.ok(ISLE_SONGS.cave.bars.at(-1)[0].startsWith('G1'), '동굴은 딸림화음으로 끝나 처음(C)으로 이어짐');
   assert.deepEqual(parseMelody('A4:1 x'), []);
@@ -76,8 +78,8 @@ test('🎼 곡 둘 — 바람 섬(G 116 · 16마디) · 수수께끼 동굴(C 96
 });
 
 test('🎻 장면마다 부르는 법 — 들판 피아노 · 오르기 피치카토(조용) · 날기 플루트(시원 · 셰이커) · 동굴 종소리 · 모르는 장면은 들판', () => {
-  assert.deepEqual(SCENES, ['walk', 'climb', 'glide', 'cave']);
-  assert.deepEqual(SCENES.map((s) => songOf(s).id), ['wind', 'wind', 'wind', 'cave'], '들판·오르기·날기는 한 곡 — 장면이 바뀌어도 이어진다');
+  assert.deepEqual(SCENES, ['walk', 'climb', 'glide', 'cave', 't_walk', 't_climb', 't_glide', 't_battle']);
+  assert.deepEqual(SCENES.map((s) => songOf(s).id), ['wind', 'wind', 'wind', 'cave', 'storm', 'storm', 'storm', 'storm'], '들판·오르기·날기는 한 곡 — 장면이 바뀌어도 이어진다');
   assert.equal(arrangeFor('mars'), ARRANGE.walk);
   for (const sc of SCENES) {
     const a = arrangeFor(sc);

@@ -5,6 +5,7 @@
 //        🚶 들판: 피아노 + 8분 기타 아르페지오 + 2분 베이스 · 🧗 오르기: 피치카토 + 4분 아르페지오(조용하고 또박또박) ·
 //        🪁 날기: 플루트 + 16분 작은 종소리 + 8분 옥타브 베이스 + 셰이커(시원하게)
 //   ② 수수께끼 동굴 (C장조 · 96) — 7화음(Cmaj7·Fmaj7)으로 신비롭게 · 단조로 가라앉지 않게 · 종소리 + 물방울
+//   ③ 태풍 섬 (D장조 · 126 · v483) — 씩씩하고 힘차게(무섭지 않게 장조로) · 들판·오르기·날기·와르르와 겨루기를 악기만 바꿔
 // 국어 음악·게임기 음악 때 배운 것: 아이에겐 느린 단조·오르골·웅웅 울리는 소리가 공포 게임처럼 들린다(v330) ·
 //   음 떨림(비브라토)·압축기는 「테이프가 늘어지는 듯」 들린다(v335) → 모두 쓰지 않는다 · 밝은 장조 · 중간보다 조금 빠르게
 // 소리는 파일 없이 Web Audio로(파일 0개 · 오프라인 · 용량 0) · 자연 소리는 가끔 우는 새 · 동굴 물방울만
@@ -62,6 +63,27 @@ export const ISLE_SONGS = {
       ['G1 G3 B3 D4 G4', 'B5:2 G5:2'],
     ],
   },
+  storm: {
+    id: 'storm', title: '태풍 섬', bpm: 126,
+    bars: [
+      ['D2 D3 F#3 A3', 'D5:1 A4:0.5 D5:0.5 F#5:1.5 E5:0.5'],
+      ['G2 G3 B3 D4', 'G5:1 F#5:0.5 E5:0.5 D5:2'],
+      ['B1 F#3 B3 D4', 'B4:1 D5:1 F#5:1 E5:1'],
+      ['A1 E3 A3 C#4', 'E5:1.5 C#5:0.5 A4:2'],
+      ['D2 D3 F#3 A3', 'D5:1 F#5:1 A5:1.5 G5:0.5'],
+      ['G2 G3 B3 D4', 'B5:1 A5:0.5 G5:0.5 F#5:1 G5:1'],
+      ['A1 E3 A3 C#4', 'E5:0.5 F#5:0.5 G5:1 A5:1 C#5:1'],
+      ['D2 D3 F#3 A3', 'D5:3 r:1'],
+      ['G2 G3 B3 D4', 'B5:1.5 A5:0.5 G5:1 B5:1'],
+      ['A1 E3 A3 C#4', 'A5:1.5 G5:0.5 E5:2'],
+      ['D2 D3 F#3 A3', 'F#5:1 A5:1 D6:1.5 A5:0.5'],
+      ['B1 F#3 B3 D4', 'B5:1 F#5:1 D5:2'],
+      ['G2 G3 B3 D4', 'G5:0.5 A5:0.5 B5:1 D6:1 B5:1'],
+      ['A1 E3 A3 C#4', 'C#6:1 A5:1 E5:2'],
+      ['D2 D3 F#3 A3', 'D6:1 A5:0.5 F#5:0.5 G5:1 E5:1'],
+      ['D2 D3 F#3 A3', 'D5:2 r:2'],
+    ],
+  },
 };
 
 /**
@@ -73,6 +95,11 @@ export const ARRANGE = {
   climb: { song: 'wind', lead: 'pizz', arp: 4, arpV: 'pluck', bass: 'one', perc: '' },
   glide: { song: 'wind', lead: 'flute', arp: 16, arpV: 'chime', bass: 'oct', perc: 'shaker' },
   cave: { song: 'cave', lead: 'bell', arp: 4, arpV: 'pluck', bass: 'one', perc: '' },
+  // 🌀 태풍 섬 (v483)
+  t_walk: { song: 'storm', lead: 'keys', arp: 8, arpV: 'pluck', bass: 'half', perc: 'shaker' },
+  t_climb: { song: 'storm', lead: 'pizz', arp: 8, arpV: 'pluck', bass: 'half', perc: '' },
+  t_glide: { song: 'storm', lead: 'flute', arp: 16, arpV: 'chime', bass: 'oct', perc: 'shaker' },
+  t_battle: { song: 'storm', lead: 'keys', arp: 16, arpV: 'pluck', bass: 'oct', perc: 'shaker' },
 };
 export const SCENES = Object.keys(ARRANGE);
 
@@ -161,6 +188,10 @@ export const AMB = {
   climb: { birds: false, drips: false },
   glide: { birds: false, drips: false },
   cave: { birds: false, drips: true },
+  t_walk: { birds: true, drips: false }, // 태풍이 잠든 날에만 (비 오는 동안은 안 운다)
+  t_climb: { birds: false, drips: false },
+  t_glide: { birds: false, drips: false },
+  t_battle: { birds: false, drips: false },
 };
 export function ambFor(scene) {
   return Object.prototype.hasOwnProperty.call(AMB, scene) ? AMB[scene] : AMB.walk;

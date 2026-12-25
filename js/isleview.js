@@ -20,8 +20,10 @@ import { avatarOf } from './avatar.js';
 import { avatarSvg } from './avatarart.js';
 import { isleOf, heartsOf, stMaxOf, shellSlots, pendingPicks, partnerIn, matesNow, powerMon, typesOf, ownedIds, isleMinOf, ISLE_Q, ISLE_AT, ISLE_DAY, SPOTS, SET } from './isle.js';
 import { caveOpen, bossToday, bossHearts, guardianOf, BOSS_HP } from './isle.js'; // 🧩 날마다 잠기는 동굴 · 🏆 오늘의 지킴이 (v476)
-import { VW, VH, WALK, NEAR, CLIMB, groundAt, landAt, walkStart, stepWalk, hop, doorAt, spotAt, atCliff, climbStart, ledgeAt, climbDir, stepClimb, vineSeen, climbCam, walkCam, pushStart, pushMove, pushDone } from './isleworld.js';
+import { VW, VH, WALK, NEAR, walkOf, climbOf, isleIdOf, gustAt, colIn, groundAt, landAt, walkStart, stepWalk, hop, doorAt, spotAt, atCliff, climbStart, ledgeAt, climbDir, stepClimb, vineSeen, climbCam, walkCam, pushStart, pushMove, pushDone, PUSH, PUSH_T } from './isleworld.js';
+import { GIANT_HP, DAILY_CAVES } from './isle.js'; // 🌀 태풍 섬 (v483)
 import { paletteOf, drawWalk, drawClimb } from './isleart.js';
+import { drawStorm, drawGiant } from './islestorm.js'; // 🌀 태풍 섬 그림 (v483)
 import { isleMusicStart, isleMusicStop, isleMusicWake, toggleIsleMusic, isleMusicOn, isleMusicAllowed, isleJingle } from './islebgm.js'; // 🎵 섬 음악 (v457)
 
 const el = (tag, cls, text) => {
@@ -52,9 +54,26 @@ function guardianNow(p = getProfileSnapshot()) {
   return guardianOf(day, (id) => haveOf(((p && p.caught) || {})[id], ((p && p.mons) || {})[id]) > 0, (id) => isUnlocked(id, lv));
 }
 /** 자리 이름 (지도) */
-export const SPOT_KO = { w_beach: '해변', w_cave1: '수수께끼 동굴', w_cliff: '절벽 아래', w_top: '절벽 위 들판', w_cave2: '바위 밀기 동굴', w_rock: '모닥불 바위', w_light: '등대', w_cave3: '등대 옆 동굴', w_dock: '나루터' };
+export const SPOT_KO = { w_beach: '해변', w_cave1: '수수께끼 동굴', w_cliff: '절벽 아래', w_top: '절벽 위 들판', w_cave2: '바위 밀기 동굴', w_rock: '모닥불 바위', w_light: '등대', w_cave3: '등대 옆 동굴', w_dock: '나루터',
+  t_dock: '태풍 나루터', t_cave1: '수수께끼 동굴', t_giant: '돌탑 길', t_cliff: '높은 절벽 아래', t_top: '높은 절벽 위', t_cave2: '바위 밀기 동굴', t_rock: '회오리 바위', t_rock2: '둘째 회오리 바위', t_bell: '하늘 종', t_port: '종 너머 나루터' };
 /** 지도 위 그림 표시 (Emoji 12 이하) */
-export const SPOT_ICON = { w_beach: '🏖️', w_cave1: '🧩', w_cliff: '🧗', w_top: '⛰️', w_cave2: '🧩', w_rock: '🔥', w_light: '💡', w_cave3: '🧩', w_dock: '⛵' };
+export const SPOT_ICON = { w_beach: '🏖️', w_cave1: '🧩', w_cliff: '🧗', w_top: '⛰️', w_cave2: '🧩', w_rock: '🔥', w_light: '💡', w_cave3: '🧩', w_dock: '⛵',
+  t_dock: '⛵', t_cave1: '🧩', t_giant: '🗿', t_cliff: '🧗', t_top: '⛰️', t_cave2: '🧩', t_rock: '🌪️', t_rock2: '🌪️', t_bell: '🔔', t_port: '⛵' };
+/** 섬 이름 (v483) */
+export const ISLE_KO = { w: '바람 섬', t: '태풍 섬' };
+const isleKo = () => ISLE_KO[(U && U.isleId) || 'w'];
+/** 지금 섬의 땅·절벽 자료 */
+const LAND = () => walkOf(U.isleId);
+const ROCK = () => climbOf(U.isleId);
+/** 🌀 오늘 하늘 종을 울렸나 — 울린 날은 태풍 섬이 잠잠하다(비·돌풍·번개 구름 없음) */
+const stormOff = () => U.isle.cday.t_bell === dayNo();
+/** 지금 비가 오나 — 태풍 섬은 잠잠한 날 말고 늘 · 바람 섬은 그날 날씨 */
+const rainNow = () => (U.isleId === 't' ? !stormOff() : U.rain);
+/** 💨 지금 돌풍 { warn, k } — 태풍 섬에서만 */
+const NO_GUST = { warn: false, k: 0 };
+const gustNow = () => (U.isleId === 't' && !stormOff() ? gustAt(U.t) : NO_GUST);
+/** 이 섬의 🌿 덩굴 일 id */
+const vineKey = () => (U.isleId === 't' ? 't_vine' : 'w_vine');
 /** 수수께끼 문 자물쇠 수 */
 export const LOCKS = 4;
 
@@ -97,6 +116,7 @@ function homeNews() {
   const p = getProfileSnapshot();
   const isle = isleOf(p.isle);
   if (!isle.done.w_lamp) return '바람 섬이 기다려요 — 이어서 탐험해요';
+  if (!isle.seen.t_dock) return '⛵ 바람 섬 나루터의 나룻배가 새 섬으로 떠나요 — 🌀 태풍 섬!';
   const b = bossToday(isle, dayNo());
   if (b && b.r === 'w') return b.c ? '오늘 지킴이를 이겼어요 — 내일은 누가 올까?' : `오늘 지킴이 ${monKo(b.id)}에게 🎯 몬스터볼을 던지러 가요`;
   if (b && b.r === 'l') return '오늘 지킴이는 바람이 셌어요 — 내일 또 겨뤄요';
@@ -146,7 +166,7 @@ function build() {
   root.appendChild(cv);
   const hud = el('div', 'il-hud');
   const hl = el('div', 'il-hl');
-  hl.appendChild(el('span', 'il-chip', '🏝️ 바람 섬'));
+  hl.appendChild(el('span', 'il-chip il-name', '🏝️ 바람 섬'));
   const hearts = el('span', 'il-hearts');
   hearts.setAttribute('aria-label', '하트');
   hl.appendChild(hearts);
@@ -228,8 +248,8 @@ function toScene(e) {
 export function sceneLine() {
   if (!U) return '';
   const where = U.scene === 'climb' ? '🧗 오르기' : U.P.st === 'glide' ? '🪁 날기' : U.P.st === 'carry' ? '💧 돌아가기' : '🚶 걷기';
-  const sh = U.sheet ? ` · ${{ map: '🗺️ 지도', team: '🎒 친구', light: '💡 등대', boss: '🏆 지킴이', push: '🧩 바위 밀기', pick: '🐚 고르기', end: '🌅 끝' }[U.sheet] || '🧩 수수께끼'}` : '';
-  return `🏝️ 바람 섬 · ${where} x${Math.round(U.P.x)}${sh}`.slice(0, 80);
+  const sh = U.sheet ? ` · ${{ map: '🗺️ 지도', team: '🎒 친구', light: '💡 등대', boat: '⛵ 나룻배', giant: '🗿 와르르', bell: '🔔 하늘 종', boss: '🏆 지킴이', push: '🧩 바위 밀기', pick: '🐚 고르기', end: '🌅 끝' }[U.sheet] || '🧩 수수께끼'}` : '';
+  return `🏝️ ${isleKo()} · ${where} x${Math.round(U.P.x)}${sh}`.slice(0, 80);
 }
 
 /** 🏝️ 열기 (홈 띠) — 오늘 시간이 남았을 때만 */
@@ -255,7 +275,7 @@ function start(day, d) {
   U = {
     day, d, used: sec * 1000, unsent: 0, total: (isleMinNow() + Math.min(60, nz(d && d[ISLE_DAY.bonus]))) * 60,
     touchAt: performance.now(), log: dayQueue(day), saveAt: 0, from: document.activeElement,
-    isle, scene: 'walk', P: walkStart(isle.pos ? isle.pos.id : 'w_beach'), camX: 0, camY: 0,
+    isle, isleId: isleIdOf(isle.pos ? isle.pos.id : ''), giant: { t: -1, hit: 0, miss: 0 }, ring: 0, scene: 'walk', P: walkStart(isle.pos ? isle.pos.id : 'w_beach'), camX: 0, camY: 0,
     st: stMaxOf(isle), stMax: stMaxOf(isle), hearts: heartsOf(isle), pal: paletteOf(avatarOf(p).look), look: avatarOf(p).look,
     imgs: new Map(), parts: [], zard: null, helper: null, sheet: '', busy: new Set(), said: {}, msgT: 0, show: 0,
     rain: weatherOf(day).key === 'rain', lastSpot: '', fade: 1, t: 0, ended: false, ptr: null, keys: { up: 0, down: 0, left: 0, right: 0 },
@@ -269,7 +289,7 @@ function start(day, d) {
   try { root.focus({ preventScroll: true }); } catch { /* 무시 */ }
   hud();
   if (!isle.mates && ownedIds(p).length) openTeam(true);
-  else say(isle.pos ? '바람 섬이에요! 가고 싶은 쪽을 누르고 있으면 걸어가요' : '바람 섬에 왔어요! 가고 싶은 쪽을 누르고 있으면 걸어가요', 4.5);
+  else say(isle.pos ? `${isleKo()}이에요! 가고 싶은 쪽을 누르고 있으면 걸어가요` : '바람 섬에 왔어요! 가고 싶은 쪽을 누르고 있으면 걸어가요', 4.5);
   U.raf = requestAnimationFrame(loop);
   isleMusicStart(musicProbe); // 🎵 섬 음악 (v457) — 장면은 musicProbe가 0.1초마다 알린다
   settleLostIsleCatch().then(() => settleIsleHolds()).catch(() => 0); // 🎯 지난번에 뺐는데 판정 전에 꺼진 지킴이 기회 — 돌려준다 (v476)
@@ -278,7 +298,7 @@ function start(day, d) {
 function musicProbe() {
   if (!U || U.ended) return null;
   const sc = U.sheet && (U.sheet.startsWith('cave:') || U.sheet === 'push') ? 'cave' : U.scene === 'climb' ? 'climb' : U.P.st === 'glide' || U.P.st === 'carry' ? 'glide' : 'walk';
-  return { scene: sc, rain: U.rain };
+  return { scene: U.isleId === 't' && sc !== 'cave' ? (U.sheet === 'giant' ? 't_battle' : `t_${sc}`) : sc, rain: rainNow() }; // 태풍 섬은 제 곡으로 (v483)
 }
 
 /** 닫기 — 시간을 적고 그림을 놓는다(2 GB 태블릿 · 닫을 때 비우기) */
@@ -412,8 +432,8 @@ function tickTime(rawMs, now) {
 }
 const dusk = () => Math.max(0, Math.min(1, (U.used / 1000 / U.total - 0.6) / 0.4));
 const fireOn = () => !!U.isle.done.w_fire && (!U.zard || U.zard.t >= 1.15);
-const vineProg = () => (U.isle.done.w_vine ? (U.helper ? Math.min(1, U.helper.t / 1.8) : 1) : 0);
-const fireSeen = () => WALK.fire > U.camX + 60 && WALK.fire < U.camX + VW - 60 && U.scene === 'walk';
+const vineProg = () => (U.isle.done[vineKey()] ? (U.helper ? Math.min(1, U.helper.t / 1.8) : 1) : 0);
+const fireSeen = () => U.isleId === 'w' && WALK.fire > U.camX + 60 && WALK.fire < U.camX + VW - 60 && U.scene === 'walk';
 
 function steerNow() {
   let s = U.keys.right - U.keys.left;
@@ -436,20 +456,29 @@ function step(dt) {
   if (U.pan >= 0) { U.pan += dt; if (U.pan >= 3.4) { U.pan = -1; } return; }
   if (U.scene === 'climb') { stepC(dt); return; }
   const P = U.P;
-  const ctx = { st: U.st, stMax: U.stMax, fire: fireOn() };
+  if (U.ring > 0) U.ring = Math.max(0, U.ring - dt / 3);
+  if (giantWaking(dt)) return;
+  const L = LAND();
+  const gust = gustNow();
+  const ctx = { st: U.st, stMax: U.stMax, fire: fireOn(), t: U.t, gust: gust.k, block: L.giant && !U.isle.done.t_giant ? L.giant.block : 0, clear: U.isleId === 't' && stormOff() };
   const ev = stepWalk(P, steerNow(), dt, ctx);
   U.st = ctx.st;
   if (U.st < U.stMax) U.show = 1.2;
   if (ev.kite) say('방패연을 펼쳤어요! 가고 싶은 쪽을 누르고 있어요');
-  if (ev.col) once('col', '바람 기둥을 타고 위로!');
+  if (gust.warn && P.st === 'glide') once('gustfly', '💨 잎이 날리면 곧 돌풍! 앞에서 세게 불어요');
+  if (ev.zap) { say('⚡ 앗, 번개 구름! 아래로 밀렸어요 — 구름이 비킬 때 지나가요'); sparkle(P.x, P.y - 80, '#ffd23f', 16); try { sfx.whoosh(); } catch { /* 무시 */ } }
+  if (ev.col) once(`col_${U.isleId}`, U.isleId === 't' ? '회오리를 타고 위로! 번개 구름을 잘 보고 떠나요' : '바람 기둥을 타고 위로!');
   if (ev.tired) once('tired', '기력이 다 됐어요. 살짝 내려앉아요');
   if (ev.splash) {
-    sparkle(P.x, WALK.sea, '#e8f7ff', 16);
+    sparkle(P.x, L.sea, '#e8f7ff', 16);
     const pal = partnerIn(prof());
     say(pal ? `풍덩! ${ga(monKo(pal))} 뛰어내린 곳으로 데려다줄게요` : '풍덩! 뛰어내린 곳으로 돌아가요');
     try { sfx.whoosh(); } catch { /* 무시 */ }
   }
-  if (ev.landed === 'rock') say('바위 위에서 쉬면 기력이 다시 차요');
+  if (U.isleId === 't') {
+    if (ev.landed === 'rock' || ev.landed === 'rock2') say('회오리가 다가올 때 올라타요. 쉬면 기력이 다시 차요');
+    else if (ev.landed === 'far') once('tfar', '바다를 건넜어요! 저기 큰 종이 보여요');
+  } else if (ev.landed === 'rock') say('바위 위에서 쉬면 기력이 다시 차요');
   else if (ev.landed === 'far') once('far', '등대 섬에 내렸어요! 등대를 찾아가요');
   if (!U.isle.done.w_fire && fireSeen()) once('fire', '바위 위에 모닥불 자리가 있어요. 🔥 친구를 눌러요');
   if (U.zard) {
@@ -460,25 +489,29 @@ function step(dt) {
   if (P.st === 'stand') {
     const sp = spotAt(P);
     if (sp && sp !== U.lastSpot) visitSpot(sp);
-    for (const [id, x] of Object.entries(WALK.shells)) if (!U.isle.shells[id] && Math.abs(P.x - x) <= NEAR.shell) takeShell(id, x, groundAt(x));
-  }
+    for (const [id, x] of Object.entries(L.shells)) if (!U.isle.shells[id] && Math.abs(P.x - x) <= NEAR.shell) takeShell(id, x, groundAt(x, L));
+    if (L.giant && !U.isle.done.t_giant && U.giant.t < 0 && P.x >= L.giant.wake) wakeGiant();
+  } else if (P.st === 'glide' && L.sky) for (const [id, p] of Object.entries(L.sky)) if (!U.isle.shells[id] && Math.hypot(P.x - p.x, P.y - p.y) <= NEAR.sky) takeShell(id, p.x, p.y - 76);
   const want = walkCam(P);
   U.camX += (want - U.camX) * Math.min(1, dt * 2.6);
 }
 function stepC(dt) {
   const P = U.P;
   if (U.helper) { U.helper.t += dt; if (U.helper.t >= 2.4) U.helper = null; }
-  const ctx = { st: U.st, stMax: U.stMax, vine: vineProg() >= 1, rain: U.rain, rnd: Math.random };
+  const ctx = { st: U.st, stMax: U.stMax, vine: vineProg() >= 1, rain: rainNow(), rnd: Math.random, gust: gustNow().k };
   const ev = stepClimb(P, climbDirNow(), dt, ctx);
   U.st = ctx.st;
   if (U.st < U.stMax) U.show = 1.2;
   if (ev.slid) say('기력이 다 됐어요. 바위 턱까지 주르륵—', 2.6);
   if (ev.landed) say('바위 턱에서 쉬면 기력이 다시 차요');
-  if (ev.slip) say('미끄덩! 비 오는 날은 바위가 미끄러워요', 2.2);
-  const stand = ledgeAt(P.x, P.y);
-  if (stand && stand.y === 1760) once('rest', '바위 턱에서 쉬면 기력이 다시 차요');
-  if (stand && stand.y === 1080 && !U.isle.done.w_vine) once('slab', '위쪽은 매끈한 바위예요. 🌿 친구가 덩굴을 키워 줄 수 있어요');
-  if (stand) for (const [id, s] of Object.entries(CLIMB.shells)) if (!U.isle.shells[id] && Math.abs(P.x - s.x) <= NEAR.shell && Math.abs(P.y - s.y) < 4) takeShell(id, s.x, s.y);
+  if (gustNow().warn) once('gustclimb', '💨 잎이 날려요! 돌풍이 불면 손을 떼고 꼭 붙어 있어요');
+  if (ev.blown) once(`blown${Math.floor(U.t / 27)}`, '돌풍이에요! 손을 떼면 꼭 붙어 있을 수 있어요');
+  if (ev.slip && U.isleId !== 't') say('미끄덩! 비 오는 날은 바위가 미끄러워요', 2.2);
+  const R = ROCK();
+  const stand = ledgeAt(P.x, P.y, R);
+  if (stand && stand === R.ledges[1]) once('rest', '바위 턱에서 쉬면 기력이 다시 차요');
+  if (stand && stand === R.ledges[R.ledges.length - 1] && !U.isle.done[vineKey()]) once('slab', '위쪽은 매끈한 바위예요. 🌿 친구가 덩굴을 키워 줄 수 있어요');
+  if (stand) for (const [id, s] of Object.entries(R.shells)) if (!U.isle.shells[id] && Math.abs(P.x - s.x) <= NEAR.shell && Math.abs(P.y - s.y) < 4) takeShell(id, s.x, s.y);
   U.camY += (climbCam(P) - U.camY) * Math.min(1, dt * 4);
   if (ev.top) toTop();
 }
@@ -486,17 +519,21 @@ function stepC(dt) {
 // ───────────── 장면 바꾸기 ─────────────
 function enterClimb() {
   U.scene = 'climb';
-  U.P = climbStart();
+  U.P = climbStart(U.isleId);
   U.camY = climbCam(U.P);
   U.fade = 1;
   U.ptr = null;
   once('climb', '절벽을 꾹 눌러 봐요. 누른 쪽으로 올라가요. 떼면 매달려 있어요');
 }
 function toTop() {
+  if (U.isleId === 't') { travel('t_top'); say('높은 절벽을 다 올랐어요! 저 끝에서 바다로 날아요'); return; }
   travel('w_top');
   say('절벽 위 들판이에요! 저 끝에서 방패연으로 날 수 있어요');
 }
 function travel(id) {
+  U.isleId = isleIdOf(id);
+  U.lastSpot = '';
+  if (U.giant.hit < GIANT_HP) U.giant = { t: -1, hit: 0, miss: 0 };
   U.scene = 'walk';
   U.P = walkStart(id);
   U.camX = walkCam(U.P);
@@ -505,25 +542,243 @@ function travel(id) {
   U.st = U.stMax;
 }
 function doHop() {
-  if (hop(U.P, fireOn())) say('방패연을 펼쳤어요! 가고 싶은 쪽을 누르고 있어요');
+  if (hop(U.P, fireOn(), U.t)) say('방패연을 펼쳤어요! 가고 싶은 쪽을 누르고 있어요');
 }
 function actNow() {
   const P = U.P;
   if (U.pan >= 0) return null;
   if (U.scene === 'climb') {
-    const l = !P.slide && ledgeAt(P.x, P.y);
-    return l && l.ground ? ['↩ 절벽 아래로', () => { travel('w_cliff'); }] : null;
+    const l = !P.slide && ledgeAt(P.x, P.y, ROCK());
+    return l && l.ground ? ['↩ 절벽 아래로', () => { travel(U.isleId === 't' ? 't_cliff' : 'w_cliff'); }] : null;
   }
   if (P.st !== 'stand') return null;
+  if (U.giant.t >= 0 && U.giant.t < WAKE_SEC) return null;
   if (atCliff(P)) return ['🧗 절벽 오르기', enterClimb];
+  if (U.isleId === 't') return actStorm(P);
   const door = doorAt(P);
   if (door === 'w_cave1' || door === 'w_cave2' || door === 'w_cave3') return ['🧩 동굴 들어가기', () => openCave(door)];
   if (door === 'w_light') return ['💡 등대 들어가기', openLight];
-  if (door === 'w_dock') return ['⛵ 처음 해변으로', () => { travel('w_beach'); say('나룻배를 타고 처음 해변에 왔어요'); }];
+  if (door === 'w_dock') return ['⛵ 나룻배 타기', openBoat];
   const land = landAt(P.x);
   if (land === 'rock') return ['🪁 날아오르기', doHop];
   if (land === 'main' && Math.abs(P.y - WALK.cliff.high) < 2 && P.x > 2150) return ['🪁 뛰어내리기', doHop];
   return null;
+}
+
+/** 🌀 태풍 섬의 단추 (v483) */
+function actStorm(P) {
+  const L = LAND();
+  const door = doorAt(P);
+  if (door === 't_dock') return ['⛵ 바람 섬으로', () => { travel('w_dock'); say('나룻배를 타고 바람 섬 나루터에 왔어요'); }];
+  if (door === 't_port') return ['⛵ 처음 나루터로', () => { travel('t_dock'); say('나룻배를 타고 처음 나루터에 왔어요'); }];
+  if (door === 't_cave1' || door === 't_cave2') return ['🧩 동굴 들어가기', () => openCave(door)];
+  if (door === 't_bell') return ['🔔 하늘 종 앞으로', openBell];
+  if (!U.isle.done.t_giant && P.x > L.giant.wake - 130 && P.x <= L.giant.block + 1 && U.giant.t >= WAKE_SEC) return ['⚔️ 와르르와 겨루기', openGiant];
+  if (U.isle.done.t_giant && !U.isle.shells.t_giant && Math.abs(P.x - L.giant.x - GIANT_ASIDE) <= 110) return ['🗿 와르르와 인사하기', openGiantHello]; // 조개를 안 줍고 나왔어도 다시
+  const land = landAt(P.x, L);
+  if ((land === 'rock' || land === 'rock2') && colIn(L, P.x, { t: U.t })) return ['🌪️ 회오리에 올라타기', doHop];
+  if (land === 'main' && Math.abs(P.y - L.cliff.high) < 2 && P.x > 2560) return ['🪁 뛰어내리기', doHop];
+  return null;
+}
+/** ⛵ 나루터 나룻배 — 태풍 섬으로 · 처음 해변으로 (v483 · 12-25 아버님 「그 배로 다음 섬에」) */
+function openBoat() {
+  const card = openSheet('boat');
+  card.appendChild(el('h3', 'il-title', '⛵ 나룻배를 타고 어디로 갈까요?'));
+  card.appendChild(el('p', 'il-say', '🌀 태풍 섬은 비바람이 몰아치는 섬이에요. 바람 섬보다 훨씬 어려워요!'));
+  const row = el('div', 'il-row');
+  const go = btn('il-go', '🌀 태풍 섬으로', () => {
+    const first = !U.isle.seen.t_dock;
+    closeSheet();
+    travel('t_dock');
+    say(first ? '태풍 섬이에요! 섬 끝의 하늘 종을 울리면 태풍이 잠든대요' : '태풍 섬에 왔어요!', 4.5);
+    if (first && !U.calm) U.pan = 0;
+  });
+  row.append(go, btn('il-go il-out', '🏖️ 처음 해변으로', () => { closeSheet(); travel('w_beach'); say('나룻배를 타고 처음 해변에 왔어요'); }));
+  card.appendChild(row);
+  card.appendChild(btn('il-go il-out', '↩ 내리기', () => closeSheet()));
+  go.focus();
+}
+
+// ───────────── 🗿 돌탑 괴물 와르르 (v483 · 12-25 아버님 「바위에서 갑자기 바위 괴물이」) ─────────────
+/** 비켜 준 와르르가 서 있는 자리(원래 자리에서 오른쪽으로) */
+const GIANT_ASIDE = 70;
+/** 바위 더미가 벌떡 일어서는 시간(초) */
+const WAKE_SEC = 1.7;
+function wakeGiant() {
+  U.giant.t = U.calm ? WAKE_SEC : 0; // 움직임 줄이기면 벌써 일어선 채로
+  U.ptr = null;
+  U.keys = { up: 0, down: 0, left: 0, right: 0 };
+  say('어? 바위가 움직여요…!', 2.2);
+  try { sfx.whoosh(); } catch { /* 무시 */ }
+  if (U.calm) openGiant();
+}
+/** 일어서는 동안 — 아이는 뒤로 물러서고 · 다 일어서면 겨루기 창 → 아직 일어서는 중인가 */
+function giantWaking(dt) {
+  const g = U.giant;
+  if (g.t < 0 || g.t >= WAKE_SEC || U.isleId !== 't') return false;
+  g.t += dt;
+  const P = U.P;
+  if (P.st === 'stand' && g.t > 0.4) { P.face = 1; P.x = Math.max(LAND().giant.wake - 90, P.x - 110 * dt); P.y = groundAt(P.x, LAND()); P.home = { x: P.x, y: P.y }; P.vx = 0; }
+  if (Math.random() < 0.4) U.parts.push({ x: LAND().giant.x + (Math.random() - 0.5) * 150, y: 540, vx: (Math.random() - 0.5) * 160, vy: -120 - Math.random() * 120, l: 0.7, c: '#9a9ea8' });
+  U.camX += (walkCam(P) - U.camX) * Math.min(1, dt * 2.6);
+  if (g.t >= WAKE_SEC) openGiant();
+  return true;
+}
+/** 섬에 그릴 와르르 — 비켜 준 뒤엔 길가에서 웃고 있다 */
+function giantLook() {
+  if (U.isle.done.t_giant) return { up: 1, hp: GIANT_HP, mood: 'happy', aside: GIANT_ASIDE };
+  const t = U.giant.t;
+  if (t < 0) return { up: 0 };
+  return { up: Math.min(1, Math.max(0, (t - 0.5) / 0.9)), shake: t < 0.7 ? 1 : 0, hp: GIANT_HP - Math.min(GIANT_HP - 1, U.giant.hit), mood: 'awake' };
+}
+/** 창 안 와르르 그림 한 장 */
+function giantPic(hp, mood) {
+  const cv = el('canvas', 'il-giantcv');
+  cv.width = 360;
+  cv.height = 340;
+  cv.setAttribute('role', 'img');
+  cv.setAttribute('aria-label', '돌탑 괴물 와르르');
+  const paint = (n, m) => { const C = cv.getContext('2d'); C.clearRect(0, 0, 360, 340); drawGiant(C, 180, 322, { up: 1, hp: n, mood: m }, 0, true, 1.12); };
+  paint(hp, mood);
+  return { cv, paint };
+}
+/** 와르르를 이긴 것 적기 — 마지막 답을 맞힌 그때 바로(「다음」을 안 누르고 나가도 남게 · Codex 354) → 적혔나 */
+async function saveGiant(me) {
+  let r = null;
+  for (let t = 0; t < 3 && !(r && r.ok); t++) {
+    try { r = await isleDone('t_giant'); } catch { r = null; }
+    if (r && r.ok && r.isNew) me.log.put({ [ISLE_DAY.giantW]: 1 }); // 창이 닫혔어도 적는다
+  }
+  if (U === me && r && r.ok) { me.isle = isleOf(getProfileSnapshot().isle); me.isle.done.t_giant = me.isle.done.t_giant || dayNo(); }
+  return !!(r && r.ok);
+}
+async function openGiant() {
+  const me = U;
+  const card = openSheet('giant');
+  const g = sheetGen;
+  const alive = () => U === me && sheetGen === g;
+  const G = me.giant;
+  if (G.miss >= heartsOf(me.isle)) { G.hit = 0; G.miss = 0; } // 다시 겨룸 — 처음부터
+  card.classList.add('il-boss');
+  card.appendChild(el('h3', 'il-title', '🗿 돌탑 괴물 와르르'));
+  const pal = team()[0] || 0;
+  const arena = el('div', 'il-bs il-bs-storm');
+  const foe = el('div', 'il-bs-foe');
+  const pic = giantPic(GIANT_HP - G.hit, 'awake');
+  foe.appendChild(pic.cv);
+  const mine = el('div', 'il-bs-me');
+  if (pal) mine.appendChild(monPic('il-bs-mepic', pal));
+  const hr = el('div', 'il-bs-hearts');
+  hr.setAttribute('aria-label', '하트');
+  mine.appendChild(hr);
+  arena.append(mine, foe);
+  card.appendChild(arena);
+  const hearts = heartsOf(me.isle);
+  let saving = null;
+  const bars = () => { pic.paint(GIANT_HP - G.hit, G.hit >= GIANT_HP ? 'happy' : 'awake'); hr.textContent = '❤️'.repeat(Math.max(0, hearts - G.miss)) + '🤍'.repeat(Math.min(hearts, G.miss)); };
+  bars();
+  const qbox = el('div', 'il-qbox');
+  card.appendChild(qbox);
+  const out = btn('il-go il-out', '↩ 물러서기', () => closeSheet());
+  card.appendChild(out);
+  qbox.appendChild(el('p', 'il-say', '바위인 줄 알았는데 돌탑 괴물이었어요! 맞히면 돌이 하나씩 떨어져요.'));
+  while (alive() && G.hit < GIANT_HP && G.miss < hearts) {
+    const ready = await ensureSrc(me);
+    if (!alive()) return;
+    if (!ready) { qbox.replaceChildren(el('p', 'il-say', '문제를 꺼내지 못했어요 — 물러섰다 다시 와요')); return; }
+    const found = nextQ(me, 2);
+    if (!found) { G.hit = GIANT_HP; break; } // 낼 문제가 정말 없으면 그냥 비켜 준다(막다른 길이 없게)
+    qbox.replaceChildren();
+    const s = found.s;
+    await askCard(qbox, found.q, {
+      head: '⚔️ 와르르와 겨루기',
+      okSay: pal ? `${monKo(pal)}의 공격! 돌이 하나 떨어졌어요!` : '명중! 돌이 하나 떨어졌어요!',
+      next: '다음 →',
+      nextNo: '다음 →',
+      onAnswer: (good) => {
+        me.log.put({ [ISLE_Q[s][0]]: 1, [ISLE_Q[s][1]]: good ? 1 : 0 });
+        if (good) G.hit += 1; else G.miss += 1;
+        if (G.hit >= GIANT_HP) saving = saveGiant(me);
+        if (G.miss >= hearts && G.hit < GIANT_HP) me.log.put({ [ISLE_DAY.giantL]: 1 });
+        if (U !== me) return;
+        bars();
+        if (good) { jolt(foe, 'il-hit'); try { sfx.success(); } catch { /* 무시 */ } } else jolt(mine, 'il-hurt');
+      },
+    }, alive);
+    if (!alive()) return;
+  }
+  if (!alive()) return;
+  qbox.replaceChildren();
+  if (G.hit < GIANT_HP) {
+    qbox.appendChild(el('p', 'il-say', '💨 와르르의 돌바람이 셌어요! 잃은 것은 없어요. 숨을 고르고 또 겨뤄 봐요.'));
+    const again = btn('il-go il-boss-go', '⚔️ 다시 겨루기', () => { G.hit = 0; G.miss = 0; openGiant(); });
+    qbox.appendChild(again);
+    again.focus();
+    return;
+  }
+  const saved = (await saving) || (await saveGiant(me));
+  if (!alive()) return;
+  if (!saved) { qbox.appendChild(el('p', 'il-say', '이긴 것을 못 적었어요 — 물러섰다 다시 와요')); return; } // hit이 다 찬 채라 다시 열면 바로 적는다
+  bars();
+  isleJingle('open');
+  try { sfx.levelUp(); } catch { /* 무시 */ }
+  qbox.appendChild(el('p', 'il-say il-bs-win', '🎉 이겼어요! 와르르가 껄껄 웃으며 길을 비켜 줬어요. 이제 친구예요!'));
+  shellBtn(qbox, 't_giant');
+  out.textContent = '🚶 길을 지나가기';
+}
+
+function openGiantHello() {
+  const card = openSheet('giant');
+  card.appendChild(el('h3', 'il-title', '🗿 와르르'));
+  const pic = giantPic(GIANT_HP, 'happy').cv;
+  pic.style.alignSelf = 'center';
+  card.appendChild(pic);
+  card.appendChild(el('p', 'il-say', '와르르가 반짝이는 것을 들고 기다렸어요!'));
+  shellBtn(card, 't_giant');
+  card.appendChild(btn('il-go il-out', '👋 또 만나요', () => closeSheet()));
+}
+
+// ───────────── 🔔 하늘 종 (v483) ─────────────
+function openBell() {
+  const me = U;
+  const card = openSheet('bell');
+  const g = sheetGen;
+  let shown = false;
+  const paint = (fresh = false) => {
+    if (U !== me || sheetGen !== g) return;
+    const off = stormOff();
+    shown = off;
+    card.replaceChildren(el('h3', 'il-title', '🔔 하늘 종'));
+    card.appendChild(el('div', `il-lamp${off ? ' on' : ''}`, '🔔'));
+    if (!off) {
+      card.appendChild(el('p', 'il-say', me.isle.done.t_bell ? '태풍이 또 왔어요! 종을 울려 오늘도 재워 볼까요?' : '이 종을 울리면 태풍이 잠든대요. 힘껏 울려 볼까요?'));
+      const b = btn('il-go', '🔔 종 울리기', async () => {
+        b.disabled = true;
+        let r = null;
+        try { r = await isleDone('t_bell'); } catch { r = null; }
+        if (r && r.ok && r.rang) me.log.put({ [ISLE_DAY.bell]: 1 });
+        if (U !== me) return;
+        if (r && r.ok) {
+          me.isle = isleOf(getProfileSnapshot().isle);
+          me.isle.done.t_bell = me.isle.done.t_bell || dayNo();
+          me.ring = 1;
+          me.fade = 1;
+          try { sfx.success(); } catch { /* 무시 */ }
+          isleJingle('pick');
+          paint(true);
+        } else if (sheetGen === g) { b.disabled = false; say('저장이 안 됐어요 — 다시 눌러 봐요'); }
+      });
+      card.appendChild(b);
+    } else {
+      card.appendChild(el('p', 'il-say', fresh ? '댕— 댕— 🌈 태풍이 잠들고 무지개가 떴어요!' : '🌈 오늘 태풍은 잠들었어요. 내일은 또 바람이 불지 몰라요.'));
+      shellBtn(card, 't_bell');
+      card.appendChild(btn('il-go', '🗺️ 지도 보기', () => openMap()));
+    }
+    card.appendChild(btn('il-go il-out', '↩ 돌아가기', () => closeSheet()));
+  };
+  paint();
+  // 카드를 연 채 자정을 넘기면 태풍이 돌아온다 → 카드도 새 날로 (Codex 354)
+  const tick = setInterval(() => { if (U !== me || sheetGen !== g) clearInterval(tick); else if (stormOff() !== shown) paint(); }, 1000);
 }
 
 // ───────────── 저장하는 일 ─────────────
@@ -547,7 +802,7 @@ function takeShell(id, x, y) {
     }
   }).catch(() => { if (U === me) setTimeout(() => { if (U === me) me.busy.delete(id); }, 3000); });
 }
-const FIRST_SAY = { w_top: '절벽 위 들판이에요! 여기에도 동굴이 있어요', w_light: '등대예요! 들어가 꼭대기 등불을 켜 봐요', w_dock: '나루터예요. 나룻배를 타면 처음 해변으로 가요', w_cave1: '수수께끼 동굴이에요. 들어가 볼까요?' };
+const FIRST_SAY = { w_top: '절벽 위 들판이에요! 여기에도 동굴이 있어요', w_light: '등대예요! 들어가 꼭대기 등불을 켜 봐요', w_dock: '나루터예요. 나룻배가 🌀 태풍 섬으로도 떠나요!', t_cave1: '수수께끼 동굴이에요. 바람 섬 것보다 어려워요', t_cliff: '아주 높은 절벽이에요. 바위 턱마다 쉬어 가요', t_cave2: '바위 밀기 동굴이에요. 이번엔 바위가 셋!', t_bell: '하늘 종이에요! 울리면 태풍이 잠든대요', t_port: '나루터예요. 나룻배로 처음 나루터에 돌아가요', w_cave1: '수수께끼 동굴이에요. 들어가 볼까요?' };
 function visitSpot(id) {
   const me = U;
   me.lastSpot = id;
@@ -562,7 +817,7 @@ function visitSpot(id) {
   }).catch(() => { if (U === me) retry(); });
 }
 async function doPower(id, kind) {
-  const key = kind === 'vine' ? 'w_vine' : 'w_fire';
+  const key = kind === 'vine' ? vineKey() : 'w_fire';
   if (U.busy.has(key)) return;
   const me = U;
   me.busy.add(key);
@@ -585,7 +840,7 @@ function useMate(id) {
   const p = prof();
   const t = typesOf(id);
   const can = (type) => t.includes(type) || powerMon(p, type) === id;
-  if (U.scene === 'climb' && !U.isle.done.w_vine && vineSeen(U.camY) && can('grass')) { doPower(id, 'vine'); return; }
+  if (U.scene === 'climb' && !U.isle.done[vineKey()] && vineSeen(U.camY, ROCK()) && can('grass')) { doPower(id, 'vine'); return; }
   if (U.scene === 'walk' && !U.isle.done.w_fire && fireSeen() && can('fire')) { doPower(id, 'fire'); return; }
   const line = t.includes('fire') ? '불을 붙일 곳을 찾아볼까?' : t.includes('grass') ? '덩굴을 키울 자리를 찾아볼까?' : t.includes('water') ? '물에 빠지면 내가 구해 줄게!' : '같이 가자!';
   say(`${monKo(id)}: ${line}`);
@@ -625,14 +880,15 @@ function hud() {
   if (me.t - (me.hudT || -1) < 0.2 && me.hudKey) return;
   me.hudT = me.t;
   const p = prof();
-  const vineOn = me.scene === 'climb' && !me.isle.done.w_vine && vineSeen(me.camY);
+  const vineOn = me.scene === 'climb' && !me.isle.done[vineKey()] && vineSeen(me.camY, ROCK());
   const fOn = me.scene === 'walk' && !me.isle.done.w_fire && fireSeen() && me.pan < 0;
   const glow = (id) => (vineOn && (typesOf(id).includes('grass') || powerMon(p, 'grass') === id)) || (fOn && (typesOf(id).includes('fire') || powerMon(p, 'fire') === id));
   const mOn = isleMusicOn();
   const mOk = isleMusicAllowed();
-  const key = [heartsOf(me.isle), shellSlots(me.isle), ids.map(glow).join(''), mOn, mOk].join('|');
+  const key = [heartsOf(me.isle), shellSlots(me.isle), ids.map(glow).join(''), mOn, mOk, me.isleId].join('|');
   if (key === me.hudKey) return;
   me.hudKey = key;
+  $r('.il-name').textContent = `${me.isleId === 't' ? '🌀' : '🏝️'} ${isleKo()}`;
   const mu = $r('.il-music');
   mu.hidden = !mOk; // ⚙ 이벤트 배경음악을 끄면 단추도 숨긴다(게임기와 같음)
   mu.textContent = mOn ? '🎵' : '🔇';
@@ -660,16 +916,17 @@ function draw(dt) {
   }
   const C = cv.getContext('2d');
   C.setTransform(1, 0, 0, 1, 0, 0);
-  C.fillStyle = me.scene === 'climb' ? '#82684d' : '#0e6a95';
+  C.fillStyle = me.scene === 'climb' ? (me.isleId === 't' ? '#4a5261' : '#82684d') : me.isleId === 't' && !stormOff() ? '#22404f' : '#0e6a95';
   C.fillRect(0, 0, cv.width, cv.height);
   C.setTransform(me.dpr * me.K, 0, 0, me.dpr * me.K, me.dpr * me.ox, me.dpr * me.oy);
   C.save();
   C.beginPath(); C.rect(0, 0, VW, VH); C.clip();
-  const common = { pal: me.pal, taken: me.isle.shells, rain: me.rain, t: me.t, calm: me.calm, st: me.st, stMax: me.stMax, show: me.show > 0, dusk: dusk(), parts: me.parts };
+  const common = { pal: me.pal, taken: me.isle.shells, rain: rainNow(), gust: gustNow(), t: me.t, calm: me.calm, st: me.st, stMax: me.stMax, show: me.show > 0, dusk: dusk(), parts: me.parts };
   if (me.scene === 'climb') drawClimb(C, { ...common, camY: me.camY, P: me.P, vine: vineProg(), helper: me.helper && me.helper.t < 2.4 ? me.helper : null });
   else {
     const camX = me.pan >= 0 ? panX(me.pan, me.camX) : me.camX;
-    drawWalk(C, { ...common, camX, P: me.P, kidScale: WALK.kid, fire: fireOn(), lamp: !!me.isle.done.w_lamp, caves: cavesNow(me.isle), zard: me.zard, rescue: me.P.st === 'carry' ? imgOf(partnerIn(prof())) : null });
+    if (me.isleId === 't') drawStorm(C, { ...common, camX, P: me.P, kidScale: LAND().kid, clear: stormOff(), giant: giantLook(), ring: me.ring, caves: cavesNow(me.isle), rescue: me.P.st === 'carry' ? imgOf(partnerIn(prof())) : null });
+    else drawWalk(C, { ...common, camX, P: me.P, kidScale: WALK.kid, fire: fireOn(), lamp: !!me.isle.done.w_lamp, caves: cavesNow(me.isle), zard: me.zard, rescue: me.P.st === 'carry' ? imgOf(partnerIn(prof())) : null });
   }
   if (me.fade > 0) { C.fillStyle = `rgba(255,255,255,${me.fade})`; C.fillRect(0, 0, VW, VH); me.fade = Math.max(0, me.fade - dt * 2.2); }
   C.restore();
@@ -677,12 +934,12 @@ function draw(dt) {
 /** 문이 열린 동굴 — 수수께끼 동굴은 오늘 연 것만(날마다 다시 잠긴다 · v476) */
 function cavesNow(isle) {
   const d = dayNo();
-  return { w_cave1: isle.cday.w_cave1 === d, w_cave2: !!isle.caves.w_cave2, w_cave3: isle.cday.w_cave3 === d };
+  return { w_cave1: isle.cday.w_cave1 === d, w_cave2: !!isle.caves.w_cave2, w_cave3: isle.cday.w_cave3 === d, t_cave1: !!isle.caves.t_cave1, t_cave2: !!isle.caves.t_cave2 };
 }
-/** 처음 한 번 — 등대가 있는 곳까지 보여 주기 */
+/** 처음 한 번 — 등대(태풍 섬은 하늘 종)가 있는 곳까지 보여 주기 */
 function panX(p, base) {
   const e = (u) => u * u * (3 - 2 * u);
-  const M = 4300;
+  const M = U.isleId === 't' ? 5600 : 4300;
   if (p < 1.4) return base + e(p / 1.4) * (M - base);
   if (p < 2.2) return M;
   return M + (base - M) * e(Math.min(1, (p - 2.2) / 1.2));
@@ -775,7 +1032,7 @@ function endDay() {
   flushTime(me);
   const card = openSheet('end');
   card.appendChild(el('h3', 'il-title', '🌅 해가 지고 있어요'));
-  card.appendChild(el('p', 'il-say', '오늘 탐험은 여기까지! 바람 섬이 내일도 기다려요.'));
+  card.appendChild(el('p', 'il-say', `오늘 탐험은 여기까지! ${isleKo()}이 내일도 기다려요.`));
   const b = btn('il-go', '🏠 집으로', () => closeIsle());
   card.appendChild(b);
   b.focus();
@@ -890,7 +1147,8 @@ function lockRow(n) {
   return row;
 }
 async function openCave(id) {
-  if (id === 'w_cave2') { openPush(); return; }
+  if (id === 'w_cave2' || id === 't_cave2') { openPush(id); return; }
+  const daily = DAILY_CAVES.includes(id); // 태풍 섬 동굴은 한 번 풀면 늘 열려 있다 (v483)
   const me = U;
   const card = openSheet(`cave:${id}`);
   const g = sheetGen;
@@ -901,7 +1159,8 @@ async function openCave(id) {
   const done = (fresh = false) => {
     card.replaceChildren(el('h3', 'il-title', '🧩 수수께끼 동굴'));
     card.appendChild(el('div', 'il-door is-open', '🚪'));
-    if (fresh) {
+    if (!daily) card.appendChild(el('p', 'il-say', me.isle.shells[id] ? '문이 열려 있어요. 동굴 안은 다 둘러봤어요.' : '문이 열렸어요! 안쪽에 무언가 반짝여요.'));
+    else if (fresh) {
       card.appendChild(el('p', 'il-say', me.isle.shells[id] ? '문이 열렸어요!' : '문이 열렸어요! 안쪽에 무언가 반짝여요.'));
       card.appendChild(el('p', 'il-say il-fruit', '🍎 바람 열매를 챙겼어요 — 오늘 등대 지킴이와 겨룰 때 ❤️ 한 칸 더!'));
     } else card.appendChild(el('p', 'il-say', me.isle.shells[id] ? '문이 열려 있어요. 오늘 수수께끼는 다 풀었어요 — 내일 새 수수께끼가 걸려요.' : '문이 열렸어요! 안쪽에 무언가 반짝여요.'));
@@ -924,7 +1183,7 @@ async function openCave(id) {
     const ready = await ensureSrc(me);
     if (!alive()) return;
     if (!ready) { qbox.replaceChildren(el('p', 'il-say', '수수께끼를 다시 꺼낼게요 — 나갔다 다시 들어와요')); return; } // 차례 줄을 못 세웠으면 문을 열지 않는다
-    const found = nextQ(me, id === 'w_cave3' ? 2 : 1);
+    const found = nextQ(me, id === 't_cave1' ? 3 : id === 'w_cave3' ? 2 : 1); // 태풍 섬 동굴이 가장 어렵다 (v483)
     if (!found) break; // 낼 문제가 정말 없으면 문이 그냥 열린다(막다른 길이 없게)
     qbox.replaceChildren();
     const k = me.locks[lk];
@@ -943,7 +1202,7 @@ async function openCave(id) {
     if (U !== me) return;
   }
   if (r && r.why === 'late') { if (alive()) openCave(id); return; }
-  if (r && r.ok) { me.isle = isleOf(getProfileSnapshot().isle); me.isle.caves[id] = me.isle.caves[id] || day; me.isle.cday[id] = Math.max(me.isle.cday[id] || 0, day); }
+  if (r && r.ok) { me.isle = isleOf(getProfileSnapshot().isle); me.isle.caves[id] = me.isle.caves[id] || day; if (daily) me.isle.cday[id] = Math.max(me.isle.cday[id] || 0, day); }
   if (!alive()) return;
   if (!r || !r.ok) { qbox.replaceChildren(el('p', 'il-say', '문을 여는 소리를 못 적었어요 — 나갔다 다시 들어와요')); return; }
   try { sfx.success(); } catch { /* 무시 */ }
@@ -959,8 +1218,9 @@ function pushStep(dx, dy) {
   if (pushDraw) pushDraw();
   try { if (!root.contains(document.activeElement)) root.focus({ preventScroll: true }); } catch { /* 무시 */ } // 칸을 다시 그려 초점이 빠졌으면 창으로
 }
-function openPush() {
+function openPush(id = 'w_cave2') {
   const me = U;
+  const map = id === 't_cave2' ? PUSH_T : PUSH;
   const card = openSheet('push');
   const g = sheetGen;
   card.classList.add('il-pushcard');
@@ -968,13 +1228,14 @@ function openPush() {
   const done = () => {
     card.replaceChildren(el('h3', 'il-title', '🧩 바위 밀기 동굴'));
     card.appendChild(el('div', 'il-door is-open', '🚪'));
-    card.appendChild(el('p', 'il-say', me.isle.shells.w_cave2 ? '문이 열려 있어요. 동굴 안은 다 둘러봤어요.' : '바위가 발판을 꾹 눌러 문이 열렸어요!'));
-    shellBtn(card, 'w_cave2');
+    card.appendChild(el('p', 'il-say', me.isle.shells[id] ? '문이 열려 있어요. 동굴 안은 다 둘러봤어요.' : '바위가 발판을 꾹 눌러 문이 열렸어요!'));
+    shellBtn(card, id);
     card.appendChild(btn('il-go il-out', '↩ 동굴 나가기', () => closeSheet()));
   };
-  if (me.isle.caves.w_cave2) { done(); return; }
-  card.appendChild(el('p', 'il-say', '바위 둘을 동그란 발판에 밀어 올려요. 막히면 ↺ 다시 — 잃는 것은 없어요.'));
-  me.push = me.push && !me.push.won ? me.push : pushStart();
+  if (me.isle.caves[id]) { done(); return; }
+  card.appendChild(el('p', 'il-say', id === 't_cave2' ? '이번엔 바위 셋! 동그란 발판에 모두 밀어 올려요. 막히면 ↺ 다시 — 잃는 것은 없어요.' : '바위 둘을 동그란 발판에 밀어 올려요. 막히면 ↺ 다시 — 잃는 것은 없어요.'));
+  me.push = me.push && !me.push.won && me.pushId === id ? me.push : pushStart(map);
+  me.pushId = id;
   const grid = el('div', 'il-grid');
   grid.style.setProperty('--w', String(me.push.w));
   card.appendChild(grid);
@@ -1003,9 +1264,9 @@ function openPush() {
       G.won = true;
       (async () => {
         let r = null;
-        for (let t = 0; t < 3 && !(r && r.ok); t++) { try { r = await isleCave('w_cave2'); } catch { r = null; } if (r && r.ok && r.isNew) me.log.put({ [ISLE_DAY.cave]: 1 }); }
+        for (let t = 0; t < 3 && !(r && r.ok); t++) { try { r = await isleCave(id); } catch { r = null; } if (r && r.ok && r.isNew) me.log.put({ [ISLE_DAY.cave]: 1 }); }
         if (U !== me) return;
-        if (r && r.ok) { me.isle = isleOf(getProfileSnapshot().isle); me.isle.caves.w_cave2 = me.isle.caves.w_cave2 || 1; }
+        if (r && r.ok) { me.isle = isleOf(getProfileSnapshot().isle); me.isle.caves[id] = me.isle.caves[id] || 1; }
         if (sheetGen !== g) return;
         if (!r || !r.ok) { G.won = false; say('문이 열린 것을 못 적었어요 — ↺ 다시 해 봐요'); return; }
         try { sfx.success(); } catch { /* 무시 */ }
@@ -1016,7 +1277,7 @@ function openPush() {
   };
   pushDraw();
   const pad = el('div', 'il-pad');
-  pad.append(btn('il-go', '◀', () => pushStep(-1, 0)), btn('il-go', '▲', () => pushStep(0, -1)), btn('il-go', '▼', () => pushStep(0, 1)), btn('il-go', '▶', () => pushStep(1, 0)), btn('il-go il-redo', '↺ 다시', () => { me.push = pushStart(); pushDraw(); }));
+  pad.append(btn('il-go', '◀', () => pushStep(-1, 0)), btn('il-go', '▲', () => pushStep(0, -1)), btn('il-go', '▼', () => pushStep(0, 1)), btn('il-go', '▶', () => pushStep(1, 0)), btn('il-go il-redo', '↺ 다시', () => { me.push = pushStart(map); pushDraw(); }));
   for (const [b, l] of [[pad.children[0], '왼쪽'], [pad.children[1], '위'], [pad.children[2], '아래'], [pad.children[3], '오른쪽']]) b.setAttribute('aria-label', l);
   card.appendChild(pad);
   card.appendChild(btn('il-go il-out', '↩ 동굴 나가기', () => closeSheet()));
@@ -1338,36 +1599,47 @@ async function throwBoss(after) {
 /** 지도 그림 — 땅 꺾은선을 줄여 SVG로(가 본 자리만 칠함 · 셈 글 없음) */
 /** 땅 높이 → 지도 세로 비율(0~1) — 위쪽에 표시 자리를 남긴다 */
 const mapY = (y) => (y - 90) / (WALK.sea + 20 - 90);
-function mapSvg() {
+function mapSvg(WALK) {
   const sx = (x) => (x / WALK.W) * 1000;
   const sy = (y) => mapY(y) * 200;
   const lands = WALK.lands.map((l) => {
     const pts = [[l.pts[0][0], WALK.sea + 20], ...l.pts, [l.pts[l.pts.length - 1][0], WALK.sea + 20]];
-    return `<polygon points="${pts.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(' ')}" fill="#e9cf98" stroke="#6b5a4a" stroke-width="2"/>`;
+    return `<polygon points="${pts.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(' ')}" fill="${WALK === walkOf('t') ? '#a9b4c4' : '#e9cf98'}" stroke="#6b5a4a" stroke-width="2"/>`;
   }).join('');
-  return `<svg viewBox="0 0 1000 200" aria-hidden="true"><rect width="1000" height="200" fill="#8fd3f4"/>${lands}</svg>`;
+  return `<svg viewBox="0 0 1000 200" aria-hidden="true"><rect width="1000" height="200" fill="${WALK === walkOf('t') ? '#7fa3b8' : '#8fd3f4'}"/>${lands}</svg>`;
 }
-function openMap() {
+/** 🗺️ 지도 — which: 'w' | 't' (비우면 지금 섬) · 태풍 섬에 가 본 뒤로는 위에 두 섬 고르기 (v483) */
+function openMap(which) {
   const me = U;
+  const isle = which || me.isleId;
+  const WALK = walkOf(isle);
   const card = openSheet('map');
   card.classList.add('il-mapcard');
-  card.appendChild(el('h3', 'il-title', '🗺️ 바람 섬 지도'));
-  if (!me.isle.done.w_lamp) {
+  card.appendChild(el('h3', 'il-title', `🗺️ ${ISLE_KO[isle]} 지도`));
+  if (me.isle.seen.t_dock || me.isleId === 't') {
+    const tabs = el('div', 'il-tabs');
+    for (const k of ['w', 't']) { const b = btn(`il-tab${k === isle ? ' on' : ''}`, `${k === 't' ? '🌀' : '🏝️'} ${ISLE_KO[k]}`, () => { openMap(k); refocus('.il-tab.on'); }); b.setAttribute('aria-pressed', String(k === isle)); tabs.appendChild(b); }
+    card.appendChild(tabs);
+  }
+  if (!me.isle.done[isle === 't' ? 't_bell' : 'w_lamp']) {
     card.appendChild(el('div', 'il-fog', '☁️'));
-    card.appendChild(el('p', 'il-say', '등대 꼭대기에 불을 켜면 섬 지도가 그려져요.'));
+    card.appendChild(el('p', 'il-say', isle === 't' ? '섬 끝의 하늘 종을 울리면 섬 지도가 그려져요.' : '등대 꼭대기에 불을 켜면 섬 지도가 그려져요.'));
+    if (isle === 't') card.appendChild(btn('il-go', '⛵ 태풍 나루터로', () => { closeSheet(); travel('t_dock'); say('태풍 나루터에 왔어요'); }));
+    else if (me.isleId === 't') card.appendChild(btn('il-go', '⛵ 바람 섬 나루터로', () => { closeSheet(); travel('w_dock'); say('바람 섬 나루터에 왔어요'); }));
     card.appendChild(btn('il-go il-out', '닫기', () => closeSheet()));
     return;
   }
   const map = el('div', 'il-map');
-  map.innerHTML = mapSvg();
+  map.innerHTML = mapSvg(WALK);
   const places = el('div', 'il-places');
   for (const id of SPOTS) {
+    if (isleIdOf(id) !== isle) continue;
     const x = WALK.spots[id];
     const seen = !!me.isle.seen[id];
     const m = el('span', seen ? `il-mark${me.lastSpot === id ? ' here' : ''}` : 'il-dot', seen ? SPOT_ICON[id] : '');
     m.setAttribute('aria-hidden', 'true');
     m.style.left = `${((x / WALK.W) * 100).toFixed(1)}%`;
-    m.style.top = `${(mapY(groundAt(x) || WALK.sea) * 100).toFixed(1)}%`;
+    m.style.top = `${(mapY(groundAt(x, WALK) || WALK.sea) * 100).toFixed(1)}%`;
     map.appendChild(m);
     if (seen) {
       const b = btn(`il-place${me.lastSpot === id ? ' here' : ''}`, `${SPOT_ICON[id]} ${SPOT_KO[id]}`, () => { closeSheet(); travel(id); say(`${SPOT_KO[id]}에 왔어요`); });
@@ -1396,7 +1668,7 @@ function openTeam(first) {
   const pick = [...matesNow(p)];
   const g = sheetGen;
   card.appendChild(el('h3', 'il-title', '🎒 함께 갈 친구 둘'));
-  card.appendChild(el('p', 'il-say', first ? '파트너와 함께 갈 친구 둘을 골라요. 🔥 불꽃 하나 · 🌿 풀 하나면 바람 섬을 다 다닐 수 있어요.' : '🔥 불꽃 친구는 불을 켜고, 🌿 풀 친구는 덩굴을 키워요.'));
+  card.appendChild(el('p', 'il-say', first ? '파트너와 함께 갈 친구 둘을 골라요. 🔥 불꽃 하나 · 🌿 풀 하나면 섬을 다 다닐 수 있어요.' : '🔥 불꽃 친구는 불을 켜고, 🌿 풀 친구는 덩굴을 키워요.'));
   const chosen = el('div', 'il-chosen');
   card.appendChild(chosen);
   const tabs = el('div', 'il-tabs');
@@ -1452,7 +1724,7 @@ function openTeam(first) {
 export function _isleState() {
   if (!U) return null;
   return {
-    scene: U.scene, x: Math.round(U.P.x), y: Math.round(U.P.y), st: U.P.st || (U.P.slide ? 'slide' : ''), stam: Math.round(U.st), stMax: U.stMax,
+    isleId: U.isleId, giant: { ...U.giant }, gust: gustNow(), clear: stormOff(), rain: rainNow(), scene: U.scene, x: Math.round(U.P.x), y: Math.round(U.P.y), st: U.P.st || (U.P.slide ? 'slide' : ''), stam: Math.round(U.st), stMax: U.stMax,
     sheet: U.sheet, act: U.actKey, pan: U.pan, ended: U.ended, used: Math.floor(U.used / 1000), total: U.total, day: U.day, camX: Math.round(U.camX), camY: Math.round(U.camY),
     isle: isleOf(U.isle), msg: $r('.il-msg').textContent, team: team(), src: U.src === undefined ? 'unloaded' : U.src ? SUBJECTS.filter((s) => U.src[s]).join(',') : 'none',
   };
