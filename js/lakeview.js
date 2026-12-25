@@ -36,9 +36,9 @@ import { UNIT_DRILL, unitStage, unitFishToday, unitFishCommit, answerSecOf } fro
 import { lvFor } from './lakelevel.js';
 import { orderOf } from './journey.js';
 import { lakeCatch, lakeBuy, lakePick, lakeRaw, getProfileSnapshot, getPartner, getLook, nonsulDoneDayMap, profileReady, profileLoading, onProfileReload, zygMap, zygFind } from './xp.js';
-import { lakeFriend } from './xp.js'; // 🧸 (v482)
+import { lakeFriend, lakeMyth } from './xp.js'; // 🧸 (v482) · 🔮 (v484)
 import { friendsReady, friendById, friendUrl, syncFriends } from './lakefriend.js';
-import { friendRoll, palsOf } from './fishing.js';
+import { friendRoll, palsOf, mythRoll, mythRows, FISH_MYTH } from './fishing.js';
 import { zygCanFish, FISH_SRC } from './zygarde.js';
 import { revealNote } from './zygview.js';
 import { listDaily, getDaily, applyDailyDelta, getMath, updateMath } from './db.js';
@@ -134,7 +134,7 @@ export async function openAquaNow(onClose) {
 /** 📖 도감 창만 (홈 띠에서) */
 export function openLakeDex() {
   if (isDexOpen()) return;
-  openDexView(dexRows(lakeRaw()), { friends: friendDex() });
+  openDexView(dexRows(lakeRaw()), { friends: friendDex(), myths: mythRows(lakeRaw()) });
 }
 
 // ───────────── 창 열기 ─────────────
@@ -408,6 +408,13 @@ export function friendDex(raw = lakeRaw()) {
   const p = palsOf(raw && raw.pals);
   return friendsReady().filter((f) => Object.prototype.hasOwnProperty.call(p, f.id)).map((f) => ({ ko: f.ko, url: friendUrl(f.id), d: p[f.id].d }));
 }
+/** 시험용 `?nosw=1&myth=1` — 던질 때마다 신비한 생물(맞힌 수도 안 봄 · 하루 한 마리는 그대로 · v484) */
+function testMyth() {
+  try {
+    const s = String((typeof location !== 'undefined' && location.search) || '');
+    return /[?&]nosw=1/.test(s) && /[?&]myth=1\b/.test(s);
+  } catch { return false; }
+}
 function testCellOdds() {
   try {
     const s = String((typeof location !== 'undefined' && location.search) || '');
@@ -578,6 +585,9 @@ export async function openLakeNow() {
       friendInfo: (id) => { const f = friendById(id); return f ? { ko: f.ko, say: f.say, url: friendUrl(id) } : null; },
       friendDex: () => friendDex(),
       onFriend: (id) => lakeFriend(id),
+      mythNow: (place, ok) => (testMyth() ? mythRoll(lakeRaw(), place, clockDay(), 1e6, Math.random, 1) : mythRoll(lakeRaw(), place, clockDay(), ok)), // 🔮 이번에 올 신비한 생물 (v484)
+      mythDex: () => mythRows(lakeRaw()),
+      onMyth: async (id) => { const r = await lakeMyth(id); if (r && r.ok) log.put({ [FISH_MYTH]: 1 }); return r; },
       onClose: () => { log.flush().then(() => mountLakeCard(cardBox)).catch(() => {}); },
     });
   } finally {

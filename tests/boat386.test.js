@@ -389,7 +389,7 @@ test('🔌 잇기 — 🗺️ 배 줄은 바다가 열린 뒤 · 바람 날 잠�
   assert.match(tp, /rest \? '🌬️ 파도가 높아 오늘은 배가 쉬어요' : lock \?/);
   const om = body('onMark');
   assert.match(om, /const stick = soft === 'octo' && ui\.marks === 0;/, '문어 셋만 · 첫 표시점만');
-  assert.match(om, /await ask\('fight', stick \? STICK_HEAD : ''\)/);
+  assert.match(om, /await ask\('fight', ui\.myth \? mythSay\(\)\.fightHead : stick \? STICK_HEAD : ''\)/);
   assert.match(om, /if \(soft && ok === false\) \{/);
   assert.match(om, /toast\(inkLine\(ui\.fish\.key\), 1600\);/);
   assert.match(body('hookSet'), /ui\.marks = 0;\n\s*ui\.ink = null;/, '한 마리마다 처음부터');

@@ -1,7 +1,7 @@
 // 서비스워커: 앱 셸(HTML/CSS/JS/아이콘)을 버전별로 통째로 캐시 → 오프라인 실행 + 홈 화면 설치
 // ★ 코드를 수정해 배포할 때마다 CACHE_VERSION을 올릴 것 (안 올리면 기기에 예전 코드가 남음)
 // 전략: 앱 셸은 cache-first (한 버전의 파일이 항상 함께 제공되어 새 HTML + 옛 JS 섞임 방지)
-const CACHE_VERSION = 'v483';
+const CACHE_VERSION = 'v484';
 const CACHE_PREFIX = 'shincoach-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const APP_SHELL = [
@@ -63,6 +63,11 @@ const APP_SHELL = [
   './js/battlefx.js', // 🐸 기술 그림 — 비공개 저장소에서 받아 둔 장면 (v306)
   './js/ramenlist.js', // 🍜 라면 목록 고쳐 읽기 (v467 — 이름·봉지 그림은 비공개 저장소에서 받아 둔다)
   './js/lakefriend.js', // 🧸 낚시터 친구 (v482)
+  './js/mythart.js', // 🔮 신비한 생물 그림 (v484)
+  './img/myth/nessie.webp',
+  './img/myth/spino.webp',
+  './img/myth/sinji.webp',
+  './img/myth/megal.webp',
   './js/ramen.js', // 🍜 라면 목록·봉지 받기 (v467)
   './js/cooksong.js', // 🍳🎵 주방 음악 곡·소리 (v468)
   './js/cookbgm.js', // 🍳🎵 주방 음악 틀고 멈추기 (v468)

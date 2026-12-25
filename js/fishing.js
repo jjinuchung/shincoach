@@ -368,6 +368,69 @@ export function friendRule(p, id, now) {
   p.fishing = lk;
   return { ok: true, first: !e, n: pals[id].n };
 }
+// 🔮 신비한 생물 (v484 · 2026-12-25 시안 「추천대로」) — 물가마다 하나 · 그날 MYTH_NEED문제를 맞힌 뒤 가끔 · 하루 한 마리 · 문제는 ★5 물고기와 같다(5문제) ·
+//   틀려도 안 도망감 · 낚지 않고 사진만 찍고 놓아준다(greet = 줄을 안 걸고 스스로 다가와 인사) · 💰 MYTH_COINS는 하루 40과 따로 · 물고기 도감·그날 마리에는 안 든다
+//   real = 진짜 살았던 생물(m 몸길이) · 아니면 전설(크기를 적지 않는다) — 이름 옆에 늘 갈래를 붙여 헷갈리지 않게
+//   근거: 네시 2019 오타고대 호숫물 DNA · 스피노사우루스 시카고대(약 50피트 가까이) · 신지께 경향신문 2011-02-17 · 메갈로돈 2025 드폴대(최대 24.3m 추정)
+export const MYTH_NEED = 10;
+export const MYTH_ODDS = 0.08;
+export const MYTH_FIRST = 0.25;
+export const MYTH_COINS = 10;
+export const MYTHS = [
+  { id: 'nessie', ko: '네시', place: 'lake', real: false, m: 0, big: '스코틀랜드 네스호의 전설', hint: '저수지 깊은 곳에…', say: '스코틀랜드의 깊은 호수에 산다고 전해지는 목이 긴 괴물이에요. 2019년에 과학자들이 호숫물 속 DNA를 조사했더니 공룡 시대 파충류의 흔적은 없고, 뱀장어 DNA가 아주 많았대요.' },
+  { id: 'spino', ko: '스피노사우루스', place: 'river', real: true, m: 14, big: '몸길이 약 14m', hint: '강 어딘가에…', say: '등에 커다란 돛이 있는 진짜 공룡이에요. 긴 주둥이와 뾰족한 이빨로 물고기를 잡아먹었어요. 헤엄을 얼마나 잘 쳤는지는 과학자마다 생각이 달라요.' },
+  { id: 'sinji', ko: '신지께', place: 'sea', real: false, m: 0, greet: true, big: '거문도의 전설', hint: '바다 어딘가에…', say: '남해 거문도에 전해 오는 인어예요. 거센 물결이 일 것 같은 날이면 돌을 던지거나 휘파람을 불어 어부들이 바다에 나가지 못하게 알려 줬대요. 섬사람들을 지켜 준 고마운 인어예요.' },
+  { id: 'megal', ko: '메갈로돈', place: 'boat', real: true, m: 15, big: '몸길이 약 15m · 최대 24m로 짐작', hint: '먼 바다 깊은 곳에…', say: '아주 먼 옛날 바다에 살았던 거대한 상어예요. 2025년 연구에서는 생각보다 날씬하고, 가장 큰 것은 24m쯤이었을 거라고 봤어요. 몸 전체 화석이 없어서 진짜 크기는 아직 연구하고 있어요.' },
+];
+export const MYTH_KIND = { real: '진짜 살았던 생물', myth: '전설' };
+/** id로 찾기 (없으면 null) */
+export function mythById(id) {
+  return MYTHS.find((m) => m.id === id) || null;
+}
+/** 만난 장부 고쳐 읽기 (순수) — 🧸 친구와 같은 꼴 { id: { n, d 처음, l 마지막 } } · 모르는 id도 맡아 둔다(뒤 판이 더한 생물) */
+export const mythsOf = palsOf;
+export const mergeMyths = mergePals;
+/** 오늘 이미 만났나 (순수 — 시계가 뒤로 갔어도 「오늘이거나 뒤」면 안 옴) */
+export function mythMet(raw, day) {
+  return Object.values(mythsOf(raw && raw.myths)).some((e) => e.l >= day);
+}
+/** 이번에 던진 자리에 올 생물 id ('' = 안 옴 · 순수) — ok = 그날 맞힌 문제 수 · 그 물가의 생물을 아직 못 만났으면 더 자주 · odds는 시험용 */
+export function mythRoll(raw, place, day, ok, rng = Math.random, odds) {
+  const m = MYTHS.find((x) => x.place === place);
+  if (!m || !isDay(day) || nz(ok) < MYTH_NEED || mythMet(raw, day)) return '';
+  const p = odds === undefined ? (hasOwn(mythsOf(raw && raw.myths), m.id) ? MYTH_ODDS : MYTH_FIRST) : odds;
+  return cellRoll(rng, p) ? m.id : '';
+}
+/** 걸린 「물고기」 — 셀·친구와 같은 꼴 · myth = id · 문제 단계·수는 ★5 */
+export function mythFish(spot, id) {
+  const m = mythById(id);
+  return { key: 'myth', star: 5, cm: 100, g: 0, badges: [], place: placeOfSpot(spot), myth: id, greet: !!(m && m.greet) };
+}
+/** 🔮 만남 (프로필 규칙 — 저장된 프로필로 · 하루 한 마리) → { ok, first, coins } · why 'day' 오늘 이미 · 'bad' */
+export function mythRule(p, id, now) {
+  if (!mythById(id)) return { ok: false, why: 'bad' };
+  const today = dayKeyOf(now);
+  const lk = lakeOf(p.fishing);
+  if (mythMet(lk, today)) return { ok: false, why: 'day' };
+  const my = mythsOf(lk.myths);
+  const e = hasOwn(my, id) ? my[id] : null;
+  my[id] = { n: (e ? e.n : 0) + 1, d: e ? e.d : today, l: today };
+  lk.myths = mythsOf(my);
+  p.fishing = lk;
+  p.coins = nz(p.coins) + MYTH_COINS;
+  p.coinsEarned = nz(p.coinsEarned) + MYTH_COINS; // 문제를 풀어 번 코인
+  return { ok: true, first: !e, coins: MYTH_COINS };
+}
+/** 🔮 신비 도감 줄 — 열린 물가의 생물만 { …MYTHS 한 줄, met, d 처음 만난 날 } */
+export function mythRows(raw) {
+  const my = mythsOf(raw && raw.myths);
+  return MYTHS.filter((m) => hasOwn(my, m.id) || placeOpen(raw, m.place)).map((m) => ({ ...m, met: hasOwn(my, m.id), d: hasOwn(my, m.id) ? my[m.id].d : '' }));
+}
+/** 아이 화면 글 — 다가오는 차례(omen 물빛 · pass 그림자 · hook 걸림 · net 물 위로 · ok/no 답한 뒤) */
+export const MYTH_SAY = {
+  line: { omen: '🔮 물빛이 이상해요…', pass: '엄청나게 큰 그림자가 지나가요!', early: '아직이에요 — 찌가 쏙 들어갈 때 눌러요', miss: '아직 가까이 있어요 — 찌를 잘 봐요', hook: '🔮 무언가 엄청난 게 걸렸어요! 꾹 감아요', ok: '💪 확 끌어왔어요!', no: '조금 멀어졌어요 — 다시 감아요', net: '🔮 거의 다 왔어요! 문제를 맞히면 물 위로 올라와요', fightHead: '🔮 힘껏 당기기', netHead: '🔮 물 위로 부르기' },
+  greet: { omen: '🔮 어? 어디선가 휘파람 소리가 들려요…', pass: '물속에 누가 있어요!', early: '아직이에요 — 작은 돌이 퐁당 떨어질 때 눌러요', miss: '아직 가까이 있어요 — 돌이 또 날아올 거예요', hook: '👋 손을 봤나 봐요! 천천히 다가와요', ok: '🎵 휘파람 소리가 가까워져요!', no: '잠깐 멈췄어요 — 다시 불러 봐요', net: '🔮 바로 앞까지 왔어요! 문제를 맞히면 물 위로 올라와요', fightHead: '🎵 휘파람에 답하기', netHead: '👋 물 위로 부르기' },
+};
 /**
  * 셀을 큐브에 넣은 결과 → 'ok' · 'gone'(다른 창이 오늘 낚시 셀을 먼저 받았거나 큐브가 다 참 — 물속으로) ·
  * 'retry'(저장 실패·모르는 까닭 — 뜰채에 둔 채 🔁 · 모르는 까닭으로 셀을 놓아주지 않게, Codex 175차)
@@ -500,6 +563,7 @@ export const LV_BADGE = { 2: '🐠 제법 큰 물고기 문제', 3: '🐋 큰 �
 export function lvBadge(stage, fish) {
   const lv = stageLevel(stage, fish);
   if (lv < 2) return '';
+  if (fish.myth) return '🔮 신비한 문제';
   if (fish.friend && stage !== 'hook') return '🧸 반가운 친구 문제';
   if (fish.cell && stage !== 'hook') return '🟢 반짝이는 손님 문제';
   return LV_BADGE[lv] || '';
@@ -675,7 +739,8 @@ export function lakeOf(raw) {
   const pick = pickRawOf(r.pick);
   // bigDay = 🎯 오늘의 대물 💰를 마지막으로 받은 날 (v477 — 하루 한 번)
   const pals = palsOf(r.pals); // 🧸 만난 친구 (v482)
-  return { dex, paid: paidOf(paid), ...(pick ? { pick } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(isDay(r.bigDay) ? { bigDay: r.bigDay } : {}), ...(Object.keys(pals).length ? { pals } : {}) };
+  const myths = mythsOf(r.myths); // 🔮 만난 신비한 생물 (v484)
+  return { dex, paid: paidOf(paid), ...(pick ? { pick } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(isDay(r.bigDay) ? { bigDay: r.bigDay } : {}), ...(Object.keys(pals).length ? { pals } : {}), ...(Object.keys(myths).length ? { myths } : {}) };
 }
 export function copyLake(raw) {
   return lakeOf(raw);
@@ -700,8 +765,9 @@ export function mergeLake(a, b) {
   const mk = Object.keys(more).sort().slice(0, MORE_MAX);
   // 🎯 대물 받은 날은 늦은 쪽 (v477 — 옛 백업이 오늘 받은 것을 지워 한 번 더 받게 하지 않게)
   const pals = mergePals(x.pals, y.pals); // 🧸 (v482)
+  const myths = mergeMyths(x.myths, y.myths); // 🔮 (v484)
   const bigDay = [x.bigDay, y.bigDay].filter(Boolean).sort().pop() || '';
-  return { dex, paid: paidOf(paid), ...(pick ? { pick: { ...pick } } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(bigDay ? { bigDay } : {}), ...(Object.keys(pals).length ? { pals } : {}) };
+  return { dex, paid: paidOf(paid), ...(pick ? { pick: { ...pick } } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(bigDay ? { bigDay } : {}), ...(Object.keys(pals).length ? { pals } : {}), ...(Object.keys(myths).length ? { myths } : {}) };
 }
 /**
  * 🐟 한 마리 낚음 (프로필 규칙 — xp.houseDo 안에서 저장된 프로필로) — 도감 · 💰(하루 한도까지) · 날은 트랜잭션 안의 시각으로
@@ -1160,6 +1226,8 @@ export const FISH_HOOK = ['fishHookN', 'fishHookFast'];
 export const FISH_NET_FREE = 'fishNetFree';
 /** 그날 🎯 오늘의 대물을 낚았나 (v477 — 0·1) */
 export const FISH_BIG = 'fishBig';
+/** 하루 기록 칸 — 🔮 신비한 생물을 만났나 (0·1 · v484) */
+export const FISH_MYTH = 'fishMyth';
 /**
  * 🥅 뜰채에서 숫자판 수학을 못 풀면 다음 문제도 수학 (v419 — 2026-11-12 아버님 「추천대로」 · 🤷 하고 다른 과목 보기를 찍어 넘길 수 있던 길) — 순수
  * owe = null | { again } · 수학을 맞히면 null · 뜰채에서 숫자판 수학을 틀리거나 🤷 → 배운 칸(m:)이면 같은 칸·다른 수(again) ·
@@ -1475,7 +1543,8 @@ export function lakeDayLine(d, fmtMin) {
   const per = hookN && nz(d.fishCatch) ? ` · 한 마리에 문제 ${(allQ / nz(d.fishCatch)).toFixed(1)}` : '';
   const hk = hookN ? ` · ⚡ 빠른 챔질 ${nz(d[FISH_HOOK[1]])}/${hookN}` : '';
   const bg = nz(d && d[FISH_BIG]) ? ' · 🎯 오늘의 대물 낚음' : '';
-  const rv = `${away.length ? `(${away.join(' · ')})` : ''}${per}${hk}${bg}`;
+  const my = nz(d && d[FISH_MYTH]) ? ' · 🔮 신비한 생물 만남' : '';
+  const rv = `${away.length ? `(${away.join(' · ')})` : ''}${per}${hk}${bg}${my}`;
   const by = fishMathByConcept(d && d.fishMathKeys);
   const cm = by.length ? ` · 🔢 배운 칸별 ${by.slice(0, 8).map((g) => `${g.id} ${g.ok}/${g.n}`).join(' · ')}${by.length > 8 ? ` 외 ${by.length - 8}칸` : ''}` : '';
   const lvs = [2, 3, 4].filter((l) => nz(d && d[FISH_LV_Q[l][0]])).map((l) => `${l}단계 ${nz(d[FISH_LV_Q[l][1]])}/${nz(d[FISH_LV_Q[l][0]])}`);

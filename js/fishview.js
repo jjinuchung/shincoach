@@ -32,9 +32,11 @@ import {
   spotsOf, PLACES, PLACE_KO, PLACE_EMOJI, RIVER_NEED, SEA_NEED, SEA_SAFE, GEAR, gearOf, baitTilt, mixTilt, weatherLine, PHOTO_SAY, syncPick, josaOf,
   stageLevel, lvBadge, stepLevel, lvTop, stepUpLine, redoBadge, REDO_OK, netOwe, netGain, NET_MATH_FIRST, AGAIN_BADGE,
   chumOf, hookDeep, HOOK_FAST, HOOK_SLOW, netFree, NET_FREE, bigTilt, bigChip, BIG_GOT,
+  mythFish, mythById, MYTH_SAY, MYTH_KIND,
   BOAT_NEED, BOAT_OPENED, BOAT_GO, BOAT_SAFE, BOAT_REST, boatRest, softOf, sizeText, kindEmoji, lenLabel, SOFT_NOTE, STICK_HEAD, STICK_OFF, inkLine,
 } from './fishing.js';
 import { SCENE_W, SCENE_H, WATER_Y, DOCK_Y, DOCK_X, spotX, bottomY, drawFish, drawCell, paintStatic, drawWaterFx, drawRain, drawFloat, drawRings, drawDrops, drawRod, drawLine, drawNet, drawInk, drawBoat } from './fishart.js';
+import { loadMyth, mythUrl, drawMyth, drawMythShadow, drawMythFoam, drawOmen, drawMythPhoto, mythDeepY, mythFromMouth, mythMouth, mythTopY } from './mythart.js'; // 🔮 (v484)
 import { avatarSrc } from './avatarart.js';
 import { sfx, unlock, vibrate } from './sfx.js';
 import { padBox, padAnswered } from './padview.js'; // ✍️ 수학 직접 쓰기 숫자판 — 수학 과목과 같은 판 (v418)
@@ -57,6 +59,9 @@ const SPOT_OPEN = {
 };
 /** ⚓ 출항 장면 길이(ms) — 누르면 바로 넘어간다 (v386) */
 const SAIL_MS = 2000;
+/** 🔮 다가오는 차례 — 물빛이 바뀌는 동안 · 큰 그림자가 지나가는 동안 (게임 시계 ms · v484) */
+const OMEN_MS = 2800;
+const PASS_MS = 4600;
 const HAND = { x: 132, y: 146 }; // 낚싯대 손잡이 (캐릭터 손)
 const ME = { x: 62, y: 86, w: 82, h: 100 }; // 캐릭터 자리(가상 좌표)
 const PAL = { x: 158, y: 128, s: 62 }; // 파트너 자리
@@ -198,6 +203,8 @@ export function openLake(host) {
     big: h.big && h.big.key ? h.big : null, // 🎯 오늘의 대물 { key, ko, star, place } (v477)
     bigDone: !!h.bigDone,
     fish: null,
+    myth: null, // 🔮 { m, art, at, x, y } (v484)
+    mythOk: h.okToday || 0, // 🔮 그날 맞힌 수 — 자정에 0부터(okToday는 연 자리 때문에 그대로 두므로 따로 · Codex 356 P2)
     fs: null,
     netLeft: 0,
     netTotal: 1,
@@ -289,7 +296,7 @@ function lakeDex() {
   try { rows = ui.host.dexRows() || []; } catch { rows = []; }
   ui.paused = true;
   ui.dexOpen = true;
-  openDexView(rows, { friends: ui.host.friendDex ? ui.host.friendDex() : [], onClose: () => { if (ui === me) { ui.dexOpen = false; ui.paused = false; ui.last = 0; ui.touchAt = performance.now(); } } });
+  openDexView(rows, { friends: ui.host.friendDex ? ui.host.friendDex() : [], myths: ui.host.mythDex ? ui.host.mythDex() : [], onClose: () => { if (ui === me) { ui.dexOpen = false; ui.paused = false; ui.last = 0; ui.touchAt = performance.now(); } } });
 }
 /**
  * 도감 창 (낚시터 위 · 홈 띠 「📖 도감」 둘 다) — rows = fishing.dexRows(도감)
@@ -331,6 +338,13 @@ export function openDexView(rows, opts = {}) {
     if (openOk[pl]) body.appendChild(dexGrid(list.filter((r) => homeOf(r) === pl)));
     else body.appendChild(el('p', 'lk-dex-lock', '🔒 물고기를 더 만나면 길이 열려요'));
   }
+  const myths = Array.isArray(opts.myths) ? opts.myths : []; // 🔮 신비 도감 (v484 — 열린 물가의 생물만 · 만나기 전엔 그림자)
+  if (myths.length) {
+    body.appendChild(el('h3', 'lk-dex-place', '🔮 신비 도감'));
+    const g = el('div', 'lk-dex-grid is-myth');
+    for (const m of myths) g.appendChild(mythCard(m));
+    body.appendChild(g);
+  }
   const pals = Array.isArray(opts.friends) ? opts.friends : []; // 🧸 만난 친구 (v482 — 만난 뒤에만 칸이 생긴다)
   if (pals.length) {
     body.appendChild(el('h3', 'lk-dex-place', '🧸 낚시하다 만난 친구'));
@@ -360,6 +374,22 @@ export function artFit(key, w, h) {
   if (s === 'octo') return { x: w / 2, y: h * 0.42, L: Math.min(w * 0.7, h * 1.45) };
   if (s === 'squid') return { x: w / 2, y: h / 2, L: Math.min(w * 0.76, h * 2.9) };
   return { x: w / 2, y: h / 2, L: w * (104 / 132) };
+}
+/** 🔮 신비 도감 한 칸 (v484) */
+function mythCard(m) {
+  const c = el('div', `lk-dex-card lk-myth-card${m.met ? '' : ' is-unk'}`);
+  const box = el('div', 'lk-myth-pic');
+  const img = el('img', 'lk-dex-myth');
+  img.alt = '';
+  img.src = mythUrl(m.id);
+  box.appendChild(img);
+  c.append(box, el('div', 'lk-dex-name', m.met ? m.ko : '?'));
+  if (!m.met) { c.appendChild(el('p', 'lk-dex-intro', m.hint)); return c; }
+  c.append(mythKind(m), el('div', 'lk-dex-meta', `${m.big}${m.d ? ` · 처음 만난 날 ${String(m.d).slice(5)}` : ''}`), el('p', 'lk-dex-intro', m.say));
+  return c;
+}
+function mythKind(m) {
+  return el('span', `lk-chip ${m.real ? 'is-real' : 'is-legend'}`, m.real ? MYTH_KIND.real : MYTH_KIND.myth);
 }
 /** 도감 칸 묶음 하나 (낚시터 하나) */
 function dexGrid(rows) {
@@ -735,6 +765,7 @@ function rollDay() {
   if (!d || !ui.day || d === ui.day) return;
   ui.day = d;
   ui.used = 0;
+  ui.mythOk = 0;
   ui.savedUsed = 0;
   ui.host.bonusMin = 0;
   try { ui.host.onNewDay && ui.host.onNewDay(); } catch { /* 무시 */ }
@@ -894,6 +925,8 @@ function ask(stage, head = '') {
       // 🔊 소리만 문제는 답한 뒤 글자를 · 거꾸로 문제는 답한 뒤 소리를 (v378)
       if (q.reveal) qBox.appendChild(el('div', 'lk-reveal', q.reveal));
       if (q.sayAfter && typeof h.say === 'function') { try { h.say(q.sayAfter); } catch { /* 무시 */ } }
+      rollDay(); // 카드를 연 채 자정을 넘겼으면 새날 정답으로 (v484)
+      if (ok) ui.mythOk += 1;
       if (ok) { ui.okToday += 1; ui.streak += 1; ui.palJump = performance.now(); } else ui.streak = 0;
       try { h.onAnswer && h.onAnswer(subj, ok, stage, q, { trap: info.trap, at: askedAt, ...(info.how ? { how: info.how } : {}) }); } catch { /* 무시 */ }
       ui.owe = netOwe(ui.owe, stage, subj, q, ok, info.how); // 🥅 (v419 · v477 — 써서 틀린 수 tries)
@@ -959,7 +992,7 @@ function ask(stage, head = '') {
 function act() {
   if (!ui || ui.paused || ui.busy) return;
   if (ui.st === 'ready') startCast();
-  else if (ui.st === 'wait' || ui.st === 'nibble') toast('아직이에요 — 찌가 쏙 들어갈 때 눌러요', 1600);
+  else if (ui.st === 'wait' || ui.st === 'nibble') toast(ui.myth ? mythSay().early : '아직이에요 — 찌가 쏙 들어갈 때 눌러요', 1600);
   else if (ui.st === 'bite') hookSet();
 }
 async function startCast() {
@@ -988,6 +1021,7 @@ async function startCast() {
   ui.shadows = [];
   ui.chum = chumOf(ok !== false, ui.spot); // ② 밑밥 — ① 던지기를 맞혔으면 그 자리 밑밥이 다 (v477 · 문제를 못 만들었으면 맞힌 셈 — castSpot과 같게)
   ui.fish = null;
+  ui.myth = null;
   ui.dragTold = false;
   after(900, () => {
     ui.float.fly = null;
@@ -1002,6 +1036,37 @@ async function startCast() {
 /** ② 밑밥 (v477 — 문제 없이) — 맞히고 던졌으면 밑밥에 그림자가 모이고 한 줄 뒤 입질 기다림 · 아니면 바로 */
 function chumStep() {
   if (ui.st !== 'wait') return;
+  rollDay();
+  let id = '';
+  try { id = typeof ui.host.mythNow === 'function' ? ui.host.mythNow(ui.place, ui.mythOk) : ''; } catch { id = ''; }
+  if (!id) { chumGo(); return; }
+  // 🔮 그림을 다 읽은 뒤에만 다가온다 — 못 읽으면 보통 물고기 (v484)
+  const me = ui;
+  const n = ui.castN;
+  loadMyth(id).then((art) => {
+    if (ui !== me || ui.castN !== n || ui.st !== 'wait') return;
+    if (art) omen(id, art); else chumGo();
+  });
+}
+/** 🔮 물빛이 바뀌고 → 큰 그림자가 지나가고 → 입질 (v484) */
+function omen(id, art) {
+  ui.myth = { m: mythById(id), art, at: ui.gclock };
+  ui.fish = mythFish(ui.spot, id);
+  ui.shadows = []; // 다른 물고기는 숨는다
+  setBtn(hookBtn(), 'is-wait');
+  toast(mythSay().omen, OMEN_MS);
+  try { sfx.twinkle(); } catch { /* 무시 */ }
+  after(OMEN_MS, () => { toast(mythSay().pass, 3200); try { sfx.whoosh(); vibrate(40); } catch { /* 무시 */ } });
+  after(OMEN_MS + PASS_MS, () => { if (ui.st === 'wait') { ui.st = 'nibble'; nibble(); } });
+}
+/** 챔질 단추 글 — 줄을 걸지 않는 만남은 손 흔들기 (v484) */
+function hookBtn() {
+  return ui.fish && ui.fish.greet ? '👋 인사' : '🎣 챔질!';
+}
+function mythSay() {
+  return MYTH_SAY[ui.myth && ui.myth.m.greet ? 'greet' : 'line'];
+}
+function chumGo() {
   if (ui.chum > 0) {
     for (let i = 0; i < ui.chum; i++) addShadow(true);
     toast('🍚 밑밥까지 던졌어요 — 큰 물고기가 모여요', 1600);
@@ -1026,14 +1091,15 @@ function bite() {
   ui.biteAt = ui.gclock;
   ui.float.sink = 1;
   ring(ui.float.x, true);
-  setBtn('🎣 챔질!', 'is-bite');
+  if (ui.fish.greet) { ui.float.sink = 0; splash(ui.float.x, WATER_Y, 14); } // 🔮 돌이 퐁당 — 줄은 안 건다
+  setBtn(hookBtn(), 'is-bite');
   try { sfx.splash(); vibrate(60); } catch { /* 무시 */ }
   after(1600, () => {
     if (ui.st !== 'bite') return;
     ui.st = 'nibble';
     ui.float.sink = 0;
-    setBtn('🎣 챔질!', 'is-wait');
-    toast('앗, 놓쳤어요 — 다시 입질이 와요', 1600);
+    setBtn(hookBtn(), 'is-wait');
+    toast(ui.myth ? mythSay().miss : '앗, 놓쳤어요 — 다시 입질이 와요', 1600);
     nibble();
   });
 }
@@ -1050,13 +1116,15 @@ function biteFish() {
 }
 /** ③ 챔질 (v477 — 바늘 걸기 문제 대신 손맛) — 찌가 쏙 들어간 뒤 게임 시계로 HOOK_FAST_MS 안이면 깊이(사투 표시점 하나 적음) · 늦으면 얕게 */
 function hookSet() {
+  if (ui.fish.greet) { greetStart(); return; }
   try { sfx.hit(); } catch { /* 무시 */ }
-  const deep = hookDeep(ui.gclock - ui.biteAt);
-  try { ui.host.onHook && ui.host.onHook(deep); } catch { /* 기록 못 해도 낚시는 그대로 */ }
+  const deep = !!ui.myth || hookDeep(ui.gclock - ui.biteAt); // 🔮 늦게 눌러도 문제 수는 그대로 (v484)
+  try { if (!ui.myth && ui.host.onHook) ui.host.onHook(deep); } catch { /* 기록 못 해도 낚시는 그대로 */ }
   ui.fs = fightStart(ui.fish, ui.spot.m, deep);
   ui.marks = 0;
   ui.ink = null;
-  if (ui.fish.friend) toast('🧸 어? 물속에 누가 있어요! 꾹 감아요', 2200);
+  if (ui.myth) toast(mythSay().hook, 2200);
+  else if (ui.fish.friend) toast('🧸 어? 물속에 누가 있어요! 꾹 감아요', 2200);
   else if (ui.fish.cell) toast('🟢 물속에서 초록빛이 반짝여요! 꾹 감아요', 2200);
   else toast(deep ? HOOK_FAST : HOOK_SLOW, 2000);
   ui.st = 'fight';
@@ -1066,16 +1134,38 @@ function hookSet() {
   q$('.lk-dist').hidden = false;
   ui.reelTick = 0;
 }
+/** 🔮 줄을 걸지 않고 다가오는 만남 (신지께 · v484) — 문제마다 한 걸음씩(틀려도 온다) → 물 위로 */
+function greetStart() {
+  try { sfx.twinkle(); } catch { /* 무시 */ }
+  toast(mythSay().hook, 2200);
+  ui.st = 'greet';
+  ui.marks = 0;
+  ui.float = null;
+  setBtn('👋', 'is-wait');
+  after(1600, greetStep);
+}
+async function greetStep() {
+  if (ui.st !== 'greet') return;
+  const me = ui;
+  ui.busy = true;
+  const ok = await ask('fight', mythSay().fightHead);
+  if (ui !== me) return;
+  ui.busy = false;
+  ui.marks += 1;
+  toast(ok === false ? mythSay().no : mythSay().ok, 1500);
+  after(1400, ui.marks >= STARS[ui.fish.star].fight ? toNet : greetStep);
+}
 async function onMark() {
   const me = ui;
   ui.busy = true;
   const soft = ui.fish && !ui.fish.cell ? softOf(ui.fish.key) : '';
   const stick = soft === 'octo' && ui.marks === 0; // 🐙 문어 셋은 사투 첫 표시점에 바위에 붙는다 (v386 — 숫자 규칙은 물고기와 같다)
   ui.marks += 1;
-  const ok = await ask('fight', stick ? STICK_HEAD : '');
+  const ok = await ask('fight', ui.myth ? mythSay().fightHead : stick ? STICK_HEAD : '');
   if (ui !== me) return;
   ui.busy = false;
   ui.fs = fightAnswer(ui.fs, ok !== false);
+  if (ui.myth) { toast(ok === false ? mythSay().no : mythSay().ok, 1400); return; }
   if (ok) { toast(stick ? STICK_OFF : '💪 확 끌어왔어요!', 1300); splash(fishXY().x, WATER_Y, 5); return; }
   if (soft && ok === false) { // 💨 문어 무리는 먹물을 쏘고 조금 멀어짐 (v386)
     const p = fishXY();
@@ -1092,15 +1182,16 @@ function toNet() {
   ui.netPos = FIGHT.netM;
   ui.netPosDraw = FIGHT.netM;
   q$('.lk-gauge').hidden = true;
-  setBtn('🥅 뜰채', 'is-wait');
-  toast('🥅 뜰채를 대요! 문제를 맞히면 다가와요', 2000);
+  if (ui.myth) q$('.lk-dist').hidden = true;
+  setBtn(ui.myth ? '🔮' : '🥅 뜰채', 'is-wait');
+  toast(ui.myth ? mythSay().net : '🥅 뜰채를 대요! 문제를 맞히면 다가와요', 2000);
   after(900, netStep);
 }
 async function netStep() {
   if (ui.st !== 'net') return;
   const me = ui;
   ui.busy = true;
-  const ok = await ask('net');
+  const ok = await ask('net', ui.myth ? mythSay().netHead : '');
   if (ui !== me) return;
   ui.busy = false;
   // 🥅 못 푼 수학이 남았으면 수학을 맞혀야만 다가온다 (v419 Codex 222차 P2-3) — 다른 과목을 맞히면 한 줄 · 문제를 하나도 못 만들면 빚을 풀고 다음 걸음은 예전처럼(맴돌지 않게)
@@ -1111,15 +1202,25 @@ async function netStep() {
     ui.owe = null;
     gain = true;
     try { ui.host.onNetFree && ui.host.onNetFree(); } catch { /* 기록 못 해도 낚시는 그대로 */ }
-    toast(NET_FREE, 1800);
+    toast(ui.myth ? '🔮 풀이를 봤으니 이번엔 다가와요' : NET_FREE, 1800);
   }
-  if (ok && ui.owe) toast(NET_MATH_FIRST, 1600);
+  if (ok && ui.owe) toast(ui.myth ? '🔢 수학을 맞혀야 더 다가와요' : NET_MATH_FIRST, 1600);
   if (ok === null && ui.owe) ui.owe = null;
   ui.netLeft = netAnswer(ui.netLeft, gain);
   ui.netPos = (FIGHT.netM * ui.netLeft) / ui.netTotal;
-  if (!ok && !freed) { splash(fishXY().x, WATER_Y, 8); try { sfx.splash(); } catch { /* 무시 */ } toast(ui.fish && ui.fish.friend ? '첨벙! 조금만 더 당겨 봐요' : ui.fish && !ui.fish.cell && softOf(ui.fish.key) ? `첨벙! ${speciesOf(ui.fish.key).ko}${josaOf(speciesOf(ui.fish.key).ko, '이', '가')} 버텨요` : '첨벙! 물고기가 버텨요', 1300); }
-  if (ui.netLeft <= 0) { ui.st = 'scoop'; ui.scoopAt = ui.gclock; after(1100, landed); return; }
+  if (!ok && !freed) { splash(fishXY().x, WATER_Y, 8); try { sfx.splash(); } catch { /* 무시 */ } toast(ui.myth ? '첨벙! 조금만 더 불러 봐요' : ui.fish && ui.fish.friend ? '첨벙! 조금만 더 당겨 봐요' : ui.fish && !ui.fish.cell && softOf(ui.fish.key) ? `첨벙! ${speciesOf(ui.fish.key).ko}${josaOf(speciesOf(ui.fish.key).ko, '이', '가')} 버텨요` : '첨벙! 물고기가 버텨요', 1300); }
+  if (ui.netLeft <= 0) { ui.st = 'scoop'; ui.scoopAt = ui.gclock; if (ui.myth) mythUp(); after(ui.myth ? 3000 : 1100, landed); return; }
   after(ok ? 700 : 900, netStep);
+}
+/** 🔮 물 위로 — 크게 첨벙 · 이름을 부른다 (v484) */
+function mythUp() {
+  const m = ui.myth.m;
+  const x = ui.myth.x || 600;
+  for (let i = -2; i <= 2; i++) splash(x + i * 50, WATER_Y, 7);
+  ring(x - 80, true);
+  ring(x + 60, true);
+  try { sfx.splash(); vibrate([60, 40, 60]); } catch { /* 무시 */ }
+  toast(m.greet ? `👋 ${m.ko}${josaOf(m.ko, '이', '가')} 인사하러 왔어요!` : `🔮 우아! ${m.ko}${josaOf(m.ko, '이에요', '예요')}!`, 2800);
 }
 async function landed() {
   ui.st = 'result';
@@ -1129,6 +1230,7 @@ async function landed() {
 }
 /** 도감에 적기 — 저장된 뒤에만 「낚았다」 카드 · 못 적으면 물고기는 뜰채에 둔 채 「🔁 다시 적기」(Codex 170차 — 잡았다고 보이는데 도감·💰가 조용히 사라지던 것) */
 async function keepFish(f) {
+  if (f.myth) { await keepMyth(f); return; }
   if (f.friend) { await keepFriend(f); return; }
   if (f.cell) { await keepCell(f); return; }
   const me = ui;
@@ -1141,6 +1243,41 @@ async function keepFish(f) {
   try { sfx.success(); } catch { /* 무시 */ }
   ui.caught.push(f);
   showResult(f, info);
+}
+/** 🔮 신비한 생물을 만남 (v484) — 적힌 뒤에만 「만났어요」 · 못 적으면 🔁 · 다른 창에서 오늘 이미 만났으면 사진만 보고 보낸다(💰·도감 말 없이) */
+async function keepMyth(f) {
+  const me = ui;
+  let r = null;
+  try { r = ui.host.onMyth ? await ui.host.onMyth(f.myth) : null; } catch { r = null; }
+  if (ui !== me) return;
+  if (!r || (!r.ok && r.why !== 'day')) { keepFailed(f); return; }
+  ui.palJump = performance.now();
+  try { sfx.success(); } catch { /* 무시 */ }
+  const m = mythById(f.myth);
+  if (r.ok) ui.caught.push(f);
+  const box = q$('.lk-res');
+  box.innerHTML = '';
+  const card = el('div', 'lk-res-card is-myth');
+  const cv = el('canvas', 'lk-res-myth');
+  const k = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = 300 * k; cv.height = 156 * k;
+  card.appendChild(cv);
+  if (ui.myth) drawMythPhoto(cv, ui.myth.art.img, { me: ui.me, meters: m.m });
+  card.appendChild(el('div', 'lk-res-name', `🔮 ${m.ko}${josaOf(m.ko, '을', '를')} 만났어요!`));
+  const chips = el('div', 'lk-res-chips');
+  chips.appendChild(mythKind(m));
+  if (r.ok && r.first) chips.appendChild(el('span', 'lk-chip is-new', '📖 신비 도감에 새로'));
+  if (r.ok && r.coins > 0) chips.appendChild(el('span', 'lk-chip is-gold', `💰 +${r.coins}`));
+  card.appendChild(chips);
+  card.appendChild(el('div', 'lk-res-big', m.big));
+  if (m.m && ui.me) card.appendChild(el('div', 'lk-dex-meta', '사진 속 낚시꾼은 키 1.4m로 그렸어요'));
+  card.appendChild(el('p', 'lk-res-say is-intro', m.say));
+  card.appendChild(el('p', 'lk-res-say', m.greet ? '손을 흔들고 바다로 돌아갔어요.' : '📸 사진만 찍고 놓아줬어요.'));
+  const again = againBtn(box);
+  card.appendChild(again);
+  box.appendChild(card);
+  box.hidden = false;
+  again.focus();
 }
 /** 🧸 친구 사진을 미리 읽어 둔다 (캔버스에 그리게 · v482) */
 function friendPic(id) {
@@ -1197,7 +1334,7 @@ function keepFailed(f) {
   box.innerHTML = '';
   const card = el('div', 'lk-res-card');
   card.appendChild(el('div', 'lk-res-name', f.friend ? '📖 도감에 못 적었어요' : f.cell ? '🎒 큐브에 못 넣었어요' : '📖 도감에 못 적었어요'));
-  card.appendChild(el('p', 'lk-res-say', f.friend ? '🧸 친구가 옆에서 기다리고 있어요. 다시 적어 볼까요?' : f.cell ? '🟢 지가르데 셀 — 셀은 뜰채에 그대로 있어요. 다시 넣어 볼까요?' : `${kindEmoji(f.key)} ${speciesOf(f.key).ko} — ${softOf(f.key) ? '' : '물고기는 '}뜰채에 그대로 있어요. 다시 적어 볼까요?`));
+  card.appendChild(el('p', 'lk-res-say', f.myth ? `🔮 ${mythById(f.myth).ko}${josaOf(mythById(f.myth).ko, '이', '가')} 옆에서 기다리고 있어요. 다시 적어 볼까요?` : f.friend ? '🧸 친구가 옆에서 기다리고 있어요. 다시 적어 볼까요?' : f.cell ? '🟢 지가르데 셀 — 셀은 뜰채에 그대로 있어요. 다시 넣어 볼까요?' : `${kindEmoji(f.key)} ${speciesOf(f.key).ko} — ${softOf(f.key) ? '' : '물고기는 '}뜰채에 그대로 있어요. 다시 적어 볼까요?`));
   const again = el('button', 'lk-res-btn', '🔁 다시 적기');
   again.type = 'button';
   again.addEventListener('click', () => {
@@ -1358,10 +1495,75 @@ function drawFriend(c, img, x, y, tilt) {
   else { c.font = '72px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🧸', 0, 0); }
   c.restore();
 }
+/** 🔮 신비한 생물 그리기 (v484) — 물빛 → 지나가는 그림자 → 찌 아래 어른거림 → 끌려오며 모습이 드러남 → 물 위 */
+function drawMythUnder(ctx, now) {
+  const my = ui.myth;
+  const a = my.art;
+  const g = ui.gclock;
+  const st = ui.st;
+  const v = ui.view;
+  const o = { lite: ui.lite, still: ui.reduce };
+  const fx = ui.float ? ui.float.x : spotX(ui.spot.m);
+  const e = g - my.at;
+  drawOmen(ctx, Math.min(720, fx), e / 1800, now, v.x0, v.x1, v.y1, o);
+  const bob = ui.reduce ? 0 : Math.sin(now / 700) * 6;
+  if (st === 'wait') {
+    const k = (e - OMEN_MS) / PASS_MS;
+    if (k <= 0 || k >= 1) return;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(v.x0, WATER_Y, v.x1 - v.x0, 600); ctx.clip();
+    // 움직임 줄이기면 가로지르지 않고 그 자리에서 나타났다 사라진다 (Codex 356 P3)
+    if (ui.reduce) drawMythShadow(ctx, a, fx, mythDeepY(a, fx), now, 0.72 * Math.sin(k * Math.PI), o);
+    else drawMythShadow(ctx, a, v.x1 + a.L * 0.55 - k * (v.x1 - v.x0 + a.L * 1.1), mythDeepY(a, fx) + bob, now, 0.72, o);
+    ctx.restore();
+    return;
+  }
+  const lurk = { x: fx + a.L * 0.35, y: mythDeepY(a, fx) };
+  if (st === 'nibble' || st === 'bite') {
+    my.x = lurk.x; my.y = lurk.y;
+    drawMythShadow(ctx, a, lurk.x, lurk.y + bob, now, Math.min(0.6, (e - OMEN_MS - PASS_MS) / 1500), o);
+    if (st === 'bite' && ui.fish.greet) { // 작은 돌이 포물선으로
+      const u = Math.min(1, (g - ui.biteAt) / 500);
+      if (u < 1) { ctx.fillStyle = '#d9d2c4'; ctx.beginPath(); ctx.arc(fx + 230 * (1 - u), WATER_Y - Math.sin(u * Math.PI) * 120, 7, 0, Math.PI * 2); ctx.fill(); }
+    }
+    return;
+  }
+  // 끌려오는(다가오는) 자리 — 뜰채·물 위도 같은 셈으로 부드럽게 옮긴다
+  let to = lurk;
+  let show = 1;
+  const total = STARS[ui.fish.star].fight;
+  if (st === 'greet') { to = { x: lurk.x - ui.marks * 50, y: lurk.y - (ui.marks * (lurk.y - WATER_Y - a.H * 0.6)) / (total + 1) }; show = (ui.marks + 0.4) / total; } else if (st === 'fight') {
+    const p = fishXY();
+    to = mythFromMouth(a, p.x, p.y);
+    show = (ui.marks + 0.4) / total;
+  } else {
+    const k = st === 'net' ? 1 - ui.netLeft / ui.netTotal : 1;
+    const n = mythFromMouth(a, DOCK_X + 68 + (st === 'net' ? ui.netPos : 0.6) * 34, WATER_Y + 60);
+    to = { x: n.x, y: n.y + (mythTopY(a) - n.y) * (st === 'net' ? k * 0.4 : 1) };
+  }
+  const s = ui.reduce ? 1 : st === 'scoop' ? 0.12 : 0.07;
+  my.x += (to.x - my.x) * s;
+  my.y += (to.y - my.y) * s;
+  my.show = Math.min(1, (my.show || 0) + ((show > (my.show || 0) ? 1 : 0) * 0.012));
+  const surge = st === 'fight' && ui.fs && ui.fs.surge > 0;
+  const x = my.x + (surge && !ui.reduce ? Math.sin(now / 30) * 3 : 0);
+  const y = my.y + bob;
+  my.mouth = mythMouth(a, x, y);
+  const amp = surge ? 1.8 : st === 'fight' ? 1.3 : 1;
+  drawMyth(ctx, a, x, y, now, { ...o, amp });
+  if (my.show < 1) drawMythShadow(ctx, a, x, y, now, 0.85 * (1 - my.show), { ...o, amp });
+  if (st === 'scoop' || st === 'result') drawMythFoam(ctx, a, x, now, ui.reduce);
+  if (surge) {
+    ctx.fillStyle = '#ffb37a';
+    ctx.font = 'bold 30px "Do Hyeon", sans-serif';
+    ctx.fillText('!!', my.mouth.x - 8, my.mouth.y - 40);
+  }
+}
 function resetFish() {
   ui.st = 'ready';
   ui.fish = null;
   ui.friend = null;
+  ui.myth = null;
   ui.fs = null;
   ui.float = null;
   ui.shadows = [];
@@ -1381,7 +1583,7 @@ function dayEnd() {
   card.appendChild(el('p', 'lk-res-say', '오늘 낚시는 여기까지! 내일 또 와요.'));
   if (ui.caught.length) {
     const list = el('ul', 'lk-end-list');
-    for (const f of ui.caught) list.appendChild(el('li', '', f.friend ? `🧸 ${f.ko}` : f.cell ? (f.core ? '🔴 지가르데 코어' : '🟢 지가르데 셀') : `${speciesOf(f.key).ko} ${f.cm.toFixed(1)}cm${speciesOf(f.key).photo ? ' 📸' : ''}`));
+    for (const f of ui.caught) list.appendChild(el('li', '', f.myth ? `🔮 ${mythById(f.myth).ko} 📸` : f.friend ? `🧸 ${f.ko}` : f.cell ? (f.core ? '🔴 지가르데 코어' : '🟢 지가르데 셀') : `${speciesOf(f.key).ko} ${f.cm.toFixed(1)}cm${speciesOf(f.key).photo ? ' 📸' : ''}`));
     card.appendChild(list);
   }
   const home = el('button', 'lk-res-btn', '🏠 집으로');
@@ -1554,6 +1756,7 @@ function draw(now) {
   drawWaterFx(ctx, now, ui.reduce, ui.lite, v.x0, v.x1, ui.wx, ui.place);
   const g = ui.gclock;
   const st = ui.st;
+  if (ui.myth) drawMythUnder(ctx, now); // 🔮 (v484)
   // 물속 그림자 (기다리는 동안)
   if (st === 'wait' || st === 'nibble' || st === 'bite' || st === 'cast') {
     const hx = ui.float ? ui.float.x : 0;
@@ -1567,7 +1770,7 @@ function draw(now) {
     });
   }
   // 걸린 물고기
-  if (ui.fish && (st === 'fight' || st === 'net' || st === 'scoop' || st === 'bite')) {
+  if (ui.fish && !ui.myth && (st === 'fight' || st === 'net' || st === 'scoop' || st === 'bite')) {
     const goal = st === 'net' || st === 'scoop' ? ui.netPos : null;
     ui.netPosDraw = goal === null ? FIGHT.netM : (ui.netPosDraw === undefined ? FIGHT.netM : ui.netPosDraw + (goal - ui.netPosDraw) * 0.08);
     let { x, y } = st === 'bite' ? { x: ui.float.x, y: hookY() } : fishXY();
@@ -1595,20 +1798,22 @@ function draw(now) {
   if (ui.me) ctx.drawImage(ui.me, ME.x, ME.y, ME.w, ME.h);
   if (ui.pal) ctx.drawImage(ui.pal, PAL.x, PAL.y - Math.sin(jump * Math.PI) * 22 + Math.sin(now / 600) * 1.5, PAL.s, PAL.s);
   // 뜰채
-  if (st === 'net' || st === 'scoop') drawNet(ctx, HAND.x + 10, HAND.y + 10, st === 'scoop' ? Math.max(0, 1 - (g - ui.scoopAt) / 900) : 0.75);
+  if (!ui.myth && (st === 'net' || st === 'scoop')) drawNet(ctx, HAND.x + 10, HAND.y + 10, st === 'scoop' ? Math.max(0, 1 - (g - ui.scoopAt) / 900) : 0.75);
   // 낚싯대 · 줄 · 찌
   const f = ui.float;
+  const mythLine = !!ui.myth && !ui.fish.greet && (st === 'fight' || st === 'net' || (st === 'scoop' && g - ui.scoopAt < 500)); // 🔮 물 위로 올라오면 줄을 놓는다
+  const lined = ui.myth ? mythLine : st === 'fight' || st === 'net' || st === 'scoop';
   let target = { x: 600, y: WATER_Y };
   let ten = 15;
   if (f && f.fly) {
     const k = Math.min(1, (now - f.fly.at) / f.fly.dur);
     target = { x: HAND.x + 170 + (f.fly.tx - HAND.x - 170) * k, y: 24 + (WATER_Y - 24) * k - Math.sin(k * Math.PI) * 120 };
   } else if (f && (st === 'wait' || st === 'nibble' || st === 'bite')) target = { x: f.x, y: WATER_Y };
-  else if (st === 'fight' || st === 'net' || st === 'scoop') { target = fishXY(); ten = ui.fs ? ui.fs.ten : 30; }
+  else if (mythLine) { target = ui.myth.mouth || fishXY(); ten = st === 'fight' && ui.fs ? ui.fs.ten : 40; } else if (!ui.myth && (st === 'fight' || st === 'net' || st === 'scoop')) { target = fishXY(); ten = ui.fs ? ui.fs.ten : 30; }
   const tip = drawRod(ctx, HAND.x, HAND.y, target.x, target.y, st === 'fight' ? ten / 100 : 0.05, rodColor());
-  if (f || st === 'fight' || st === 'net' || st === 'scoop') {
-    if (st === 'fight' || st === 'net' || st === 'scoop') {
-      drawLine(ctx, tip.x, tip.y, target.x - 10, target.y, ten);
+  if ((f && !(ui.myth && (st === 'scoop' || st === 'result'))) || lined) {
+    if (lined) {
+      drawLine(ctx, tip.x, tip.y, target.x - (ui.myth ? 0 : 10), target.y, ten);
     } else {
       drawLine(ctx, tip.x, tip.y, target.x, target.y - 30, 15);
       if (!f.fly) {
@@ -1637,5 +1842,5 @@ function draw(now) {
     fill.style.strokeDasharray = `${(k * 301.6).toFixed(1)} 400`;
     fill.setAttribute('class', `lk-g-fill${k > 0.85 ? ' is-red' : k > 0.6 ? ' is-amber' : ''}${ui.fs.surge > 0 ? ' is-surge' : ''}`);
     q$('.lk-dist').textContent = `남은 거리 ${Math.max(0, ui.fs.dist - FIGHT.netM).toFixed(1)}m`;
-  } else if (st === 'net') q$('.lk-dist').textContent = `뜰채까지 ${Math.max(0, ui.netPosDraw).toFixed(1)}m`;
+  } else if (st === 'net' && !ui.myth) q$('.lk-dist').textContent = `뜰채까지 ${Math.max(0, ui.netPosDraw).toFixed(1)}m`;
 }

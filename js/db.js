@@ -49,7 +49,7 @@ import { copyJourney, mergeJourney } from './journey.js'; // 🎒 포켓몬 대�
 import { pickGhost, readGhosts, writeGhosts, addGhosts, dropGhost } from './ghosts.js'; // 👻 되살린 백업의 영상 자리 (v361 — 순수·localStorage, import 없음)
 import { knownOf, mergeKnown, seenOf, mergeSeen, gMissOf, mergeGMiss, diagOf, mergeDiag, giftOf, mergeGift, videoSeenOf, mergeVideoSeen } from './grammar.js'; // 📝 영어 문법 기록 (v348 — 순수, korean·korwords만 import · v350 🎬 낸 영상 문제)
 const DB_NAME = 'shincoach';
-const DB_VERSION = 10; // v483 10 — 옛 v482 창이 🌀 태풍 섬 기록(isle의 t_ 자리·조개·일)을 지우지 못하게 · v482 9 — 옛 v481 창이 🧸 만난 친구(fishing.pals)를 지우지 못하게 · v429 5 — 옛 창이 음악 잡기 장부를 지우지 못하게 · v471 6 — 옛 v470 창이 🍱 보관함·📖 요리책의 새 재료·요리를 지우지 못하게(Codex 325 P2 · 아버님 12-21 「판 번호 올리기」) · v477 7 — 옛 v476 창이 🎯 대물 받은 날(fishing.bigDay)을 지워 같은 날 또 받지 못하게(Codex 346 P2-2 · 아버님 12-22 「그래 진행해」) · v480 8 — 옛 v479 창이 12개 넘게 보관한 🍱 요리를 잘라 버리지 못하게 · 판 번호만 · 스토어 변화 없음(옛 창은 onversionchange로 닫힘)
+const DB_VERSION = 11; // v484 11 — 옛 v483 창이 🔮 만난 신비한 생물(fishing.myths)을 지워 같은 날 또 받지 못하게 · v483 10 — 옛 v482 창이 🌀 태풍 섬 기록(isle의 t_ 자리·조개·일)을 지우지 못하게 · v482 9 — 옛 v481 창이 🧸 만난 친구(fishing.pals)를 지우지 못하게 · v429 5 — 옛 창이 음악 잡기 장부를 지우지 못하게 · v471 6 — 옛 v470 창이 🍱 보관함·📖 요리책의 새 재료·요리를 지우지 못하게(Codex 325 P2 · 아버님 12-21 「판 번호 올리기」) · v477 7 — 옛 v476 창이 🎯 대물 받은 날(fishing.bigDay)을 지워 같은 날 또 받지 못하게(Codex 346 P2-2 · 아버님 12-22 「그래 진행해」) · v480 8 — 옛 v479 창이 12개 넘게 보관한 🍱 요리를 잘라 버리지 못하게 · 판 번호만 · 스토어 변화 없음(옛 창은 onversionchange로 닫힘)
 
 // 학습 기록 스토어 (v2에서 추가)
 //  sentenceStats: 문장별 누적 { key: "<itemId>|<start×10>", itemId, start, en, ko, plays, listens, done, seconds,
@@ -582,6 +582,8 @@ const DAILY_SUMS = ['seconds', 'speakAttempts', 'speakPass', 'puzzles', 'puzzleS
   'fishAgainQ',
   //   ⚡ 챔질 수 · 그 가운데 빠른 챔질 · 🥅 뜰채에서 써서 두 번 틀려 넘어간 수 · 🎯 오늘의 대물을 낚았나(0·1) (v477 — 📤 usage에만)
   'fishHookN', 'fishHookFast', 'fishNetFree', 'fishBig',
+  //   🔮 신비한 생물을 만났나(0·1 · v484 — 📤 usage에만)
+  'fishMyth',
   // 🎟️ 아쿠아리움 손님 맞이 (2026-11-08 v401, aquatour.js) — 맞이한 무리 · 받은 💰(📊 장부 💰까지) · 🎟️ 매표 낸·맞힌 · 해설 과목마다(🐟 수조 물고기 수학은 수학 칸 안의 몫) · 2·3단계 · 📊 장부 질문
   'aqGroups', 'aqCoins', 'aqPayQ', 'aqPayOk', 'aqFmQ', 'aqFmOk', 'aqBookQ', 'aqBookOk', 'aqMathQ', 'aqMathOk', 'aqEnQ', 'aqEnOk', 'aqKorQ', 'aqKorOk', 'aqNsQ', 'aqNsOk', 'aqLv2Q', 'aqLv2Ok', 'aqLv3Q', 'aqLv3Ok',
   //   과목마다 그날 차례 줄에서 넘긴 자리(단계가 낮아 버린 문제까지 — 다시 열면 그 뒤부터 · Codex 203차 · 📤엔 안 씀)

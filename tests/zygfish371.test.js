@@ -179,7 +179,7 @@ test('🎣 화면 잇기 — 입질 때만 굴림 · 셀이면 그림·결과 �
   assert.ok(kc.indexOf('showCell(r)') > kc.indexOf("if (fate === 'gone')"), '넣은 뒤에만 「낚았다」');
   assert.ok(kc.includes("ui.caught.push(r.found === 'core' ? { ...f, core: true } : f);"), '날 끝 목록에 코어/셀 (Codex 175차)');
   assert.ok(v.includes("f.cell ? '🎒 큐브에 못 넣었어요' : '📖 도감에 못 적었어요'"));
-  assert.ok(v.includes("for (const f of ui.caught) list.appendChild(el('li', '', f.friend ? `🧸 ${f.ko}` : f.cell ? (f.core ? '🔴 지가르데 코어' : '🟢 지가르데 셀') :"));
+  assert.ok(v.includes("for (const f of ui.caught) list.appendChild(el('li', '', f.myth ? `🔮 ${mythById(f.myth).ko} 📸` : f.friend ? `🧸 ${f.ko}` : f.cell ? (f.core ? '🔴 지가르데 코어' : '🟢 지가르데 셀') :"));
   assert.ok(v.includes('if (ui.fish.cell) drawCell(ctx, x, y, L * 0.8,'), '걸린 셀 그림');
   const sc = v.slice(v.indexOf('function showCell(r) {'), v.indexOf('function cellGone() {'));
   assert.ok(sc.includes('`🟢 지가르데 셀을 낚았어요! 큐브에 셀 ${r.cells}개`'));

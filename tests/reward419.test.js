@@ -138,7 +138,7 @@ test('🥅 netGain (Codex 222차 P2-3) — 못 푼 수학이 남았으면 수학
   assert.equal(netGain(null, { again: null }), false);
   assert.equal(NET_MATH_FIRST, '🔢 수학을 맞혀야 뜰채가 다가와요');
   const fv = src('js/fishview.js');
-  assert.match(fv, /const ok = await ask\('net'\);[\s\S]{0,400}let gain = netGain\(ok, ui\.owe\);[\s\S]{0,700}if \(ok && ui\.owe\) toast\(NET_MATH_FIRST, \d+\);\n\s+if \(ok === null && ui\.owe\) ui\.owe = null;\n\s+ui\.netLeft = netAnswer\(ui\.netLeft, gain\);/);
+  assert.match(fv, /const ok = await ask\('net', ui\.myth \? mythSay\(\)\.netHead : ''\);[\s\S]{0,400}let gain = netGain\(ok, ui\.owe\);[\s\S]{0,700}if \(ok && ui\.owe\) toast\(ui\.myth \? '🔢 수학을 맞혀야 더 다가와요' : NET_MATH_FIRST, \d+\);\n\s+if \(ok === null && ui\.owe\) ui\.owe = null;\n\s+ui\.netLeft = netAnswer\(ui\.netLeft, gain\);/);
 });
 
 // ───────────── 🚚 이사 대작전 ─────────────

@@ -294,13 +294,13 @@ test('🔌 화면 잇기 — 밑밥·바늘 걸기 문제 없음 · 밑밥은 ch
   assert.doesNotMatch(fv, /ask\('chum'\)/);
   assert.doesNotMatch(fv, /ask\('hook'\)/);
   assert.doesNotMatch(fv, /chumLeft|hookq/);
-  assert.equal((fv.match(/await ask\('/g) || []).length, 3, '① 던지기 · ④ 사투 · ⑤ 뜰채만');
+  assert.equal((fv.match(/await ask\('/g) || []).length, 4, '① 던지기 · ④ 사투 · ⑤ 뜰채 · 🔮 v484 줄 없이 다가오는 만남(사투 대신)');
   assert.match(fv, /ui\.chum = chumOf\(ok !== false, ui\.spot\);/);
   const body = (name) => { const i = fv.indexOf(`function ${name}(`); assert.ok(i >= 0, name); return fv.slice(i, fv.indexOf('\n}\n', i)); };
-  assert.match(body('hookSet'), /const deep = hookDeep\(ui\.gclock - ui\.biteAt\);\n\s+try \{ ui\.host\.onHook && ui\.host\.onHook\(deep\); \}/);
+  assert.match(body('hookSet'), /const deep = !!ui\.myth \|\| hookDeep\(ui\.gclock - ui\.biteAt\);[^\n]*\n\s+try \{ if \(!ui\.myth && ui\.host\.onHook\) ui\.host\.onHook\(deep\); \}/);
   assert.match(body('hookSet'), /ui\.fs = fightStart\(ui\.fish, ui\.spot\.m, deep\);/);
   assert.match(body('bite'), /ui\.biteAt = ui\.gclock;/);
-  assert.match(body('chumStep'), /if \(ui\.chum > 0\) \{\n\s+for \(let i = 0; i < ui\.chum; i\+\+\) addShadow\(true\);/);
+  assert.match(body('chumGo'), /if \(ui\.chum > 0\) \{\n\s+for \(let i = 0; i < ui\.chum; i\+\+\) addShadow\(true\);/);
   assert.doesNotMatch(body('chumStep'), /ask\(/);
   assert.match(body('netStep'), /let gain = netGain\(ok, ui\.owe\);\n[^\n]*\n\s+const freed = netFree\(ui\.owe\);\n\s+if \(freed\) \{\n\s+ui\.owe = null;\n\s+gain = true;\n\s+try \{ ui\.host\.onNetFree && ui\.host\.onNetFree\(\); \}/);
   assert.match(body('netStep'), /if \(!ok && !freed\) \{ splash\(/, '넘어갈 때는 「버텨요」 대신 풀이 한 줄');
