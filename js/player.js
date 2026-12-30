@@ -1,5 +1,5 @@
 // 플레이어 화면: 문장 단위 이동 / 반복 / 속도 / 이중 자막 / 섀도잉 / 단어 하이라이트 / 이어보기
-import { getItem, getVideoBlob, updateItem, listDaily, listVocabViews, updateVocabReview, markVocabMatched, listEssays, markEssayRead, markEssaySaid, syncCoachFixes, getMath } from './db.js';
+import { getItem, getVideoBlob, updateItem, listDaily, listVocabViews, updateVocabReview, markVocabMatched, listEssays, markEssayRead, markEssaySaid, syncCoachFixes, getMath, applyDailyDelta } from './db.js';
 import {
   parseSubtitle, mergeSubtitles, mergeIntoSentences,
   wordTimings, findCueIndex,
@@ -56,6 +56,9 @@ import { addCell } from './zygview.js'; // 🟢 지가르데 셀 — 에세이·
 import { getAllSentenceStats, listItems, sentenceKey } from './db.js'; // 🎬 끝낸 문장·영상 이름 (v350 — 쪽지에 끼울 영상 문제를 고를 때)
 // 📝 영어 영상 시험 창 (v430) — 플레이어 위를 다 덮는 불투명 창 · 판·채점·보상·🎯 잡기는 그쪽 (이 파일은 열기·🔊 장면 소리·접기만)
 import { openEnTest, closeEnTest } from './entestview.js';
+import { openFilm, closeFilm } from './filmview.js';
+import { filmOpen, filmRecFor, filmLines, filmWords, wroteOn } from './film.js';
+import { filmDraft, filmFinish, filmMap } from './xp.js';
 // 📍 열 때 이어 볼 자리 — 저장 자리가 끝낸 문장보다 뒤처지면 하던 곳에서 (v474)
 import { resumeStart } from './resumespot.js';
 // ⏳ 남은 시간 · 홈에서 이어 간 영어 배틀도 영어 시간으로 (Codex 43차 #7) — 마지막 import 줄 끝에는 주석을 달지 않는다(player.logic 테스트가 import를 줄 끝 ';'로 걸러 낸다)
@@ -131,6 +134,9 @@ const state = {
   grammarPending: false, // 📝 다음 문장으로 넘어갈 때 열 문법 쪽지가 걸려 있는지 (v349 — 🔁·🔤와 같은 방식)
   grammarOpen: false,  // 📝 문법 쪽지를 받는 중이거나 열려 있음 (키보드·이동 무시) — 🔤 철자 쪽지도 같은 깃발 (v356)
   spellPending: false, // 🔤 걸어 둔 쪽지가 철자 쪽지인지 (grammarPending과 함께 · maybeGrammar가 정한다, v356)
+  filmPending: false,  // 🎬 다음 문장으로 넘어갈 때 열 영화 감상문 초대 (v485 — 이 영상을 방금 다 공부했다)
+  filmAsked: false,    // 🎬 이 영상은 열 때 이미 다 공부했거나 초대를 했다 — 다시 묻지 않는다 (영상 목록의 단추로)
+  filmOpen: false,     // 🎬 감상문 창이 떠 있음 (시험 창과 같다 — 키보드·이동·문장 학습 시간·재생 고리 무시 · 플레이어는 inert)
   testOpen: false,     // 📝 영상 시험 창이 떠 있음 (v430 — 키보드·이동·문장 학습 시간 무시 · 플레이어는 inert)
   parentMode: false,  // 👨‍👩‍👦 부모 모드(그냥 보기): 학습 장치(반복·듣기 먼저·따라 말하기·퍼즐)와 기록·XP 없이 끝까지 이어서 재생. 저장하지 않음 → 앱을 다시 열면 꺼짐
   raf: null,
@@ -240,6 +246,7 @@ export function initPlayer(ctx) {
     if (!state.open || state.parentMode) return;
     if (state.practiceOpen) return; // ⚙ 연습(퍼즐·복습·배틀·잡기)은 기록하지 않는다 (Codex #9)
     if (state.testOpen) return; // 📝 영상 시험(v430) — 🔊 장면은 그 문장 공부가 아니다(문장 초를 쌓지 않는다 · 원고 시각으로 튼 장면은 자막 문장도 아니다)
+    if (state.filmOpen) return; // 🎬 장면을 찾느라 튼 것은 문장 공부가 아니다 (v485)
     // 퍼즐·복습·배틀이 들려주는 문장은 화면의 현재 문장이 아니므로 그 문장에 시간을 쌓는다
     const cue = state.puzzleCue || state.cues[state.idx];
     if (cue && (!video.paused || state.speakRun || state.puzzleCue)) track.tick(cue, 1);
@@ -954,6 +961,7 @@ function maybeEssay() {
   if (state.parentMode || state.essaySuggested || state.essayPending || state.essayOpen) return;
   if (!settings.essayMinutes) return;                  // ⚙에서 끔
   if (track.essayDoneToday()) return;
+  if (state.filmPending || wroteOn(filmMap(), track.dailyDate())) return; // 🎬 영화 감상문을 쓴 날은 쉰다 — 하루에 글쓰기를 두 번 시키지 않는다 (v485 아버님 「추천대로」)
   if (track.todaySeconds() < settings.essayMinutes * 60) return;
   if (!essayPrompts().length) return;
   state.essaySuggested = true;
@@ -1115,7 +1123,7 @@ function essaySayStone(key, entry) {
     if (!list.some((x) => x.key === key) && list.length < 6) list.push({ key, entry });
     return null;
   };
-  return receiveEssaySayStone(track.dailyDate(), key, ESSAY_SAY_STONE.maxPerDay, entry).then((r) => {
+  return receiveEssaySayStone((state.open && track.dailyDate()) || track.todayKey(), key, ESSAY_SAY_STONE.maxPerDay, entry).then((r) => {
     if (r && r.daily) track.adoptDaily(r.daily);
     if (r && r.ok) return `${STONE_ENGLISH.emoji} ${STONE_ENGLISH.ko} +1`;
     return r && r.why === 'save' ? failed() : '';
@@ -1170,6 +1178,95 @@ function startCoachFix(entries, then) {
   });
 }
 
+// ───────────────────── 🎬 영화 감상문 (v485) ─────────────────────
+
+/** 지금 이 영상을 다 공부했나 — 영상 목록(entest.openMapOf)과 같은 셈: 지금 문장 가운데 한 문장 */
+function filmReady() {
+  const keys = new Set();
+  let n = 0;
+  for (const c of state.cues) {
+    const k = Math.round(c.start * 10);
+    if (keys.has(k)) continue;
+    keys.add(k);
+    const r = track.statFor(c);
+    if (r && r.done) n += 1;
+  }
+  return filmOpen(n, keys.size);
+}
+
+/** 문장을 끝낼 때마다 — 이 영상을 방금 다 공부했으면 다음 전환에 초대 (열 때 이미 다 공부한 영상·쓰던 영화는 안 묻는다) */
+function maybeFilm() {
+  if (state.filmAsked || state.parentMode || state.practiceOpen || !filmReady()) return;
+  state.filmAsked = true;
+  if (filmRecFor(filmMap(), state.item.title)) return;
+  state.filmPending = true;
+  if (state.essayPending) { state.essayPending = false; state.essaySuggested = false; } // 「나중에」를 고르면 에세이는 다음 문장에서 다시 걸린다
+}
+
+/** 마지막 문장에서 앞선 것(로켓단·배틀·쪽지·퍼즐)을 끝낸 바로 뒤에 — 다시 열면 이미 다 공부한 영상이라 묻지 않는다 (Codex 358 P2) */
+function lastFilm() {
+  if (state.filmPending) startFilm(true, null);
+}
+
+function setFilmOpen(on) {
+  state.filmOpen = !!on;
+  const view = $('view-player');
+  if (view) view.inert = !!on;
+}
+
+/**
+ * 🎬 감상문 창 — invite면 초대부터(방금 다 공부함), 아니면 영상 목록의 「🎬 감상문」으로 들어온 것(닫으면 목록으로)
+ * cont = 닫은 뒤 이어 갈 것 (보던 문장 다음으로)
+ */
+function startFilm(invite, cont) {
+  state.filmPending = false;
+  const item = state.item;
+  if (!state.open || !item || state.filmOpen) return;
+  if (state.parentMode && invite) { if (cont) cont(); return; } // 걸린 뒤 그냥 보기를 켰다 — 묻지 않고 넘어간다
+  if (state.parentMode) { showPlayerMessage('👀 그냥 보기 중에는 감상문이 쉬어요 — ⚙에서 그냥 보기를 끄면 쓸 수 있어요', 4000); return; }
+  const rec = filmRecFor(filmMap(), item.title);
+  if (rec && rec.at) { if (cont) cont(); return; }
+  cancelShadowWait();
+  hidePlayerMessage();
+  if (!video.paused) video.pause();
+  const spot = rememberSpot();
+  state.openSeek = null; // 장면을 찾느라 옮기는 것을 「열 때 자리」 확인이 되돌리지 않게 (닫을 때 restoreSpot이 다시 둔다)
+  setFilmOpen(true);
+  let saving = Promise.resolve();
+  const fav = state.cues.find((c) => { const r = track.statFor(c); return !!(r && r.fav); }); // 💖 고른 문장의 장면부터 — 없으면 가운데쯤
+  const opened = openFilm({
+    title: item.title, rec, thumb: item.thumb || '', video, invite,
+    startTime: fav ? (fav.start + fav.end) / 2 : (Number.isFinite(video.duration) ? video.duration * 0.5 : 0),
+    words: filmWords(state.vocabViews, state.cues.map((c) => c.en)),
+    known: state.vocab ? state.vocab.known : new Set(),
+    draft: (a) => { saving = filmDraft(a).catch(() => {}); },
+    finish: async ({ title, s, t, res }) => {
+      // 글을 먼저 하루 기록에(📮·📤·아빠 교정이 여기를 본다), 그다음 다 쓴 기록 + 💰·🔶 — 사이에 꺼지면 다시 눌러 같은 글로 이어진다
+      const day = track.todayKey(); // 완성한 오늘 — 창을 연 채 자정을 넘기면 dailyDate는 아직 어제다 (Codex 358·359 P2)
+      track.adoptDaily(await applyDailyDelta(day, { essays: filmLines(title, s, res) }));
+      const r = await filmFinish({ title, s, t, f: res.map((x) => x.fixed), day });
+      if (r.ok) { updateLevelChip(); pulseChip('coin-chip'); }
+      return r;
+    },
+    onClose: ({ later, done }) => {
+      setFilmOpen(false);
+      if (!state.open || state.item !== item) return;
+      restoreSpot(spot);
+      if (!invite) { saving.then(() => { if (state.open && state.item === item) closePlayer(); }); return; } // 영상 목록에서 왔으면 목록으로
+      if (cont) cont();
+      if (later) showPlayerMessage('🎬 괜찮아요! 영상 목록의 「감상문」 단추로 언제든 쓸 수 있어요', 5000);
+      else if (!done) showPlayerMessage('🎬 쓴 데까지 남겨 뒀어요 — 영상 목록에서 이어 쓸 수 있어요', 5000);
+    },
+  });
+  if (!opened) { setFilmOpen(false); restoreSpot(spot); if (cont) cont(); }
+}
+
+/** 🎬 내 영화관에서 고친 글 읽기 (영상을 열지 않은 채) — 아빠 교정과 같은 창·같은 보상 · then = 닫은 뒤 */
+export function readFilmFixes(entries, then) {
+  if (state.open || state.essayOpen || !entries.length) return;
+  startCoachFix(entries, () => { releaseMic(); if (then) then(); });
+}
+
 /** ⚙ "지금 에세이 써보기": 시간이 안 찼어도 연습 (기록·보상 없음) */
 function startEssayNow() {
   if (state.essayOpen || state.reviewOpen) return;
@@ -1191,7 +1288,7 @@ function setReviewOpen(on) {
  * 🐾 파트너 칩으로 연 포켓몬 상세·상점(#mon·#shop)도 같다 (Codex 328 P2 — shop.isShopOpen이 둘 다 본다)
  */
 function overlayOpen() {
-  if (state.puzzleCue || state.catchOpen || state.battleOpen || state.reviewOpen || state.essayOpen || state.matchOpen || state.grammarOpen || state.testOpen || state.rocketOpen) return true;
+  if (state.puzzleCue || state.catchOpen || state.battleOpen || state.reviewOpen || state.essayOpen || state.matchOpen || state.grammarOpen || state.testOpen || state.filmOpen || state.rocketOpen) return true;
   if (isShopOpen()) return true;
   const tu = $('timeup');
   return !!(tu && !tu.hidden);
@@ -1974,6 +2071,7 @@ function markDone(cue) {
     awardCoins(COIN.done);
     maybeBattle(after); // ⚔️ 아주 가끔 트레이너가 걸어옴 (다음 문장으로 넘어갈 때 열림)
     maybeRocketEn(after); // 🚀 문장을 연달아 끝내면 로켓단이 탐을 낸다 (다음 문장으로 넘어갈 때 열림)
+    maybeFilm();        // 🎬 이 영상을 다 공부했으면 감상문 초대 (에세이보다 먼저 본다 — 함께 걸리지 않게, v485)
     maybeEssay();       // ✍️ 오늘 공부 시간을 채웠으면 에세이 (다음 문장으로 넘어갈 때 열림)
     maybeGrammar(after); // 📝 그날 8문장 → 첫 쪽지, 그 뒤 15문장마다 · 하루 3장 (다음 문장으로 넘어갈 때 열림, v349)
     // 🔁 복습은 저절로 걸지 않는다 — 윗줄 단추 (v472)
@@ -2111,6 +2209,8 @@ function renderVocab() {
 
 function onVisibilityChange() {
   if (state.open && !document.hidden) { ensureStreakDate(); updateGoalChip(); }
+  // 🎬 내 영화관에서 고친 글을 읽던 중(영상 없이) — 화면이 꺼지면 듣기를 거둔다 (v485)
+  if (!state.open && document.hidden && state.essayOpen && state.sentenceSpeakStop) { state.sentenceSpeakStop('hidden'); releaseMic(); }
   if (!state.open || !document.hidden) return;
   const wasShadowWaiting = !!state.shadowTimer || !!state.speakRun;
   track.flush();
@@ -2172,6 +2272,8 @@ export async function openPlayer(id, opts = {}) {
   state.grammarOpen = false;
   state.essayPending = false;
   state.essaySuggested = false;
+  state.filmPending = false;
+  state.filmAsked = true; // 자막이 영상 길이에 맞춰진 뒤(onMeta) 정한다
   state.coachFixDone = false;
   state.battlePending = null;
   state.battleLastCue = null;
@@ -2224,12 +2326,13 @@ export async function openPlayer(id, opts = {}) {
     // 📊에서 문장을 눌러 온 것은 그 문장 그대로 · 옮겼으면 📤 영어 줄 「📍 하던 곳으로 옮겨 엶」(얼마나 자주 뒤처지는지 본다)
     if (spot.moved && typeof opts.startTime !== 'number') {
       track.markResumeMove();
-      if (!opts.test) showPlayerMessage('📍 하던 곳부터 이어요', 4000); // 열자마자 뜨는 창(선물·편지)에 가려 못 볼 수 있어 조금 길게
+      if (!opts.test && !opts.film) showPlayerMessage('📍 하던 곳부터 이어요', 4000); // 열자마자 뜨는 창(선물·편지)에 가려 못 볼 수 있어 조금 길게
     }
     state.openSeek = state.cues[startIdx] ? { idx: startIdx, t: state.cues[startIdx].start, tries: 0 } : null; // 📍 열 때 옮긴 자리 — 영상이 닿았나 본다 (v474 · fixOpenSeek)
     goTo(startIdx, { play: false });
     // 📝 영어 목록 「📝 시험」으로 들어왔다 (v430) — 메타데이터 뒤(🔊 장면을 틀 수 있게) 바로 시험 창
     if (opts.test) startTestNow();
+    state.filmAsked = filmReady(); // 🎬 이미 다 공부한 영상은 묻지 않는다 — 영상 목록에 단추만 (v485)
     // 🔤 단어 문항을 만들려면 본 단어 기록이 필요하다 — 읽고 나서 복습을 제안
     const myItem = state.item;
     // 👨‍👩‍👦 아빠 교정은 받아만 둔다 — 보여 주기는 그날 에세이를 다 쓴 바로 뒤에 한 문장(v336 · maybeCoachFix)
@@ -2238,6 +2341,7 @@ export async function openPlayer(id, opts = {}) {
       if (!(state.open && state.item === myItem)) return;
       // 🔁 저절로 열지 않고 윗줄 단추만 (v472) — 📝 시험으로 들어와도 단추는 그린다(시험 창이 떠 있는 동안은 overlayOpen이 막고, 닫은 뒤엔 쓸 수 있게 · Codex 327 P2)
       updateReviewChip();
+      if (opts.film) { startFilm(false, null); return; } // 🎬 본 낱말을 읽은 뒤에 (v485)
       if (opts.test) return; // 📝 시험으로 들어왔다 — 복습 회차는 바로 열지 않는다 (v430)
       // 🔁 "오늘의 복습"으로 들어온 것 — 아이가 직접 고른 것이므로 바로 연다
       if (opts.review) startReviewNow(true);
@@ -2274,6 +2378,9 @@ function closeMedia() {
   closeGrammarNote(); // 📝 쪽지도 그냥 접는다 (저장·보상 없음 — 끝낸 게 아니다, v349)
   closeSpellNote(); // 🔤 철자 쪽지도 (v356)
   closeEnTest(); // 📝 영상 시험 창도 그냥 접는다 (판 도중이면 결과·보상 없음 — 끝낸 게 아니다, v430)
+  closeFilm(); // 🎬 감상문도 접는다 — 쓰던 글은 저장된다 (v485)
+  setFilmOpen(false);
+  state.filmPending = false;
   setReviewOpen(false);
   setMatchOpen(false);
   setGrammarOpen(false);
@@ -2384,7 +2491,7 @@ function goTo(i, { play = true, force = false } = {}) {
   // 📝 문법 쪽지를 받거나 푸는 중에도 (v349 — [계속하기 ▶]가 가려던 문장으로 데려간다)
   if (!force && state.grammarOpen) return;
   // 📝 영상 시험 창이 떠 있는 동안에도 (v430 — 창을 닫으면 보던 자리로)
-  if (!force && state.testOpen) return;
+  if (!force && (state.testOpen || state.filmOpen)) return;
   // 🚀 로켓단이 걸려 있으면 앞으로 넘어가기 전에 먼저 (배틀보다 먼저 — 따라 말하기 흐름은 이 goTo를 탄다)
   if (!force && i > state.idx && state.rocketPending) {
     startRocketEn(() => goTo(i, { play, force: true }));
@@ -2403,6 +2510,11 @@ function goTo(i, { play = true, force = false } = {}) {
   // 🧩 앞으로 넘어갈 때 N문장이 차 있으면 먼저 퍼즐 → 끝나면 이 이동을 이어감 (퍼즐이 열리면서 모아둔 문장은 비워짐)
   if (!force && i > state.idx && puzzleReady()) {
     startPuzzle(() => goTo(i, { play }));
+    return;
+  }
+  // 🎬 영화 감상문 초대 (v485 — 에세이와 함께 걸리지 않는다)
+  if (!force && i > state.idx && state.filmPending) {
+    startFilm(true, () => goTo(i, { play, force: true }));
     return;
   }
   // ✍️ 에세이가 걸려 있으면 (배틀·퍼즐 다음 순서로) 넘어가기 전에
@@ -2527,6 +2639,7 @@ function stopLoop() {
 }
 
 function onTick() {
+  if (state.filmOpen) return; // 🎬 장면을 찾는 중 (v485)
   if (state.seeking) return; // 탐색 완료 전에는 시간이 신뢰할 수 없음
   const t = video.currentTime;
   // 🎯 단어 하나만 다시 듣는 중: 그 끝에서 멈추기만 하고 문장 상태는 건드리지 않음
@@ -2609,6 +2722,7 @@ function rebuildCues() {
 /** video.currentTime 기준으로 현재 문장 인덱스를 맞춘다. 바뀌었으면 true */
 function syncToTime() {
   if (state.wordPlayUntil) return false; // 🎯 단어 하나 다시 듣는 중 — 지금 문장은 그대로 · 열 때 자리 확인도 남겨 두고 다 들은 뒤에 (v474 · Codex 334 P2)
+  if (state.filmOpen) return false; // 🎬 장면을 찾는 중 — 지금 문장은 그대로 (v485)
   if (fixOpenSeek()) return true; // 📍 열 때 옮긴 자리에 못 닿은 채 재생됐다 — 첫 문장으로 맞추지 않고 다시 옮긴다 (v474)
   if (state.puzzleCue) return false; // 퍼즐의 다시 듣기로 탐색한 것 → 현재 문장은 그대로
   const t = video.currentTime;
@@ -2630,6 +2744,7 @@ function onVideoEnded() {
   updatePlayIcon();
   stopLoop();
   releaseWakeLock();
+  if (state.filmOpen) return; // 🎬 (v485)
   if (state.puzzleCue) { endPuzzlePlayback(); return; } // 퍼즐 다시 듣기가 영상 끝까지 간 경우
   // rAF가 마지막 문장 끝을 놓친 경우: 남은 반복/섀도잉을 여기서 처리
   const cue = state.cues[state.idx];
@@ -2696,10 +2811,11 @@ function onCueEnd() {
   // 마지막 문장이면 멈춤 (배틀·퍼즐이 걸려 있으면 내고, 끝난 자리에 그대로)
   if (state.idx >= state.cues.length - 1) {
     video.pause();
-    if (state.rocketPending) startRocketEn(() => {}); // 🚀 로켓단이 먼저 (함께 걸린 것은 다음 기회에)
-    else if (state.battlePending) startBattle(() => {});
-    else if (state.grammarPending) startGrammar(null); // 📝 끝났으니 제자리로 돌아오면 된다 (v349)
-    else if (puzzleReady()) startPuzzle(() => {});
+    if (state.rocketPending) startRocketEn(lastFilm); // 🚀 로켓단이 먼저 (함께 걸린 것은 다음 기회에)
+    else if (state.battlePending) startBattle(lastFilm);
+    else if (state.grammarPending) startGrammar(state.filmPending ? lastFilm : null); // 📝 끝났으니 제자리로 돌아오면 된다 (v349)
+    else if (puzzleReady()) startPuzzle(lastFilm);
+    else if (state.filmPending) lastFilm(); // 🎬 (v485)
     else if (state.essayPending) { state.essayPending = false; startEssay(false, null); }
     else if (state.matchPending) startMatch(null); // 🔤 끝났으니 제자리로 돌아오면 된다
     return;
@@ -2723,6 +2839,13 @@ function onCueEnd() {
   if (state.grammarPending) {
     const nextIdx = state.idx + 1;
     startGrammar(() => goTo(nextIdx, { force: true }));
+    return;
+  }
+
+  // 🎬 영화 감상문 초대 (v485)
+  if (state.filmPending && !puzzleReady()) {
+    const nextIdx = state.idx + 1;
+    startFilm(true, () => goTo(nextIdx, { force: true }));
     return;
   }
 
@@ -2836,10 +2959,11 @@ function afterShadowWait() {
   cancelShadowWait();
   if (next === 'repeat') { replayCurrent(); return; }
   if (state.idx >= state.cues.length - 1) { // 마지막 문장: 배틀이 걸려 있으면 배틀, 아니면 퍼즐 (Codex #4)
-    if (state.rocketPending) startRocketEn(() => {}); // 🚀 로켓단이 먼저 — onCueEnd 마지막 문장과 같게 (따라 말하기 길에 빠져 있었다, Codex 43차 #5)
-    else if (state.battlePending) startBattle(() => {});
-    else if (state.grammarPending) startGrammar(null); // 📝 onCueEnd 마지막 문장과 같게 (v349)
-    else if (puzzleReady()) startPuzzle(() => {});
+    if (state.rocketPending) startRocketEn(lastFilm); // 🚀 로켓단이 먼저 — onCueEnd 마지막 문장과 같게 (따라 말하기 길에 빠져 있었다, Codex 43차 #5)
+    else if (state.battlePending) startBattle(lastFilm);
+    else if (state.grammarPending) startGrammar(state.filmPending ? lastFilm : null); // 📝 onCueEnd 마지막 문장과 같게 (v349)
+    else if (puzzleReady()) startPuzzle(lastFilm);
+    else if (state.filmPending) lastFilm(); // 🎬 (v485)
     else if (state.matchPending) startMatch(null); // 🔤 끝났으니 제자리로 돌아오면 된다
     return;
   }
@@ -3606,6 +3730,7 @@ function onKeyDown(e) {
   if ($('view-player').hidden) return;
   if (state.puzzleCue || state.catchOpen || state.battleOpen || state.reviewOpen || state.essayOpen || state.matchOpen || state.grammarOpen) return; // 퍼즐·잡기·배틀·복습·에세이·단어 잇기·📝 쪽지 화면 중에는 플레이어 단축키 무시
   if (state.testOpen) return; // 📝 영상 시험 창(v430)이 떠 있는 동안에도 — Space·←→·Esc가 창 뒤 영상을 움직이지 않게
+  if (state.filmOpen) return; // 🎬 (v485)
   // 버튼·요약·링크에 포커스가 있으면 그 요소의 기본 동작(Space/Enter로 누르기)을 살린다 (Codex #5)
   const tag = e.target && e.target.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A') return;

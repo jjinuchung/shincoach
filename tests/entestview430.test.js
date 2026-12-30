@@ -595,7 +595,7 @@ test('잇기(소스) — 플레이어·영어 목록·창·등록부·셸·CSS',
   const lib = src('js/library.js');
   assert.ok(lib.includes("guardStart('english', () => { openTestNow().catch((err) => console.warn('시험 열기 실패:', err)); });"), '⏳ 잠겼으면 연장권 뒤 계속하기로');
   assert.equal((lib.match(/guardStart\('english', \(\) => \{ open\(\)/g) || []).length, 2, 'timelimit 시험이 못 박은 두 곳 그대로');
-  assert.ok(lib.includes('await openPlayer(item.id, { test: true });'));
+  assert.ok(lib.includes("openWith(item, { test: true }, '시험 준비 중...');") && lib.includes('await openPlayer(item.id, opts);')); // v485 — 📝·🎬가 여는 길 하나를 같이 쓴다
   assert.ok(lib.includes('enterEnList().catch(() => {});') && lib.includes('await loadEnTests().catch(() => null);') && lib.includes('syncEnTests().then((r) => { if (r && r.changed && seq === renderSeq) drawTestBtns(items, records, cards); })'));
   assert.ok(lib.includes('map = openMapOf(items, records, (it) => cueInfoOf(it).count, (it) => cueInfoOf(it).keys, titles);'), '열림 셈');
   assert.ok(src('js/stats.js').includes('const v = { sig, en, count: cueCountOf(item), keys: cueKeysOf(item) };') && src('js/stats.js').includes('if (m && m.sig === sig && m.en === en) return m;'), '📊 진도와 같은 문장 수·지금 문장 열쇠 (자막 글 전체·길이·설정이 같으면 다시 안 나눔 — 📤와 같이 쓰는 stats.cueInfoOf · Codex 236차 #2)');

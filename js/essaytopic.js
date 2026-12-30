@@ -123,7 +123,7 @@ export function praiseLine(hits) {
 }
 
 /** 하루 기록 글 목록에서 쓴 글만 */
-const writtenOf = (d) => (d && Array.isArray(d.essays) ? d.essays : []).filter((e) => e && e.id && e.written);
+const writtenOf = (d) => (d && Array.isArray(d.essays) ? d.essays : []).filter((e) => e && e.id && e.written && !String(e.id).startsWith('movie|')); // 🎬 영화 감상문은 글감이 없다 (v485 · feedback.FILM_ID)
 
 /**
  * 하루 한 줄 (📤 english/날짜.md — 순수) — 쓴 글이 없으면 ''
@@ -131,7 +131,8 @@ const writtenOf = (d) => (d && Array.isArray(d.essays) ? d.essays : []).filter((
  */
 export function topicDayText(d) {
   const list = writtenOf(d);
-  if (!list.length) return '';
+  const film = (d && Array.isArray(d.essays) ? d.essays : []).some((e) => e && e.written && String(e.id).startsWith('movie|')) ? ' · 🎬 영화 감상문 씀' : '';
+  if (!list.length) return film;
   const picked = [];
   for (const e of list) {
     const t = topicById(e.topic);
@@ -143,7 +144,7 @@ export function topicDayText(d) {
   const free = list.filter((e) => !topicById(e.topic)).length;
   const parts = picked.map((p) => `${topicLabel(p.t)}(글감 낱말 쓴 글 ${p.hit})`);
   if (free) parts.push(`글감 안 고름 ${free}`);
-  return ` · ✍️ 에세이 ${list.length} · 💡 ${parts.join(' · ')}`;
+  return ` · ✍️ 에세이 ${list.length} · 💡 ${parts.join(' · ')}${film}`;
 }
 
 /**

@@ -1,5 +1,5 @@
 // 라이브러리 화면: 콘텐츠 가져오기(mp4 + srt) / 목록 / 삭제 / 저장 공간 표시
-import { addItem, listItems, deleteItem, storageEstimate, getAllSentenceStats, getMath } from './db.js';
+import { listEssays, syncCoachFixes, addItem, listItems, deleteItem, storageEstimate, getAllSentenceStats, getMath } from './db.js';
 import { parseSubtitle } from './srt.js';
 import { LOCKED, unlockState, totalsFrom, NEED, needOf, isGift, nextTarget, previewGift, ownedVoucherIds, pendingGifts, fileLabel } from './unlock.js';
 import { giftPoster } from './gift.js';
@@ -8,14 +8,16 @@ import { coins, inventory, buyTicket, initProfile, unlockBase, ensureUnlockBase,
 import { characterUrl, ensureCast, artUrl } from './pokemon.js';
 import { sfx, unlock as unlockAudio } from './sfx.js';
 import { parseSami, isSami, toSrt } from './sami.js';
-import { openPlayer, reviewRoundSize } from './player.js';
+import { openPlayer, reviewRoundSize, readFilmFixes } from './player.js';
+import { filmOpen, filmRecFor, filmBtn, postersOf, posterOf } from './film.js'; // 🎬 영화 감상문 (v485 — 순수)
+import { openCinema, closeFilm } from './filmview.js'; // 🎬 내 영화관 (v485)
 import { guardStart } from './timeup.js'; // ⏳ 하루 시간 제한 — 영상을 **새로 여는** 자리만 막는다
 import { showLoading, hideLoading } from './app.js';
 import { pickDueItem, reviewable } from './review.js';
 import { todayKey } from './track.js';
 import { openMapOf } from './entest.js'; // 📝 영상 시험 열림(지금 문장 열쇠로 거른 「한 문장」 95%) — 순수 (v430)
 import { loadEnTests, syncEnTests, enTestsNow } from './entestsync.js'; // 📝 영상 시험 원고 — 이 기기 사본·비공개 저장소 받기 (v430 · 화면 없음)
-import { enTestMap } from './xp.js'; // 📝 영상마다 넘은 단계 (v430 — 단추 글에 지금 단계 이름)
+import { enTestMap, filmMap } from './xp.js'; // 📝 영상마다 넘은 단계 (v430 — 단추 글에 지금 단계 이름)
 import { cueInfoOf } from './stats.js'; // 📝 영상 문장 수·지금 문장 열쇠 — 📊 진도와 같은 셈 · 영상마다 기억(📤와 같이 씀) (v430)
 import { testCardsOf, enterEnList, drawEnCatch } from './entestview.js'; // 📝 카드 「📝 시험」 단추 · 🎯 영어 포켓몬 잡기 단추·장부 정리 (v430)
 
@@ -410,6 +412,7 @@ export async function refreshList() {
     li.addEventListener('click', async (e) => {
       if (e.target.closest('.library-delete')) return;
       if (e.target.closest('.library-test')) return; // 📝 시험 단추는 따로 (v430)
+      if (e.target.closest('.library-filmbtn')) return; // 🎬 감상문 단추도 (v485)
       // 깨진 영상은 열 수 없다 — 열려고 하면 플레이어까지 같은 오류로 죽는다
       if (item.broken) {
         alert('이 영상은 저장이 깨져서 열 수 없어요.\n🗑로 지운 다음 다시 가져와 주세요.\n(공부한 기록·코인·포켓몬은 그대로 있어요)');
@@ -446,6 +449,71 @@ export async function refreshList() {
   renderEnTests(items, records, cards, seq).catch(() => {}); // 📝 기다리지 않는다 — 🎟️ 다음 영상 카드가 늦지 않게 (v430)
   await renderNextVideo(items, records, seq);
   updateStorageText();
+  renderFilm(items, records, cards, seq).catch(() => {}); // 🎬 (v485)
+}
+
+// ───────────────────── 🎬 영화 감상문·내 영화관 (v485) ─────────────────────
+
+const FIX_MS = 10 * 60 * 1000;
+let fixAt = 0;
+
+/** 카드의 「🎬 감상문」(다 공부한 영상 — 같은 제목이면 첫 편) · 맨 위 「🎬 내 영화관」(다 쓴 감상문이 있을 때만) */
+async function renderFilm(items, records, cards, seq) {
+  await initProfile().catch(() => {});
+  if (seq !== renderSeq) return;
+  const films = filmMap();
+  const map = openMapOf(items, records, (it) => cueInfoOf(it).count, (it) => cueInfoOf(it).keys);
+  for (const item of items) {
+    const li = cards.get(item.id);
+    const o = Object.prototype.hasOwnProperty.call(map, item.title) ? map[item.title] : null;
+    if (!li || !o || o.id !== item.id) continue;
+    const label = filmBtn(filmOpen(o.done, o.total), filmRecFor(films, item.title));
+    if (!label) continue;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn library-filmbtn';
+    b.textContent = label;
+    b.addEventListener('click', (e) => { e.stopPropagation(); openWith(item, { film: true }, '감상문 준비 중...'); });
+    li.querySelector('.library-info').appendChild(b);
+  }
+  await drawCinemaBtn(films, seq);
+  // 고친 글 받기 — 다 쓴 감상문이 있을 때만 · 10분에 한 번까지 (열쇠가 없으면 그대로)
+  if (seq !== renderSeq || !postersOf(films).length || Date.now() - fixAt < FIX_MS) return;
+  fixAt = Date.now();
+  if (await syncCoachFixes().catch(() => 0)) await drawCinemaBtn(films, seq);
+}
+
+async function drawCinemaBtn(films, seq) {
+  const box = $('library-film');
+  if (!box) return;
+  const list = postersOf(films);
+  const essays = list.length ? await listEssays().catch(() => []) : [];
+  if (seq !== renderSeq) return;
+  box.textContent = '';
+  box.hidden = !list.length;
+  if (!list.length) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn';
+  b.textContent = '🎬 내 영화관';
+  b.addEventListener('click', () => showCinema());
+  box.appendChild(b);
+  if (list.some((x) => posterOf(x.title, x.rec, essays).fresh.length)) {
+    const s = document.createElement('span');
+    s.className = 'library-film-new';
+    s.textContent = '💌 고친 글이 왔어요';
+    box.appendChild(s);
+  }
+}
+
+/** 내 영화관 — 고친 글을 읽고 나면 그 포스터로 돌아온다 (읽기는 영어 시간 안에서) */
+function showCinema(title) {
+  openCinema({
+    films: filmMap(),
+    title,
+    read: (entries, t) => guardStart('english', () => { closeFilm(); readFilmFixes(entries, () => { showCinema(t); refreshList().catch(() => {}); }); }),
+    onClose: () => {},
+  }).catch((err) => console.warn('내 영화관을 못 열었어요:', err));
 }
 
 // ───────────────────── 📝 영어 영상 시험 (v430) ─────────────────────
@@ -493,13 +561,17 @@ function drawTestBtns(items, records, cards) {
 
 /** 📝 시험 — 그 영상을 열고 메타데이터 뒤 시험 창 (⏳ 잠겼으면 연장권 뒤 「계속하기」로 이어서) */
 function openTest(item) {
+  openWith(item, { test: true }, '시험 준비 중...');
+}
+/** 그 영상을 열고 바로 창 하나 — 📝 시험 · 🎬 감상문 */
+function openWith(item, opts, msg) {
   if (opening || item.broken) return; // 큰 영상은 몇 초 걸리므로 중복 탭 방지
   const openTestNow = async () => {
     if (opening) return;
     opening = true;
-    showLoading('시험 준비 중...');
+    showLoading(msg);
     try {
-      await openPlayer(item.id, { test: true });
+      await openPlayer(item.id, opts);
     } finally {
       hideLoading();
       opening = false;

@@ -23,11 +23,15 @@ export const COACH_MANY = 3;
 /** 에세이 뒤 한 번에 보이는 교정 — 밀린 날 */
 export const COACH_MAX = 2;
 
+/** 🎬 영화 감상문 문장(v485 · film.filmLines) — 에세이 뒤 차례가 아니라 「내 영화관」의 그 포스터에서 읽는다 · 그래서 지나가지도 않는다 */
+export const FILM_ID = 'movie|';
+export const isFilmLine = (e) => !!e && typeof e.id === 'string' && e.id.startsWith(FILM_ID);
+
 const num = (v) => { const n = Math.floor(Number(v)); return Number.isSafeInteger(n) && n > 0 ? n : 0; };
 
 /** 지나간 교정인가 — 아직 안 봤고 붙은 지 COACH_KEEP_DAYS일이 넘음 · 붙은 때를 모르는 옛 교정은 차례에 남긴다(모르는 것으로 숨기지 않게) · 🤫 확인만은 처음부터 차례 밖 */
 export function coachGone(e, now) {
-  return !!e && !!e.coachFix && !e.coachQuiet && !(num(e.readAt) > 0) && num(e.fixedAt) > 0 && num(e.fixedAt) < now - COACH_KEEP_DAYS * DAY_MS;
+  return !!e && !isFilmLine(e) && !!e.coachFix && !e.coachQuiet && !(num(e.readAt) > 0) && num(e.fixedAt) > 0 && num(e.fixedAt) < now - COACH_KEEP_DAYS * DAY_MS;
 }
 
 /**
@@ -48,7 +52,7 @@ export function coachState(e, now) {
  */
 export function coachPick(list, now) {
   const q = (Array.isArray(list) ? list : []).map((e, i) => ({ e, i }))
-    .filter(({ e }) => coachState(e, now) === 'queue');
+    .filter(({ e }) => !isFilmLine(e) && coachState(e, now) === 'queue');
   q.sort((a, b) => (num(a.e.fixedAt) - num(b.e.fixedAt)) || (a.i - b.i));
   return q.slice(-(q.length >= COACH_MANY ? COACH_MAX : 1)).map((x) => x.e);
 }
@@ -97,10 +101,11 @@ export function essayItems(days, now) {
       const gone = st === 'gone'; // 지나간 것은 본 것처럼 FEEDBACK_DAYS일 안에만
       if (!shown(e.fixedAt, seen || gone, now)) continue;
       const how = gone ? `지나감 — 붙은 지 ${COACH_KEEP_DAYS}일이 지나 진우 화면 차례에서 빠졌어요(지우지 않음)`
-        : !seen ? '아직 안 봄 — 그날 에세이를 다 쓰면 가장 최근 것부터 떠요(밀린 게 셋 이상이면 두 문장)' : (HOW_KO[e.readHow] || '봄 (🎤로 읽었는지는 v314부터 적어요)');
+        : !seen && isFilmLine(e) ? '아직 안 봄 — 🎬 내 영화관의 그 포스터에서 읽어요'
+          : !seen ? '아직 안 봄 — 그날 에세이를 다 쓰면 가장 최근 것부터 떠요(밀린 게 셋 이상이면 두 문장)' : (HOW_KO[e.readHow] || '봄 (🎤로 읽었는지는 v314부터 적어요)');
       out.push({
         at: num(e.fixedAt), seen, gone,
-        text: [`- ${d.date.slice(5)}에 쓴 글 · 붙은 때 ${fmtAt(e.fixedAt) || '(모름)'} · 본 때 ${seen ? fmtAt(e.readAt) : '—'} · ${how}`,
+        text: [`- ${d.date.slice(5)}에 쓴 ${isFilmLine(e) ? '🎬 감상문' : '글'} · 붙은 때 ${fmtAt(e.fixedAt) || '(모름)'} · 본 때 ${seen ? fmtAt(e.readAt) : '—'} · ${how}`,
           `  진우: ${oneLine(e.written)}`, `  아빠: ${oneLine(e.coachFix)}`].join('\n'),
       });
     }
@@ -119,7 +124,7 @@ export function selfItems(days, now) {
     if (!d || typeof d.date !== 'string') continue;
     const t = new Date(`${d.date}T12:00:00`).getTime();
     if (!(t >= from)) continue;
-    const list = (Array.isArray(d.essays) ? d.essays : []).filter((e) => e && e.written);
+    const list = (Array.isArray(d.essays) ? d.essays : []).filter((e) => e && e.written && !isFilmLine(e)); // 🎬 감상문은 쓴 뒤 🎤가 없다 (v485)
     if (!list.length) continue;
     const n = (h) => list.filter((e) => (h ? e.sayHow === h : !HOW_KO[e.sayHow])).length;
     out.push({ date: d.date, text: `- ${d.date.slice(5)}: 글 ${list.length} · 🎤 통과 ${n('pass')} · 해 봄 ${n('try')} · 🎤 없이 넘김 ${n('skip')} · 기록 없음 ${n('')}` });

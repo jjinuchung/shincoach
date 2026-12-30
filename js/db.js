@@ -42,6 +42,7 @@ import { copyLake, mergeLake } from './fishing.js'; // 🎣 학습 낚시터 도
 import { SSOK_DAILY, SSOK_DAY_LISTS } from './ssokworld.js'; // 🌀 쏙쏙 여섯 땅 하루 칸 (v440 — 순수, 아무것도 import하지 않음)
 import { teraTypeOf, teraCost, teraDefault, TERA_FIXED, TERA_SHARD_ID } from './tera.js'; // 💎 테라스탈타입 바꾸기 규칙 (순수 — journey·montypes만, db를 안 부른다)
 import { TYPES as TERA_TYPES } from './journey.js'; // 💎 18타입 (진화 때 이어받을 값 확인)
+import { copyFilm, mergeFilm } from './film.js'; // 🎬 영화 감상문 칸 복사·병합 (v485 — 순수, entest·feedback만 import)
 import { BATTLE_DAILY } from './ztera.js'; // ⚔️ 배틀 하루 칸 — 끝까지 한 판·이김·특별한 힘·맞힌 턴 없이 이긴 판 (Z 판 — 순수, 아무것도 import하지 않음)
 import { GAME_DAY_LISTS } from './gameday.js'; // 🎮 게임별 판 수 하루 칸 (v444 — 순수, 아무것도 import하지 않음)
 import { healMoveHouse } from './moveday.js'; // 🚚 이사를 끝낸 기록과 가방이 갈라지면 집 선물만 되찾기 (v397 — 순수)
@@ -281,6 +282,21 @@ export async function getFusionArt(fid) {
   const db = await openDb();
   const tx = db.transaction('blobs', 'readonly');
   const rec = await promisify(tx.objectStore('blobs').get(fusionArtKey(fid)));
+  return rec ? rec.blob : null;
+}
+
+/** 🎬 영화 감상문에서 고른 장면 (v485) — 영화 그림은 저작물이라 이 기기 blobs에만 · 백업·📤 밖 · 없으면 포스터는 영상 표지나 색으로 */
+export const filmShotKey = (title) => `film:${title}`;
+export async function putFilmShot(title, blob) {
+  const db = await openDb();
+  const tx = db.transaction('blobs', 'readwrite');
+  tx.objectStore('blobs').put({ id: filmShotKey(title), blob, at: Date.now() });
+  await txDone(tx);
+}
+export async function getFilmShot(title) {
+  const db = await openDb();
+  const tx = db.transaction('blobs', 'readonly');
+  const rec = await promisify(tx.objectStore('blobs').get(filmShotKey(title)));
   return rec ? rec.blob : null;
 }
 
@@ -1265,7 +1281,7 @@ export function copyHouse(h) {
 /** 규칙이 마음껏 고칠 수 있게 얕은 복사 (하위 객체까지) */
 export function cloneProfile(p) {
   const cur = p || emptyProfile();
-  return { ...emptyProfile(), ...cur, ...(cur.house ? { house: copyHouse(cur.house) } : {}), ...(cur.avatar ? { avatar: copyAvatar(cur.avatar) } : {}), ...(cur.homePlay ? { homePlay: copyPlay(cur.homePlay) } : {}), ...(cur.homePhotos ? { homePhotos: copyPhotos(cur.homePhotos) } : {}), ...(cur.homeGuest ? { homeGuest: copyGuest(cur.homeGuest) } : {}), ...(cur.cook ? { cook: copyCook(cur.cook) } : {}), ...(cur.bday ? { bday: copyBday(cur.bday) } : {}), ...(cur.isle ? { isle: copyIsle(cur.isle) } : {}), ...(cur.wx ? { wx: copyWx(cur.wx) } : {}), ...(cur.stock ? { stock: copyStock(cur.stock) } : {}), ...(cur.journey ? { journey: copyJourney(cur.journey) } : {}), ...(cur.fishing ? { fishing: copyLake(cur.fishing) } : {}), ...(cur.aquarium ? { aquarium: copyAqua(cur.aquarium) } : {}), ...(cur.aquaTour ? { aquaTour: copyTour(cur.aquaTour) } : {}), ...(cur.piano ? { piano: copyPiano(cur.piano) } : {}), ...(cur.enTest ? { enTest: copyEnTest(cur.enTest) } : {}), ...(cur.enThrow ? { enThrow: throwsOf(cur.enThrow) } : {}), caught: { ...(cur.caught || {}) }, items: { ...(cur.items || {}) }, mons: { ...(cur.mons || {}) }, eggs: (cur.eggs || []).map((e) => ({ ...e, days: [...((e && e.days) || [])] })), giftsGiven: { ...(cur.giftsGiven || {}) }, fusions: copyFusions(cur.fusions), trades: copyTrades(cur.trades), parcels: { ...(cur.parcels || {}) }, sales: copySales(cur.sales), rocketCur: copyRocketCur(cur.rocketCur), rocketDone: { ...(cur.rocketDone || {}) }, rocketLast: { ...(cur.rocketLast || {}) }, korDone: copyRestsDone(cur.korDone), korMiss: missOf(cur.korMiss), korQMiss: qMissOf(cur.korQMiss), korReads: readsOf(cur.korReads), korThrow: throwsOf(cur.korThrow), korWords: wordsOf(cur.korWords), korWordDay: wordDaysOf(cur.korWordDay), korPuzzle: wordsOf(cur.korPuzzle), korPuzzleDay: wordDaysOf(cur.korPuzzleDay), korDrip: dripOf(cur.korDrip), korMatch: matchedOf(cur.korMatch), korWrites: writesOf(cur.korWrites), nonsul: wordsOf(cur.nonsul), nonsulDay: wordDaysOf(cur.nonsulDay), nonsulNewsDay: wordDaysOf(cur.nonsulNewsDay), nonsulThrow: throwsOf(cur.nonsulThrow), grammar: wordsOf(cur.grammar), grammarDay: wordDaysOf(cur.grammarDay), grammarKnown: knownOf(cur.grammarKnown), grammarSeen: seenOf(cur.grammarSeen), grammarMiss: gMissOf(cur.grammarMiss), grammarDiag: diagOf(cur.grammarDiag), grammarGift: giftOf(cur.grammarGift), grammarVideo: videoSeenOf(cur.grammarVideo), spell: wordsOf(cur.spell), spellDay: wordDaysOf(cur.spellDay), spellSeen: spellSeenOf(cur.spellSeen), letters: lettersOf(cur.letters), zyg: zygOf(cur.zyg), restsDone: copyRestsDone(cur.restsDone) };
+  return { ...emptyProfile(), ...cur, ...(cur.house ? { house: copyHouse(cur.house) } : {}), ...(cur.avatar ? { avatar: copyAvatar(cur.avatar) } : {}), ...(cur.homePlay ? { homePlay: copyPlay(cur.homePlay) } : {}), ...(cur.homePhotos ? { homePhotos: copyPhotos(cur.homePhotos) } : {}), ...(cur.homeGuest ? { homeGuest: copyGuest(cur.homeGuest) } : {}), ...(cur.cook ? { cook: copyCook(cur.cook) } : {}), ...(cur.bday ? { bday: copyBday(cur.bday) } : {}), ...(cur.isle ? { isle: copyIsle(cur.isle) } : {}), ...(cur.wx ? { wx: copyWx(cur.wx) } : {}), ...(cur.stock ? { stock: copyStock(cur.stock) } : {}), ...(cur.journey ? { journey: copyJourney(cur.journey) } : {}), ...(cur.fishing ? { fishing: copyLake(cur.fishing) } : {}), ...(cur.aquarium ? { aquarium: copyAqua(cur.aquarium) } : {}), ...(cur.aquaTour ? { aquaTour: copyTour(cur.aquaTour) } : {}), ...(cur.piano ? { piano: copyPiano(cur.piano) } : {}), ...(cur.enTest ? { enTest: copyEnTest(cur.enTest) } : {}), ...(cur.film ? { film: copyFilm(cur.film) } : {}), ...(cur.enThrow ? { enThrow: throwsOf(cur.enThrow) } : {}), caught: { ...(cur.caught || {}) }, items: { ...(cur.items || {}) }, mons: { ...(cur.mons || {}) }, eggs: (cur.eggs || []).map((e) => ({ ...e, days: [...((e && e.days) || [])] })), giftsGiven: { ...(cur.giftsGiven || {}) }, fusions: copyFusions(cur.fusions), trades: copyTrades(cur.trades), parcels: { ...(cur.parcels || {}) }, sales: copySales(cur.sales), rocketCur: copyRocketCur(cur.rocketCur), rocketDone: { ...(cur.rocketDone || {}) }, rocketLast: { ...(cur.rocketLast || {}) }, korDone: copyRestsDone(cur.korDone), korMiss: missOf(cur.korMiss), korQMiss: qMissOf(cur.korQMiss), korReads: readsOf(cur.korReads), korThrow: throwsOf(cur.korThrow), korWords: wordsOf(cur.korWords), korWordDay: wordDaysOf(cur.korWordDay), korPuzzle: wordsOf(cur.korPuzzle), korPuzzleDay: wordDaysOf(cur.korPuzzleDay), korDrip: dripOf(cur.korDrip), korMatch: matchedOf(cur.korMatch), korWrites: writesOf(cur.korWrites), nonsul: wordsOf(cur.nonsul), nonsulDay: wordDaysOf(cur.nonsulDay), nonsulNewsDay: wordDaysOf(cur.nonsulNewsDay), nonsulThrow: throwsOf(cur.nonsulThrow), grammar: wordsOf(cur.grammar), grammarDay: wordDaysOf(cur.grammarDay), grammarKnown: knownOf(cur.grammarKnown), grammarSeen: seenOf(cur.grammarSeen), grammarMiss: gMissOf(cur.grammarMiss), grammarDiag: diagOf(cur.grammarDiag), grammarGift: giftOf(cur.grammarGift), grammarVideo: videoSeenOf(cur.grammarVideo), spell: wordsOf(cur.spell), spellDay: wordDaysOf(cur.spellDay), spellSeen: spellSeenOf(cur.spellSeen), letters: lettersOf(cur.letters), zyg: zygOf(cur.zyg), restsDone: copyRestsDone(cur.restsDone) };
 }
 
 /** 💊 받은/꺼낸 휴식 { id: 때 } — 객체가 아니면(깨진 백업) 빈 것 */
@@ -2749,6 +2765,9 @@ export function mergeStatRecord(name, cur, rec) {
     //   🎯 영어 잡기 장부는 세 카운터마다 max(쓴 기회를 옛 백업이 되살리지 못하게) · 깨진 값은 없는 것 · 둘 다 비면 칸을 두지 않는다
     const et = mergeEnTest(cur.enTest, rec.enTest);
     if (et) out.enTest = et; else delete out.enTest;
+    // 🎬 영화 감상문(v485) — 다 쓴 쪽이 이긴다(옛 백업으로 💰·🔶를 또 받지 못하게)
+    const fm = mergeFilm(cur.film, rec.film);
+    if (fm) out.film = fm; else delete out.film;
     const eb = mergeEnThrow(cur.enThrow, rec.enThrow);
     if (eb) out.enThrow = eb; else delete out.enThrow;
   }

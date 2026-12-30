@@ -96,7 +96,7 @@ test('📍 배선(소스) — import 줄(끝에 주석 없음) · 시작 자리 
   const src = read('js/player.js');
   assert.ok(src.includes("\nimport { resumeStart } from './resumespot.js';\n"), 'import 줄 끝에 주석 없음 (시험 틀이 import를 지운다)');
   assert.ok(src.includes("    const spot = resumeStart(state.cues.length, item.lastCue, state.parentMode ? () => false : (i) => isDoneCue(i));\n    let startIdx = spot.idx;\n"));
-  assert.ok(src.includes("    if (spot.moved && typeof opts.startTime !== 'number') {\n      track.markResumeMove();\n      if (!opts.test) showPlayerMessage('📍 하던 곳부터 이어요', 4000); // 열자마자 뜨는 창(선물·편지)에 가려 못 볼 수 있어 조금 길게\n    }\n    state.openSeek = state.cues[startIdx] ? { idx: startIdx, t: state.cues[startIdx].start, tries: 0 } : null; // 📍 열 때 옮긴 자리 — 영상이 닿았나 본다 (v474 · fixOpenSeek)\n    goTo(startIdx, { play: false });\n"));
+  assert.ok(src.includes("    if (spot.moved && typeof opts.startTime !== 'number') {\n      track.markResumeMove();\n      if (!opts.test && !opts.film) showPlayerMessage('📍 하던 곳부터 이어요', 4000); // 열자마자 뜨는 창(선물·편지)에 가려 못 볼 수 있어 조금 길게\n    }\n    state.openSeek = state.cues[startIdx] ? { idx: startIdx, t: state.cues[startIdx].start, tries: 0 } : null; // 📍 열 때 옮긴 자리 — 영상이 닿았나 본다 (v474 · fixOpenSeek)\n    goTo(startIdx, { play: false });\n"));
   const sy = src.slice(src.indexOf('function syncToTime() {'), src.indexOf('function syncToTime() {') + 400);
   assert.ok(sy.startsWith('function syncToTime() {\n  if (state.wordPlayUntil) return false;'), '단어 다시 듣기 중에는 맞추기를 쉰다 (Codex 334)');
   assert.ok(sy.includes('\n  if (fixOpenSeek()) return true;'), '그다음 열 때 자리부터 본다');

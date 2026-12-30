@@ -152,7 +152,7 @@ test('🔤 영어: 문장 전환에서 연다 — 다음 문장으로 가기 전
   const i = player.indexOf('if (state.rocketPending) {\n    const nextIdx = state.idx + 1;\n    startRocketEn(() => goTo(nextIdx, { force: true }));'.replace(/\n/g, player.includes('\r\n') ? '\r\n' : '\n'));
   const j = player.indexOf('// ⚔️ 배틀이 걸려 있으면 다음 문장으로 가기 전에');
   assert.ok(i > 0 && j > i, '로켓단이 배틀보다 먼저');
-  assert.match(player, /if \(state\.rocketPending\) startRocketEn\(\(\) => \{\}\);[^\n]*\n\s*else if \(state\.battlePending\) startBattle/);
+  assert.match(player, /if \(state\.rocketPending\) startRocketEn\(lastFilm\);[^\n]*\n\s*else if \(state\.battlePending\) startBattle/);
 });
 
 test('🔤 영어: 여는 순서 — 노릴 포켓몬·파트너·낼 단어 → 오늘 몫(영어 하루 3번)과 배틀 기록을 한 저장에서 → 화면 · 수학 배틀이 진행 중이면 안 연다', () => {

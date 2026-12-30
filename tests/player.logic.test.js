@@ -31,6 +31,7 @@ import { winLine as realWinLine, lossCounts as realLossCounts, rematchLoseLine a
 import { isSpeakable as realIsSpeakable, createVocab as realCreateVocab } from '../js/vocab.js';
 import { soundOnly as realSoundOnly } from '../js/sounds.js';
 import { resumeStart as realResumeStart } from '../js/resumespot.js';
+import * as realFilm from '../js/film.js'; // 🎬 영화 감상문 규칙은 진짜 (v485)
 // 외국어 표시(미니언 말·스페인어…)까지 있어야 제대로 판정된다 → 진짜 단어장을 쓴다
 const REAL_VOCAB = realCreateVocab({
   basic: JSON.parse(fsNode.readFileSync(new URL('../vocab/basic.json', import.meta.url), 'utf8')),
@@ -104,6 +105,8 @@ function loadPlayer() {
   const grammarCalls = [];
   const grammarState = { today: 0, full: false, load: true, note: undefined, closed: 0, loads: 0 };
   const enTestCalls = [];
+  const filmCalls = [];
+  const filmState = { map: {}, closed: 0, finish: { ok: true }, drafts: [], writes: [] };
   const enTestState = { open: true, closed: 0 };
   // 🔤 철자 쪽지 (v356): rows = 받아 둔 낱말 · states = 진도 · days = 쪽지 💰 받은 날 · 열린 쪽지는 spellCalls에 { words, rows, onDone, onCoins } · closed = closeSpellNote 부른 수 · syncs = 받기를 부른 수
   const spellCalls = [];
@@ -316,6 +319,11 @@ function loadPlayer() {
     openGrammarNote(note, opts) { if (grammarState.throwOpen) throw new Error('그리다 깨짐 (시험)'); if (!note) return false; grammarCalls.push({ note, ...opts }); return true; },
     closeGrammarNote() { grammarState.closed++; },
     // 📝 영상 시험 창 스텁 (v430) — 열린 창은 enTestCalls에 { title, hooks } · enTestState.open = 열 수 있나 · closed = closeEnTest 부른 수
+    // 🎬 감상문 창 스텁 (v485) — 열린 창은 filmCalls · 규칙은 진짜
+    filmCalls, filmState, filmOpen: realFilm.filmOpen, filmRecFor: realFilm.filmRecFor, filmLines: realFilm.filmLines, filmWords: realFilm.filmWords, wroteOn: realFilm.wroteOn,
+    filmMap: () => filmState.map, filmDraft: async (a) => { filmState.drafts.push(a); return { ok: true }; }, filmFinish: async (a) => { filmState.writes.push(['finish', a]); return filmState.finish; },
+    applyDailyDelta: async (day, d) => { filmState.writes.push(['daily', day, d]); return { date: day }; },
+    openFilm(o) { filmCalls.push(o); return true; }, closeFilm() { filmState.closed++; },
     enTestCalls, enTestState,
     openEnTest(title, hooks) { if (!enTestState.open) return false; enTestCalls.push({ title, hooks }); return true; },
     closeEnTest() { enTestState.closed++; },
@@ -3953,4 +3961,81 @@ test('📍 v474 ⚙ 문장 합치기를 끌 때(문장 번호가 커지는 쪽) 
   video.currentTime = 0.8; // 열 때 옮기기가 아직 안 먹었다
   run('rebuildCues()');
   assert.deepEqual([run('state.idx'), video.currentTime, run('state.openSeek && state.openSeek.idx'), run('state.openSeek && state.openSeek.t')], [20, 40.5, 20, 40.5], '관문에 막혀 옛 번호(새 묶음의 다른 자리)에 남지 않는다');
+});
+
+const FILM20 = 'state.open = true; state.parentMode = false; state.item = { id: "v1", title: "Test Movie", thumb: "t" }; state.cues = Array.from({ length: 20 }, (_, i) => ({ start: i * 5, end: i * 5 + 3, en: "I like red apples " + i + ".", ko: "", index: i })); state.idx = 3; state.filmAsked = filmReady();';
+const film20 = (n) => Array.from({ length: n }, (_, i) => ({ start: i * 5, done: true }));
+
+test('🎬 v485 감상문 초대 — 95%를 방금 넘으면 다음 전환에 한 번 · 이미 다 공부한 영상·그냥 보기·쓰던 영화는 안 물음 · 닫으면 가려던 문장으로', () => {
+  const { run, video, els, ctx } = loadPlayer();
+  ctx.reviewState.stats = film20(18);
+  run(FILM20);
+  run('maybeFilm()');
+  assert.equal(run('state.filmPending'), false, '90%');
+  ctx.reviewState.stats = film20(19);
+  run('state.parentMode = true; maybeFilm(); state.parentMode = false;');
+  assert.equal(run('state.filmPending'), false, '그냥 보기');
+  run('state.essayPending = true; state.essaySuggested = true; maybeFilm();');
+  assert.deepEqual([run('state.filmPending'), run('state.essayPending'), run('state.essaySuggested')], [true, false, false], '에세이는 물러났다가 다시 걸릴 수 있다');
+  video.currentTime = 16;
+  run('goTo(4)');
+  assert.deepEqual([ctx.filmCalls.length, run('state.idx'), run('state.filmOpen'), els['view-player'].inert], [1, 3, true, true]);
+  const o = ctx.filmCalls[0];
+  assert.deepEqual([o.title, o.invite, o.rec, o.words.length], ['Test Movie', true, null, 5]);
+  run('goTo(5)');
+  assert.equal(run('state.idx'), 3, '창이 떠 있으면 안 넘어감');
+  video.currentTime = 80; run('onTick(); syncToTime();');
+  assert.equal(run('state.idx'), 3, '장면을 찾아도 지금 문장은 그대로');
+  o.onClose({ later: true });
+  assert.deepEqual([run('state.idx'), run('state.filmOpen'), els['view-player'].inert], [4, false, false]);
+  run('maybeFilm()');
+  assert.equal(run('state.filmPending'), false, '또 묻지 않음');
+  // 열 때 이미 다 공부한 영상
+  run(FILM20); run('maybeFilm()');
+  assert.equal(run('state.filmPending'), false);
+  // 쓰던 영화
+  ctx.reviewState.stats = film20(18); run(FILM20);
+  ctx.filmState.map = { 'Test Movie': { t: ['a dog', '', '', '', ''], s: [0, 0, 0, 0, 0], u: 1 } };
+  ctx.reviewState.stats = film20(20); run('maybeFilm()');
+  assert.equal(run('state.filmPending'), false, '쓰던 영화는 목록의 단추로');
+});
+
+test('🎬 v485 다 쓰면 글을 먼저 하루 기록에, 그다음 💰·🔶 — 글이 저장 안 되면 보상도 안 함 · 마지막 문장에서도 초대 · 영상을 닫으면 접음', async () => {
+  const { run, ctx, els } = loadPlayer();
+  ctx.reviewState.stats = film20(20); run(FILM20);
+  run('state.filmPending = true; state.idx = 19; startFilm(true, null)');
+  const res = [1, 2, 3, 4, 5].map((n) => ({ raw: `r${n}`, fixed: `F${n}.`, notes: [] }));
+  const a = { title: 'Test Movie', s: [0, 0, 0, 0, 0], t: ['aaa', 'bbb', 'ccc', 'ddd', 'eee'], res };
+  assert.equal((await ctx.filmCalls[0].finish(a)).ok, true);
+  const [w1, w2] = ctx.filmState.writes;
+  assert.deepEqual([w1[0], w1[1], w1[2].essays.map((e) => e.written).join()], ['daily', '2026-09-14', 'r1,r2,r3,r4,r5']);
+  assert.deepEqual([w2[0], w2[1].day, w2[1].f.join()], ['finish', '2026-09-14', 'F1.,F2.,F3.,F4.,F5.']);
+  ctx.filmState.writes.length = 0;
+  ctx.applyDailyDelta = async () => { throw new Error('저장 못 함'); };
+  await assert.rejects(ctx.filmCalls[0].finish(a));
+  assert.equal(ctx.filmState.writes.length, 0);
+  const n = ctx.filmState.closed;
+  run('closeMedia()');
+  assert.deepEqual([ctx.filmState.closed, run('state.filmOpen'), els['view-player'].inert], [n + 1, false, false]);
+  // 마지막 문장 — 퍼즐·쪽지가 먼저 열려도 끝난 뒤 초대가 이어진다 (Codex 358) · 자정을 넘겨 완성하면 오늘 (dailyDate는 아직 어제)
+  for (const [name, set] of [['startPuzzle', 'puzzleReady = () => true;'], ['startGrammar', 'puzzleReady = () => false; state.grammarPending = true;'], ['startBattle', 'state.grammarPending = false; state.battlePending = { id: 1 };'], ['startRocketEn', 'state.battlePending = null; state.rocketPending = true;']]) {
+    run(FILM20);
+    run(`${set} state.idx = 19; state.filmPending = true; globalThis.__f = null; ${name} = (f) => { globalThis.__f = f; }; state.repeatCount = 0; settings.listenFirst = 0; settings.speakCheck = false;`);
+    const before = ctx.filmCalls.length;
+    run('onCueEnd()');
+    assert.equal(typeof run('globalThis.__f'), 'function', name);
+    assert.equal(ctx.filmCalls.length, before);
+    run('globalThis.__f()');
+    assert.equal(ctx.filmCalls.length, before + 1, name);
+    // 🎤 따라 말하기가 끝난 마지막 문장도 같다
+    run(`setFilmOpen(false); ${set} state.filmPending = true; globalThis.__f = null; state.shadowNext = 'next'; afterShadowWait();`);
+    assert.equal(typeof run('globalThis.__f'), 'function', `따라 말하기 — ${name}`);
+    run('globalThis.__f(); setFilmOpen(false); state.grammarPending = false; state.battlePending = null; state.rocketPending = false; puzzleReady = () => false; state.filmPending = true; state.shadowNext = "next"; afterShadowWait();');
+    assert.equal(ctx.filmCalls.length, before + 3, '걸린 것이 없으면 바로');
+    run('setFilmOpen(false)');
+  }
+  ctx.track.dailyDate = () => '2026-09-13';
+  ctx.applyDailyDelta = async (day) => { ctx.filmState.writes.push(day); return { date: day }; };
+  await ctx.filmCalls.at(-1).finish(a);
+  assert.deepEqual([ctx.filmState.writes[0], ctx.filmState.writes[1][1].day], ['2026-09-14', '2026-09-14']);
 });
