@@ -141,7 +141,8 @@ test('★ 🔢 배운 칸 계산 문제 — 모든 줄기: 숫자판으로 받�
         if (!p) continue;
         padded += 1;
         assert.deepEqual(p.texts, q.choices.map((x) => String(x.text)));
-        assert.equal(p.why, mathHint(q, { ok: false }));
+        if (mathHint(q, { ok: false })) assert.equal(p.why, mathHint(q, { ok: false }));
+        else assert.match(p.why, /^풀이: /, `${id} 풀이 줄을 이어서 (v486)`);
         // 낚시터 카드 꼴(math.journeyMathSource와 같게 — 틀린 보기엔 그 실수의 풀이)
         const lq = { choices: q.choices.map((x) => ({ text: String(x.text), ok: !!x.ok, ...(mathHint(q, x) ? { hint: mathHint(q, x) } : {}) })), pad: p };
         const okC = q.choices.find((x) => x.ok);
@@ -225,7 +226,7 @@ test('🔌 잇기 — 카드는 pad면 숫자판 · 🤷·틀림은 정답과 �
   assert.match(fv, /import \{ padBox, padAnswered \} from '\.\/padview\.js';/);
   assert.match(fv, /const pad = !!\(q\.pad && q\.pad\.spec\);/);
   assert.match(fv, /ui\.padOpen = pad;/);
-  assert.match(fv, /if \(ui !== me\) return;\n\s+ui\.padOpen = false;/, '닫을 때 끈다');
+  assert.match(fv, /if \(ui !== me\) return;\n[^\n]*\n\s+ui\.padOpen = false;/, '닫을 때 끈다');
   assert.match(fv, /if \(!ui\.dexOpen && !ui\.shopOpen && !ui\.padOpen\) ui\.used \+= activeStep\(/);
   assert.match(fv, /onSubmit: \(typed\) => \{ const r = lakeTyped\(q, typed\); settle\(r\.ok, shownTyped\(typed\.text, unit\), r\); \},/);
   assert.match(fv, /onIdk: \(\) => settle\(false, '🤷 모르겠어요', null\),/);
@@ -234,18 +235,18 @@ test('🔌 잇기 — 카드는 pad면 숫자판 · 🤷·틀림은 정답과 �
   assert.match(fv, /\.\.\.\(info\.how \? \{ how: info\.how \} : \{\}\)/);
   const lk = src('js/lakeview.js');
   assert.match(lk, /const typed = mathPadOn\(\);/);
-  assert.match(lk, /const plain = typed \? mathMix\(asker\(\{ math: ui\.src && ui\.src\.math \}, day, start\), fm\(false\)\) : null;/);
-  assert.match(lk, /const inner = mathMix\(asker\(srcs, day, start, 'lake', atStep, typed \? \['math'\] : \[\]\), fm\(typed\)\);/);
+  assert.match(lk, /const plain = typed \? mathMix\(asker\(helpSrcs\(\{ math: ui\.src && ui\.src\.math \}, ht\), day, start\), fm\(false\)\) : null;/);
+  assert.match(lk, /const inner = mathMix\(asker\(line, day, start, 'lake', atStep, typed \? \['math'\] : \[\]\), fm\(typed\)\);/);
   assert.match(lk, /const atStep = \(subj, step\) => \{ if \(subj === 'math' && alive\(\)\) log\.put\(\{ \[FISH_MATH_AT\]: step \}\); \};/);
   assert.match(lk, /const atGap = start\.math - nz\(d && d\[FISH_MATH_AT\]\);\n\s+if \(atGap > 0\) log\.put\(\{ \[FISH_MATH_AT\]: atGap \}\);/, '연 때 자리에 맞춤');
   assert.match(lk, /const base = typedFirst\(inner, plain\);/);
-  assert.match(lk, /return redoAsker\(\(subj, seed, lv\) => base\([^\n]*\), srcs && srcs\.math, rq, alive\);/, '🔁 다시 풀기도 직접 쓰기 원천으로');
+  assert.match(lk, /return redoAsker\(\(subj, seed, lv\) => base\([^\n]*\), srcs && srcs\.math, rq, alive, ht\);/, '🔁 다시 풀기도 직접 쓰기 원천으로');
   assert.match(lk, /fishMathQ\(lakeRaw\(\), seed, avoid, lv, ut\.now\(\), only\)/);
   const mj = src('js/math.js');
   assert.match(mj, /make\(id, seed, lv = 1, opt = \{\}\) \{/);
   assert.match(mj, /for \(const kind of typed \? \['calc'\] : mathKinds\(lv\)\)/);
   assert.match(mj, /const pad = typed \? learnedPad\(q, sx\.key\) : null;[^\n]*\n\s+if \(typed && !pad\) continue;/);
-  assert.match(mj, /\.\.\.\(pad \? \{ pad \} : \{\}\) \};/);
+  assert.match(mj, /\.\.\.\(pad \? \{ pad, \.\.\.coachOf\(id, q\) \} : \{\}\) \};/);
   assert.match(src('js/tourview.js'), /fishMathQ\(raw, sd, avoid, lv, null\)/, '🎒 대여행은 그대로(보기)');
   assert.match(src('css/style.css'), /\.lk-choices\.is-pad \{ display: block; \}/);
   assert.match(src('sw.js'), /'\.\/js\/lakepad\.js',/);

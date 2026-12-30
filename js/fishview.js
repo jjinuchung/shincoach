@@ -41,6 +41,7 @@ import { avatarSrc } from './avatarart.js';
 import { sfx, unlock, vibrate } from './sfx.js';
 import { padBox, padAnswered } from './padview.js'; // ✍️ 수학 직접 쓰기 숫자판 — 수학 과목과 같은 판 (v418)
 import { lakeTyped, shownTyped } from './lakepad.js';
+import { BLANK, HELP_BADGE, HELP_OK, MID_SPEC, midOk, firstTip } from './lakehelp.js'; // 🤝 같이 풀기 (v486)
 
 const STAGE = {
   cast: '🎯 힘껏 던지기',
@@ -180,6 +181,7 @@ export function openLake(host) {
     streak: 0,
     recent: [],
     castN: 0, // 던진 수 = 물고기 번호 (v387 — 🔁 다시 풀기는 다음 물고기부터)
+    soloNext: false, // 💪 같이 푼 바로 다음 문제는 혼자 풀기 (v486)
     owe: null, // 🥅 뜰채에서 못 푼 숫자판 수학 — 다음 문제도 수학 (v419 · fishing.netOwe)
     steps: h.steps && typeof h.steps === 'object' ? h.steps : {}, // 🎚️ 과목 단계 (v387)
     seed: (Date.now() >>> 0) ^ 0x5eed,
@@ -829,6 +831,10 @@ function ask(stage, head = '') {
   // 🥅 뜰채에서 숫자판 수학을 못 풀었으면 수학부터 (v419 — 🤷 하고 다른 과목으로 넘기지 못하게 · 수학을 못 만들면 차례대로)
   const owe = stage === 'net' && ui.owe && shares.math > 0 ? ui.owe : null;
   if (owe) subj = 'math';
+  // 💪 같이 푼 바로 다음은 숫자만 바꿔 혼자 (v486)
+  const solo = ui.soloNext && shares.math > 0;
+  ui.soloNext = false;
+  if (solo) subj = 'math';
   const order = askOrder(shares, ui.recent, subj);
   let q = null;
   for (const s of order) {
@@ -849,11 +855,11 @@ function ask(stage, head = '') {
   q$('.lk-stage').textContent = head || STAGE[stage] || '';
   const lvb = q$('.lk-lvb');
   // 🔁 다시 풀기면 물고기 표시 대신 (v387 · 다음 날 몫은 「지난번」 — Codex 190차) · 📐 다지기 문제(q.ud)는 큰 물고기 문제가 아니라 안 띄운다 (v392)
-  const badge = q.redo ? redoBadge(q.redo.step) : q.again ? AGAIN_BADGE : q.ud ? '' : lvBadge(stage, ui.fish);
+  const badge = q.help ? HELP_BADGE[q.help.kind] : q.redo ? redoBadge(q.redo.step) : q.again ? AGAIN_BADGE : q.ud ? '' : lvBadge(stage, ui.fish);
   lvb.textContent = badge;
   lvb.hidden = !badge;
-  lvb.classList.toggle('is-big', !q.redo && !q.again && !q.ud && lv >= 3);
-  lvb.classList.toggle('is-redo', !!(q.redo || q.again));
+  lvb.classList.toggle('is-big', !q.help && !q.redo && !q.again && !q.ud && lv >= 3);
+  lvb.classList.toggle('is-redo', !!(q.redo || q.again || q.help));
   q$('.lk-subj').textContent = q.label || '';
   const qBox = q$('.lk-q');
   qBox.innerHTML = '';
@@ -899,8 +905,10 @@ function ask(stage, head = '') {
   const askedAt = Date.now(); // 답까지 걸린 초 (v392 — 📐 다지기)
   return new Promise((resolve) => {
     let picked = false;
+    let tipped = false; // 💡 푸는 법을 봤나 (v486)
     const done = (ok) => {
       if (ui !== me) return;
+      go.textContent = '알겠어요';
       ui.padOpen = false;
       card.hidden = true;
       hint.hidden = true;
@@ -921,6 +929,7 @@ function ask(stage, head = '') {
     /** 답 하나를 받은 뒤 (보기를 누름 · 숫자판 확인 · 🤷) — 소리·🔁·글자·소리 다시·셈·기록 · info = { trap, how('typed'|'idk' — 숫자판) } */
     const answered = (ok, info = {}) => {
       try { (ok ? sfx.ding : sfx.wrong)(); } catch { /* 무시 */ }
+      if (ok && q.help) toast(HELP_OK[q.help.kind], 1800); // 🤝 (v486)
       if (ok && q.redo) toast(REDO_OK, 1600); // 🔁 (v387 — 틀리면 말없이 풀이 한 줄만)
       // 🔊 소리만 문제는 답한 뒤 글자를 · 거꾸로 문제는 답한 뒤 소리를 (v378)
       if (q.reveal) qBox.appendChild(el('div', 'lk-reveal', q.reveal));
@@ -928,10 +937,19 @@ function ask(stage, head = '') {
       rollDay(); // 카드를 연 채 자정을 넘겼으면 새날 정답으로 (v484)
       if (ok) ui.mythOk += 1;
       if (ok) { ui.okToday += 1; ui.streak += 1; ui.palJump = performance.now(); } else ui.streak = 0;
-      try { h.onAnswer && h.onAnswer(subj, ok, stage, q, { trap: info.trap, at: askedAt, ...(info.how ? { how: info.how } : {}) }); } catch { /* 무시 */ }
+      try { h.onAnswer && h.onAnswer(subj, ok, stage, q, { trap: info.trap, at: askedAt, ...(info.how ? { how: info.how } : {}), ...(tipped ? { tip: true } : {}) }); } catch { /* 무시 */ }
       ui.owe = netOwe(ui.owe, stage, subj, q, ok, info.how); // 🥅 (v419 · v477 — 써서 틀린 수 tries)
     };
+    if (q.help && q.help.kind === 'c') {
+      coach(box, q, {
+        live: () => ui === me,
+        wait: (fill) => { waitRead(fill); go.textContent = '이제 혼자 해 볼래요'; go.onclick = () => { go.onclick = null; done(true); }; },
+        end: (stuck) => { ui.soloNext = true; ui.owe = null; try { h.onHelp && h.onHelp(q, stuck); } catch { /* 기록 못 해도 낚시는 그대로 */ } },
+      });
+      return;
+    }
     if (pad) {
+      if (q.steps && !q.help && firstTip(q.steps)) box.appendChild(tipBox(q, () => { tipped = true; })); // 💡 (v486 — 혼자 풀기·확인에는 없다)
       const okC = q.choices.find((c) => c.ok) || {};
       const unit = q.pad.spec.unit || '';
       /** 숫자판 자리에 「✍️ 내 답」 → 맞으면 잠깐(한 줄 안내는 알림으로) · 틀리면 정답과 풀이 한 줄을 읽을 때까지 */
@@ -984,6 +1002,83 @@ function ask(stage, head = '') {
       box.appendChild(b);
     });
   });
+}
+
+/** 빈칸 든 글 한 줄 → 마디 (v486) — 분수는 세로로(q.rich) · 빈칸은 네모(fills 앞에서부터) */
+function blankNode(q, text) {
+  const out = el('span', 'lk-step-t');
+  const rich = typeof q.rich === 'function' ? q.rich : (t) => document.createTextNode(t);
+  String(text).split(BLANK).forEach((part, i) => {
+    if (i) out.appendChild(el('span', 'lk-blank', ' '));
+    if (part) out.appendChild(rich(part));
+  });
+  return out;
+}
+/** 💡 푸는 법 보기 — 누르면 풀이 첫 줄(답 자리는 빈칸) · 답을 쓰기 전에만 */
+function tipBox(q, onUse) {
+  const wrap = el('div', 'lk-how');
+  const b = el('button', 'lk-howbtn', '💡 푸는 법 보기');
+  b.type = 'button';
+  b.addEventListener('click', () => {
+    onUse();
+    wrap.innerHTML = '';
+    const line = el('div', 'lk-step');
+    line.appendChild(blankNode(q, firstTip(q.steps)));
+    wrap.appendChild(line);
+  });
+  wrap.appendChild(b);
+  return wrap;
+}
+/**
+ * 🤝 같이 풀기 (v486) — 풀이를 한 줄씩: 빈칸 없는 줄은 바로 보이고, 빈칸 줄에서 숫자판으로 채운다 → 채우면(틀리거나 🤷면 답을 보여 주고) 다음 줄 ·
+ * 마지막 줄은 정답(문제의 채점 그대로 — lakeTyped) · 다 하면 가렸던 줄도 원래 글로, 「이제 혼자 해 볼래요」 · hooks.end(처음 막힌 줄 번호 · 0 = 없음)
+ */
+function coach(box, q, hooks) {
+  const list = el('ol', 'lk-steps');
+  const padAt = el('div', 'lk-steps-pad');
+  box.appendChild(list);
+  box.appendChild(padAt);
+  const okC = q.choices.find((c) => c.ok) || {};
+  const rows = [];
+  let stuck = 0;
+  const put = (li, node) => { li.innerHTML = ''; li.appendChild(node); };
+  const next = (i) => {
+    if (!hooks.live()) return;
+    const s = q.steps[i];
+    if (!s) {
+      q.steps.forEach((x, k) => { if (x.cover) put(rows[k], blankNode(q, x.full)); });
+      hooks.wait((hb) => {
+        const right = el('b', 'lk-hint-ans', '정답: ');
+        if (typeof okC.node === 'function') right.appendChild(okC.node()); else right.appendChild(document.createTextNode(String(okC.text || '')));
+        hb.appendChild(right);
+      });
+      hooks.end(stuck);
+      return;
+    }
+    const li = el('li', 'lk-step');
+    rows.push(li);
+    list.appendChild(li);
+    if (!s.ask) { put(li, blankNode(q, s.cover || s.full)); next(i + 1); return; }
+    li.classList.add('is-now');
+    put(li, blankNode(q, s.ask));
+    padAt.innerHTML = '';
+    const settle = (ok) => {
+      if (!hooks.live()) return;
+      try { (ok ? sfx.ding : sfx.wrong)(); } catch { /* 무시 */ }
+      if (!ok && !stuck) stuck = i + 1;
+      padAt.innerHTML = '';
+      li.classList.remove('is-now');
+      li.classList.add(ok ? 'is-ok' : 'is-told');
+      put(li, blankNode(q, s.full));
+      next(i + 1);
+    };
+    padAt.appendChild(padBox(s.final ? q.pad.spec : MID_SPEC, {
+      onSubmit: (typed) => settle(s.final ? lakeTyped(q, typed).ok : midOk(s, typed)),
+      onIdk: () => settle(false),
+    }));
+    try { padAt.scrollIntoView({ block: 'nearest' }); } catch { /* 무시 */ }
+  };
+  next(0);
 }
 
 // ───────────── 한 마리 차례 ─────────────

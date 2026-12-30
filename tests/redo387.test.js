@@ -343,21 +343,21 @@ test('🔌 잇기 — 1단계 풀이 한 줄·문제 글(qk) · 물고기 번호
   const v = src('js/fishview.js');
   assert.match(v, /const ctx = \{ fish: ui\.castN, stage, [^\n]*\n[^\n]*h\.ask\(s, nextSeed\(\), stepLevel\(lv, ui\.steps\[s\], lvTop\(s\)\), ctx\)/); // v416 — 과목 맨 위 단계까지 · v419 — ctx에 again
   assert.match(v, /ui\.castN \+= 1;[^\n]*\n\s*ui\.owe = null;[^\n]*\n\s*const before = openSpots\(ui\.okToday\);\n\s*const ok = await ask\('cast'\);/, '던질 때마다 새 물고기 번호 — 던지기 문제보다 먼저');
-  assert.match(v, /const badge = q\.redo \? redoBadge\(q\.redo\.step\) : q\.again \? AGAIN_BADGE : q\.ud \? '' : lvBadge\(stage, ui\.fish\);/, '다음 날 몫은 「지난번」 (Codex 190차 · v419 뜰채 한 번 더)');
-  assert.match(v, /lvb\.classList\.toggle\('is-redo', !!\(q\.redo \|\| q\.again\)\);/);
+  assert.match(v, /const badge = q\.help \? HELP_BADGE\[q\.help\.kind\] : q\.redo \? redoBadge\(q\.redo\.step\) : q\.again \? AGAIN_BADGE : q\.ud \? '' : lvBadge\(stage, ui\.fish\);/, '다음 날 몫은 「지난번」 (Codex 190차 · v419 뜰채 한 번 더)');
+  assert.match(v, /lvb\.classList\.toggle\('is-redo', !!\(q\.redo \|\| q\.again \|\| q\.help\)\);/);
   assert.match(v, /if \(ok && q\.redo\) toast\(REDO_OK, \d+\);/);
   assert.match(v, /const up = stepUpLine\(h\.stepUp\);[\s\S]{0,200}else if \(up\) \{\n\s*const me = ui;\n\s*toast\(up, \d+\);\n\s*setTimeout\(\(\) => \{ if \(ui === me && ui\.st === 'ready' && !ui\.dexOpen && !ui\.shopOpen && !ui\.sail && ui\.place === place\) enter\(\); \}, \d+\);\n\s*\} else enter\(\);/);
   assert.match(v, /steps: h\.steps && typeof h\.steps === 'object' \? h\.steps : \{\}/);
   const l = src('js/lakeview.js');
-  assert.match(l, /const rq = redoQueue\(redoPlan\(days, today, mathKeys\)\);/); // v439 — 원천 keys 밖의 칸(🥚·🌱 쉬는 학년)은 다시 풀기 계획에서 뺀다 (learnpool439)
+  assert.match(l, /const rq = redoQueue\(redoPlan\(days, today, redoKeys\)\);/); // v439 — 원천 keys 밖의 칸(🥚·🌱 쉬는 학년)은 다시 풀기 계획에서 뺀다 (learnpool439)
   assert.match(l, /const stp = subjectSteps\(days, today\);[^\n]*\n\s*if \(stp\.write\.length\) applyDailyDelta\(today, \{ fishSteps: stp\.write \}\)/);
   assert.match(l, /steps: stp\.steps,/);
   assert.match(l, /stepUp: stp\.up,/);
-  assert.match(l, /return redoAsker\(\(subj, seed, lv\) => base\(subj, seed, lvFor\(subj, lv, \{ listen: canListen\(\) \}\)\), srcs && srcs\.math, rq, alive\);/);
+  assert.match(l, /return redoAsker\(\(subj, seed, lv\) => base\(subj, seed, lvFor\(subj, lv, \{ listen: canListen\(\) \}\)\), srcs && srcs\.math, rq, alive, ht\);/);
   assert.match(l, /if \(mk \|\| rk \|\| wk\) applyDailyDelta\(now, \{ \.\.\.\(mk \? \{ fishMathKeys: \[mk\] \} : \{\}\), \.\.\.\(rk \? \{ fishRedoKeys: \[rk\] \} : \{\}\), \.\.\.\(wk \? \{ fishRedoWait: \[wk\] \} : \{\}\) \}\)/, '세 줄은 한 번에');
   assert.match(l, /const cm = !ok && subj === 'math' && q && !q\.fm && !q\.redo \?/);
-  assert.match(l, /const fp = cm \? qFingerprint\(q\.qk\) : '';\n\s*const wk = cm \? waitKey\(cm\[1\], q\.lv, fp, Date\.now\(\), Math\.random\) : '';/, '틀린 칸 줄에 단계·지문 (Codex 190차 #2)');
-  assert.match(l, /if \(cm && alive\(\)\) rq\.wrong\(cm\[1\], q\.lv, fp\);/);
+  assert.match(l, /const fp = cm \? qFingerprint\(q\.qk\) : '';\n\s*const wk = cm && !q\.help \? waitKey\(cm\[1\], q\.lv, fp, Date\.now\(\), Math\.random\) : '';/, '틀린 칸 줄에 단계·지문 (Codex 190차 #2)');
+  assert.match(l, /if \(cm && !q\.help && alive\(\) && [^\n]*\) rq\.wrong\(cm\[1\], q\.lv, fp\);/);
   assert.match(l, /\.\.\.lvDelta\(q, ok\), \.\.\.rd, \.\.\.padDelta\(subj, ok, a\), [^\n]*FISH_AGAIN_Q[^\n]* \}\);/); // v419 — 뜰채 한 번 더 칸
   // Codex 190차 #5 — 자정이 지나면 다시 풀기를 멈추고 새 날에도 지금 단계를 적음
   assert.match(l, /const alive = \(\) => clockDay\(\) === today;/);

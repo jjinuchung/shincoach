@@ -6219,6 +6219,15 @@ button.lt-card:focus-visible { outline: 3px solid #7c3aed; outline-offset: 1px; 
 .lk-dexbtn { min-height: 40px; padding: 4px 14px; border-radius: 999px; border: 0; background: rgba(255, 253, 248, 0.92); color: #12343b; font: inherit; font-size: 0.98rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .lk-tip { margin: 0; padding: 6px 10px; border-radius: 10px; background: #fff4d6; color: #6b4a00; font-size: 1rem; }
 .lk-hint { margin: 0; padding: 8px 12px; border-radius: 10px; background: #e8f1f3; color: #12343b; font-size: 1.02rem; line-height: 1.5; }
+/* 🤝 같이 풀기 풀이 줄 · 💡 푸는 법 보기 (v486) */
+.lk-steps { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lk-step { padding: 7px 12px; border-radius: 10px; background: #e8f1f3; color: #12343b; font-size: 1.05rem; line-height: 1.5; }
+.lk-step.is-now { background: #ffe9bf; }
+.lk-step.is-ok { background: #dcf3e2; }
+.lk-step.is-told { background: #fde8da; }
+.lk-blank { display: inline-block; min-width: 38px; height: 1.5em; margin: 0 4px; vertical-align: middle; border: 2px solid #1f7f8c; border-radius: 8px; background: #fff; }
+.lk-how { margin: 0 0 8px; }
+.lk-howbtn { min-height: 44px; padding: 6px 16px; border: 2px solid #e8c36a; border-radius: 12px; background: #fff4d6; color: #6b4a00; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
 /* ✍️ 수학 직접 쓰기 숫자판 (v418 — padview 판을 낚시 카드 안에 · 카드는 늘 밝은 바탕이라 색을 따로 · 낚시 장면이 덜 가리게 촘촘히) */
 .lk-choices.is-pad { display: block; }
 .lk-card .math-pad { max-width: 400px; }

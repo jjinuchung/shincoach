@@ -116,7 +116,7 @@ test('↩️ 다시 열면 — 뜰채 한 번 더로 낸 수는 수학 차례 �
 
 test('🔌 낚시터 잇기 — 뜰채 빚이 있으면 수학부터 · 배운 칸은 ctx.again · 답마다 netOwe · 새 물고기면 풀림 · 카드 머리 · 🤷 뒤엔 시간이 감 · 한 번 더 낸 수 기록', () => {
   const fv = src('js/fishview.js');
-  assert.match(fv, /const owe = stage === 'net' && ui\.owe && shares\.math > 0 \? ui\.owe : null;\n\s+if \(owe\) subj = 'math';\n\s+const order = askOrder\(shares, ui\.recent, subj\);/);
+  assert.match(fv, /const owe = stage === 'net' && ui\.owe && shares\.math > 0 \? ui\.owe : null;\n\s+if \(owe\) subj = 'math';\n[\s\S]{0,220}if \(solo\) subj = 'math';\n\s+const order = askOrder\(shares, ui\.recent, subj\);/);
   assert.match(fv, /const ctx = \{ fish: ui\.castN, stage, \.\.\.\(owe && owe\.again && s === 'math' \? \{ again: owe\.again \} : \{\}\) \};/);
   assert.match(fv, /h\.onAnswer\(subj, ok, stage, q, [^\n]*\n\s+ui\.owe = netOwe\(ui\.owe, stage, subj, q, ok, info\.how\);/, '답마다(보기·숫자판 모두 answered를 지남 · v477 how)');
   assert.match(fv, /ui\.castN \+= 1;[^\n]*\n\s+ui\.owe = null;/, '새 물고기면 풀림');
@@ -125,9 +125,9 @@ test('🔌 낚시터 잇기 — 뜰채 빚이 있으면 수학부터 · 배운 �
   assert.match(fv, /answered\(ok, \{ trap: r && r\.trap, how: r \? 'typed' : 'idk' \}\);\n\s+if \(!r\) ui\.padOpen = false;/, '🤷이면 바로 시간이 간다');
   assert.match(fv, /if \(!ui\.dexOpen && !ui\.shopOpen && !ui\.padOpen\) ui\.used \+= activeStep\(/, '써 보고 틀린 풀이를 읽는 동안은 그대로 멈춤');
   const lk = src('js/lakeview.js');
-  assert.match(lk, /if \(subj === 'math' && ctx && ctx\.again && mathSrc\) \{\n\s+const q = againMake\(mathSrc, ctx\.again, seed\);\n\s+if \(q\) return q;\n\s+\}\n\s+if \(subj === 'math' && rq && mathSrc && alive\(\)\) \{/, '다시 풀기 줄보다 먼저');
+  assert.match(lk, /if \(subj === 'math' && ctx && ctx\.again && mathSrc && [^\n]*ht\.off\([^\n]*\) \{\n\s+const q = againMake\(mathSrc, ctx\.again, seed\);\n\s+if \(q\) return q;\n\s+\}\n[\s\S]{0,500}if \(subj === 'math' && rq && mathSrc && alive\(\)\) \{/, '다시 풀기 줄보다 먼저');
   assert.match(lk, /\.\.\.\(subj === 'math' && q && q\.again \? \{ \[FISH_AGAIN_Q\]: 1 \} : \{\}\)/);
-  assert.match(lk, /return redoAsker\(\(subj, seed, lv\) => base\([^\n]*\), srcs && srcs\.math, rq, alive\);/, '한 번 더도 직접 쓰기 원천(srcs.math)으로');
+  assert.match(lk, /return redoAsker\(\(subj, seed, lv\) => base\([^\n]*\), srcs && srcs\.math, rq, alive, ht\);/, '한 번 더도 직접 쓰기 원천(srcs.math)으로');
 });
 
 test('🥅 netGain (Codex 222차 P2-3) — 못 푼 수학이 남았으면 수학을 맞혀야만 다가옴 · 다른 과목 정답·문제 없음으론 안 다가옴 · 빚이 없으면 예전처럼', () => {

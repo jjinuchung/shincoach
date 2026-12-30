@@ -19,8 +19,13 @@ export function learnedPad(q, stemKey = '') {
     texts: q.choices.map((c) => String(c.text)),
     keepDen: !!q.keepDen,
     known: ((q.probe && q.probe.allWrong) || []).filter((w) => w && w.tag).map((w) => ({ text: String(w.text), tag: w.tag, hint: mathHint(q, { ok: false, tag: w.tag }) })),
-    why: mathHint(q, { ok: false }),
+    why: mathHint(q, { ok: false }) || stepsLine(q),
   };
+}
+/** 어느 오답이든 보일 풀이(whyAny)가 없는 칸(분수·섞인 계산 14칸)은 풀이 줄을 이어서 — 모르는 실수로 틀리면 정답만 나오던 것 (v486) */
+function stepsLine(q) {
+  const st = q && q.solve && Array.isArray(q.solve.steps) ? q.solve.steps : [];
+  return st.length ? `풀이: ${st.map((s) => String(s).replace(/\*\*/g, '').trim()).join(' ')}` : '';
 }
 
 /** 「12.3 cm」「1380 g」「3마리」「−5」 → { n: 수 글, u: 단위('' = 없음) } · 수 하나와 단위 말이 아니면(분수·식·이름) null */

@@ -113,7 +113,7 @@ test('🔗 배선 — 첫 오답 가볍게 · 🙈은 비슷한 문제 뒤 · �
   assert.ok(read('js/stats.js').includes("t.rq ? ' — 확인 차례에 틀린 뒤 그만둠(칸 그대로 · 그날은 연습)'"));
   // ④ 낚시 · db
   assert.ok(read('js/lakeview.js').includes("const mk = subj === 'math' && q && !q.fm ? fishMathKey(q.id, ok, Date.now(), Math.random) : '';"));
-  assert.ok(read('js/db.js').includes("'useSlots', 'essaySayKeys', 'fishMathKeys',"));
+  assert.ok(read('js/db.js').includes("'useSlots', 'fishHelpKeys', 'essaySayKeys', 'fishMathKeys',"));
   // css · 판
   assert.ok(read('css/style.css').includes('.math-fb.soft { color: #0f766e; }'));
   assert.ok(+(/const CACHE_VERSION = 'v(\d+)';/.exec(read('sw.js')) || [])[1] >= 377);

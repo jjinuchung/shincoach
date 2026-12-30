@@ -179,7 +179,7 @@ test('🔌 잇기: journeyMathSource가 learnedPool로 keys · make 맨 앞에�
   const head = mj.slice(mj.lastIndexOf('/**', i), i);
   for (const w of ['🐣 안다·👑·📏', '🥚 배우는 중은 안 낸다', '🌱 학교 진도 먼저가 켜져 있으면 6학년·중1', 'make는 keys 밖의 칸이면 null']) assert.ok(head.includes(w), `주석: ${w}`);
   const lk = read('js/lakeview.js');
-  assert.match(lk, /const mathKeys = new Set\(\(ui\.src && ui\.src\.math && Array\.isArray\(ui\.src\.math\.keys\)\) \? ui\.src\.math\.keys : \[\]\);[^\n]*\n\s+const rq = redoQueue\(redoPlan\(days, today, mathKeys\)\);/);
+  assert.match(lk, /const mathKeys = new Set\(\(ui\.src && ui\.src\.math && Array\.isArray\(ui\.src\.math\.keys\)\) \? ui\.src\.math\.keys : \[\]\);[^\n]*\n[^\n]*helpTurn\(days, today, mathKeys, mathPadOn\(\)\)[^\n]*\n\s+const redoKeys = ht \? new Set\(\[\.\.\.mathKeys\]\.filter\([^\n]*\n\s+const rq = redoQueue\(redoPlan\(days, today, redoKeys\)\);/);
   assert.ok(lk.indexOf('ui.src = await loadSources();') < lk.indexOf('const mathKeys = new Set('), '원천을 읽은 뒤');
   assert.match(lk.split('\n')[2], /수학 이미 아는 칸\(🐣·👑·📏 · 🌱 켜지면 6학년·중1 뺌 — v439\)/);
   const fs = read('js/fishing.js');

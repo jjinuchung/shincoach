@@ -2970,10 +2970,15 @@ function battleQuestion(seed, stemKey = null) {
 export async function journeyMathSource() {
   try {
     if (!ui.opts) await buildOpts();
-    const [st, { mathKinds, MATH_KIND_LV, mathHint }] = await Promise.all([getMath(), import('./lakelevel.js')]);
+    const [st, { mathKinds, MATH_KIND_LV, mathHint }, { coachSteps }] = await Promise.all([getMath(), import('./lakelevel.js'), import('./lakehelp.js')]);
     const keys = learnedPool(st);
     if (!keys.length) return null;
     const allow = new Set(keys);
+    /** 🤝 같이 풀기·💡 푸는 법 보기 (v486) — 풀이 줄(빈칸) · 문제 꼴(바로 혼자도 같은 꼴로) · 글 그리기(분수를 세로로) */
+    const coachOf = (id, q) => {
+      const steps = coachSteps(id, q.solve && q.solve.steps, (q.choices.find((c) => c.ok) || {}).text, q.q);
+      return steps ? { steps, tk: String(q.key || ''), rich: richNode } : {};
+    };
     return {
       keys,
       make(id, seed, lv = 1, opt = {}) {
@@ -2989,7 +2994,7 @@ export async function journeyMathSource() {
               if (typed && !pad) continue;
               const L = MATH_KIND_LV[kind] || 1;
               const hint = (c) => mathHint(q, c); // v387 — 1단계(계산)도 틀린 보기에 그 실수의 풀이 한 줄 (🎒 대여행은 hint를 안 씀)
-              return { id: `m:${id}`, label: `🔢 ${nameOf(id)}`, qNode: () => qtNode(q.q), qk: String(q.q), lv: L, choices: q.choices.map((c) => ({ text: String(c.text), ok: !!c.ok, node: () => richNode(c.text), ...(hint(c) ? { hint: hint(c) } : {}) })), ...(pad ? { pad } : {}) };
+              return { id: `m:${id}`, label: `🔢 ${nameOf(id)}`, qNode: () => qtNode(q.q), qk: String(q.q), lv: L, choices: q.choices.map((c) => ({ text: String(c.text), ok: !!c.ok, node: () => richNode(c.text), ...(hint(c) ? { hint: hint(c) } : {}) })), ...(pad ? { pad, ...coachOf(id, q) } : {}) };
             }
           }
         }

@@ -1219,6 +1219,8 @@ export const FISH_PAD_Q = ['fishPadQ', 'fishPadOk', 'fishPadIdk'];
 export const FISH_MATH_AT = 'fishMathAt';
 /** 그날 🥅 뜰채에서 못 푼 숫자판 수학을 같은 칸·다른 수로 한 번 더 낸 수 (v419 — 수학 칸 안의 몫 · 다시 열 때 차례 자리에서 뺀다) */
 export const FISH_AGAIN_Q = 'fishAgainQ';
+/** 그날 💡 푸는 법을 보고 푼 숫자판 수학 — 낸·맞힌 (v486 — 수학 칸 안의 몫 · ✍️ 직접 쓰기 칸·과목 단계 셈에서는 뺀다) */
+export const FISH_TIP_Q = ['fishTipQ', 'fishTipOk'];
 export const AGAIN_BADGE = '🔁 숫자만 바꿔 한 번 더';
 /** 그날 ③ 챔질 수 · 그 가운데 ⚡ 빠른 챔질(깊이 걸림) 수 (v477 — 바늘 걸기 문제 대신 손맛) */
 export const FISH_HOOK = ['fishHookN', 'fishHookFast'];
@@ -1484,8 +1486,8 @@ export function subjectSteps(days, today) {
       const st = stepsOfDay(r);
       if (!hasOwn(st, s) && !fished(r)) continue;
       if ((hasOwn(st, s) ? st[s] : 0) !== cur) break;
-      q += nz(r[FISH_DAY_Q[s][0]]);
-      ok += nz(r[FISH_DAY_Q[s][1]]);
+      q += nz(r[FISH_DAY_Q[s][0]]) - (s === 'math' ? nz(r[FISH_TIP_Q[0]]) : 0); // 💡 도움을 받은 답은 단계 셈에 안 넣는다 (v486)
+      ok += nz(r[FISH_DAY_Q[s][1]]) - (s === 'math' ? nz(r[FISH_TIP_Q[1]]) : 0);
     }
     let next = cur;
     if (q >= STEP_NEED) {

@@ -31,6 +31,7 @@ import { coachState, COACH_KEEP_DAYS } from './feedback.js'; // 👨‍👩‍�
 import { topicById, topicLabel, topicWeekLine } from './essaytopic.js'; // 💡 오늘의 글감 (v388 — 순수)
 import { MSG_LEN, FROM, iconOf } from './familymsg.js'; // 💌 한 줄 메시지 (v288) · 📮 편지 포켓몬이 보낸 말 표시 (v415)
 import { allMsgs, addLocal, seenNow } from './familyview.js';
+import { helpDayText, helpNowLine } from './lakehelp.js'; // 🤝 (v486)
 import { SPECIES, lakeOf, lakeDayLine, FISH_COINS, FISH_DAY_MIN, SHARE_MIN, SHARE_MAX, PLACES, PLACE_KO, RIVER_NEED, SEA_NEED, BOAT_NEED, placeOpen, GEAR, hasGear, pickOf, lenLabel, STEP_NEED, STEP_UP, STEP_DOWN } from './fishing.js'; // 🎣 학습 낚시터 📊 카드 (v366 — 순수 · v368 🏞️ 강·🎒 채비 · v386 🚤 배 · v387 🔁·🎚️)
 
 const $ = (id) => document.getElementById(id);
@@ -499,10 +500,12 @@ export async function renderStats() {
       gr.appendChild(el('span', 'name', '🎒 채비'));
       gr.appendChild(el('span', 'meta', `${bought.length ? bought.map((g) => `${g.emoji} ${g.ko}`).join(' · ') : '산 것 없음'} · 지금 ${PLACE_KO[pk.place]} · 미끼 ${(GEAR.find((g) => g.id === pk.bait) || GEAR[0]).ko}`));
       cl.appendChild(gr);
+      const helpNow = helpNowLine(daily, todayKey()); // 🤝 같이 풀 칸·확인 기다리는 칸·쉬는 칸 (v486)
+      if (helpNow) cl.appendChild(el('p', 'stats-note', helpNow));
       for (const d of rows) {
         const row = el('div', 'stats-row');
         row.appendChild(el('span', 'name', d.date.slice(5)));
-        row.appendChild(el('span', 'meta', lakeDayLine(d).replace(/^🎣 낚시터 /, '')));
+        row.appendChild(el('span', 'meta', [lakeDayLine(d).replace(/^🎣 낚시터 /, ''), helpDayText(d)].filter(Boolean).join(' · ')));
         cl.appendChild(row);
       }
       main.appendChild(cl);

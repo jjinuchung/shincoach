@@ -30,8 +30,9 @@
 // v477 (품질 점검 ④ 「추천대로」): 🎯 오늘의 대물 — 홈 띠 한 줄(fishing.bigHomeLine) · 창에 big·bigDone · 낚으면 그날 fishBig ·
 //   ⚡ 챔질 손맛 onHook → fishHookN·fishHookFast · 🥅 써서 두 번 틀려 넘어감 onNetFree → fishNetFree (한 마리 문제 수는 fishing.STARS·chumOf)
 import { openLake, isLakeOpen, openDexView, isDexOpen } from './fishview.js';
-import { SUBJECTS, doneOf, subjectShares, dayLeftSec, FISH_DAY_Q, FISH_DAY_MIN, FISH_FM_Q, FISH_LV_Q, FISH_REDO_Q, FISH_PAD_Q, FISH_MATH_AT, FISH_AGAIN_Q, FISH_RIVER, FISH_SEA, FISH_BOAT, FISH_HOOK, FISH_NET_FREE, FISH_BIG, bigTargetOf, bigDone, bigHomeLine, fishMathKey, redoKey, redoPlan, redoQueue, qFingerprint, waitKey, subjectSteps, stepLines, okOfDay, WEATHER, weatherOf, dexRows, pickOf, riverOpen, seaOpen, boatOpen, boatRest, GEAR, hasGear, PLACE_KO } from './fishing.js';
+import { SUBJECTS, doneOf, subjectShares, dayLeftSec, FISH_DAY_Q, FISH_DAY_MIN, FISH_FM_Q, FISH_LV_Q, FISH_REDO_Q, FISH_PAD_Q, FISH_MATH_AT, FISH_TIP_Q, FISH_AGAIN_Q, FISH_RIVER, FISH_SEA, FISH_BOAT, FISH_HOOK, FISH_NET_FREE, FISH_BIG, bigTargetOf, bigDone, bigHomeLine, fishMathKey, redoKey, redoPlan, redoQueue, qFingerprint, waitKey, subjectSteps, stepLines, okOfDay, WEATHER, weatherOf, dexRows, pickOf, riverOpen, seaOpen, boatOpen, boatRest, GEAR, hasGear, PLACE_KO } from './fishing.js';
 import { fishMathQ, fishMathReady } from './fishmath.js';
+import { helpTurn, helpKey, helpRows } from './lakehelp.js'; // 🤝 같이 풀기 (v486)
 import { UNIT_DRILL, unitStage, unitFishToday, unitFishCommit, answerSecOf } from './mathprog.js';
 import { lvFor } from './lakelevel.js';
 import { orderOf } from './journey.js';
@@ -167,7 +168,7 @@ export function askFrom(src, subj, today, at, seed, lv = 1, tag = 'lake', max = 
 export function startOf(d) {
   return Object.fromEntries(SUBJECTS.map((s) => {
     // 🔁 뜰채 한 번 더(v419)도 차례 줄 밖에서 낸다
-    const asked = Math.max(0, nz(d && d[FISH_DAY_Q[s][0]]) - (s === 'math' ? nz(d && d[FISH_FM_Q[0]]) + nz(d && d[FISH_REDO_Q[0]]) + nz(d && d[FISH_AGAIN_Q]) : 0));
+    const asked = Math.max(0, nz(d && d[FISH_DAY_Q[s][0]]) - (s === 'math' ? nz(d && d[FISH_FM_Q[0]]) + nz(d && d[FISH_REDO_Q[0]]) + nz(d && d[FISH_AGAIN_Q]) + helpRows(d && d.fishHelpKeys).filter((r) => r.kind !== 'c').length : 0)); // 💪·🔁 확인(v486)도 차례 줄 밖
     // ✍️ 수학은 차례 줄에서 실제로 넘긴 자리(fishMathAt — 숫자로 못 내 건너뛴 칸까지 · v418 Codex 221차 P2-3)가 더 크면 그 뒤부터
     return [s, s === 'math' ? Math.max(asked, nz(d && d[FISH_MATH_AT])) : asked];
   }));
@@ -205,17 +206,53 @@ export function againMake(src, again, seed) {
   delete out.redo;
   return out;
 }
-export function redoAsker(base, mathSrc, rq, alive = () => true) {
+/**
+ * 🤝 같이 풀기·바로 혼자·확인 문제 만들기 (v486) — h = helpTurn.take의 것 · 숫자판 문제이고 풀이 줄이 있어야 · 지난 문제(avoid 지문)와 다른 수로 ·
+ * 바로 혼자(tk)는 같은 꼴을 먼저(HELP_TRY번 안에 없으면 다른 꼴) · 못 만들면 null → 문제 + help { id, kind }
+ */
+const HELP_TRY = 60;
+export function helpMake(src, h, seed) {
+  if (!src || typeof src.make !== 'function' || !h || !h.id) return null;
+  let other = null;
+  for (let t = 0; t < HELP_TRY; t++) {
+    let q = null;
+    try { q = src.make(h.id, ((Number(seed) || 0) + 15485863 + t * 7919) >>> 0, 1); } catch { q = null; }
+    if (!q || !q.pad || !Array.isArray(q.steps) || !q.steps.length || !Array.isArray(q.choices) || q.choices.filter((c) => c.ok).length !== 1) { if (t >= 5 && !other) return null; continue; }
+    if (h.avoid && qFingerprint(q.qk) === h.avoid) continue;
+    const out = { ...q, help: { id: h.id, kind: h.kind } };
+    if (!h.tk || qFingerprint(q.tk) === h.tk) return out;
+    other = other || out;
+  }
+  return other;
+}
+/** 🤝 길에 있거나 쉬는 칸은 보통 문제에서 건너뜀 (v486) — 차례 줄(keys)은 그대로 두고 make만 null로(askFrom이 다음 칸으로) */
+export function helpSrcs(srcs, ht) {
+  const m = srcs && srcs.math;
+  if (!ht || !m || typeof m.make !== 'function') return srcs;
+  return { ...srcs, math: { ...m, make: (id, ...rest) => (ht.off(id) ? null : m.make(id, ...rest)) } };
+}
+export function redoAsker(base, mathSrc, rq, alive = () => true, ht = null) {
   return (subj, seed, lv = 1, ctx = {}) => {
     if (rq && ctx && ctx.fish !== undefined) rq.at(ctx.fish);
     // 🥅 뜰채에서 못 푼 칸을 숫자만 바꿔 (v419) — 다시 풀기 줄(rq)은 꺼내지 않는다
-    if (subj === 'math' && ctx && ctx.again && mathSrc) {
+    // (🤝 길에 든 칸은 뜰채 한 번 더로도 안 낸다 — 다른 수학으로 · v486 Codex 361)
+    if (subj === 'math' && ctx && ctx.again && mathSrc && !(ht && ht.off(String(ctx.again.id || '').slice(2)))) {
       const q = againMake(mathSrc, ctx.again, seed);
       if (q) return q;
     }
+    // 🤝 같이 풀기·💪 바로 혼자·🔁 사흘 뒤 확인이 먼저 (v486) — 못 만드는 칸은 빼고 다음 칸
+    if (subj === 'math' && ht && mathSrc) {
+      for (let i = 0; i < 20; i++) {
+        const h = ht.take(ctx && ctx.fish, !alive()); // 자정을 넘겼으면 바로 혼자만
+        if (!h) break;
+        const q = helpMake(mathSrc, h, seed);
+        if (q) return q;
+        ht.bad(h.id);
+      }
+    }
     if (subj === 'math' && rq && mathSrc && alive()) {
       const r = rq.take();
-      const q = r ? redoMake(mathSrc, r, seed) : null;
+      const q = r && !(ht && ht.off(r.id)) ? redoMake(mathSrc, r, seed) : null; // 🤝 길에 든 칸은 다시 풀기로 또 안 낸다 (v486)
       if (q) return q;
     }
     return base(subj, seed, lv);
@@ -311,6 +348,7 @@ export function typedFirst(inner, plain) {
 export function padDelta(subj, ok, a) {
   const how = a && a.how;
   if (subj !== 'math' || (how !== 'typed' && how !== 'idk')) return {};
+  if (a.tip) return { [FISH_TIP_Q[0]]: 1, [FISH_TIP_Q[1]]: ok ? 1 : 0 }; // 💡 푸는 법을 보고 쓴 답은 따로 (v486)
   return { [FISH_PAD_Q[0]]: 1, [FISH_PAD_Q[1]]: ok ? 1 : 0, ...(how === 'idk' ? { [FISH_PAD_Q[2]]: 1 } : {}) };
 }
 /** 그날 단계별 칸 증분 (v378) — 2·3단계로 실제 낸 문제만 · 1단계·단계 모름은 {} */
@@ -493,12 +531,24 @@ export async function openLakeNow() {
     const atGap = start.math - nz(d && d[FISH_MATH_AT]);
     if (atGap > 0) log.put({ [FISH_MATH_AT]: atGap });
     const mathKeys = new Set((ui.src && ui.src.math && Array.isArray(ui.src.math.keys)) ? ui.src.math.keys : []); // 🌱·🥚로 거른 칸은 다시 풀기에도 안 낸다 (v439)
-    const rq = redoQueue(redoPlan(days, today, mathKeys)); // 🔁 지난 낚시 날 몫 → 오늘 앞 창에서 틀린 칸 (v387)
+    const ht = mathKeys.size ? helpTurn(days, today, mathKeys, mathPadOn()) : null; // 🤝 같이 풀기 (v486 — 숫자판일 때만 내고, 꺼도 쉬는 칸은 쉰다)
+    const redoKeys = ht ? new Set([...mathKeys].filter((id) => !ht.off(id) && !ht.recent(id))) : mathKeys; // 같이 풀어 본 칸의 옛 빚은 안 낸다
+    const rq = redoQueue(redoPlan(days, today, redoKeys)); // 🔁 지난 낚시 날 몫 → 오늘 앞 창에서 틀린 칸 (v387)
     const alive = () => clockDay() === today; // 창을 연 뒤 자정이 지나면 다시 풀기를 멈춤 (Codex 190차 #5 — 새 날 계획은 다시 열 때)
     const stp = subjectSteps(days, today); // 🎚️ 오늘 과목 단계 — 처음 연 때만 적는다 (v387)
     if (stp.write.length) applyDailyDelta(today, { fishSteps: stp.write }).catch(() => {});
     let stepDay = today; // 자정을 넘겨 답하면 새 날에도 지금 단계를 한 번 적는다 (#5)
     const ut = unitTurn(await getMath().catch(() => null), today, alive); // 📐 다지기 (v392)
+    /** 🤝 한 줄 적기 + 이 창의 차례에도 (v486) */
+    const noteHelp = (q, kind, ok, stuck) => {
+      if (!q || !q.help) return;
+      const at = Date.now();
+      const fp = qFingerprint(q.qk);
+      const tk = kind === 'c' ? qFingerprint(q.tk) : '';
+      const hk = helpKey(q.help.id, kind, ok, stuck, fp, at, Math.random, tk);
+      if (hk) applyDailyDelta(clockDay(), { fishHelpKeys: [hk] }).catch(() => {});
+      if (ht) ht.event({ id: q.help.id, kind, ok, line: stuck, fp, at, tk });
+    };
     const pk = pickOf(getProfileSnapshot());
     syncFriends().catch(() => {}); // 🧸 낚시터를 열 때도 받기 (10분에 한 번 · 실패했으면 바로 다시 — Codex 353 P2-2)
     openLake({
@@ -525,13 +575,14 @@ export async function openLakeNow() {
           return q ? { ...q, qNode: () => fmNode(q) } : null;
         };
         const srcs = typed ? typedSrcs(ui.src) : ui.src;
+        const line = helpSrcs(srcs, ht); // 🤝 길에 있는 칸은 보통 차례에서 건너뜀 (v486)
         // 수학은 넘긴 자리를 그날 칸에(자정 뒤엔 안 적음) · 직접 쓰기면 수학 차례 줄을 한 바퀴 다 본다(wide)
         const atStep = (subj, step) => { if (subj === 'math' && alive()) log.put({ [FISH_MATH_AT]: step }); };
-        const inner = mathMix(asker(srcs, day, start, 'lake', atStep, typed ? ['math'] : []), fm(typed));
-        const plain = typed ? mathMix(asker({ math: ui.src && ui.src.math }, day, start), fm(false)) : null;
+        const inner = mathMix(asker(line, day, start, 'lake', atStep, typed ? ['math'] : []), fm(typed));
+        const plain = typed ? mathMix(asker(helpSrcs({ math: ui.src && ui.src.math }, ht), day, start), fm(false)) : null;
         const base = typedFirst(inner, plain);
         // 🔶 소리만 문제는 영어 목소리가 있을 때만 (v378) · 🔁 물고기마다 첫 수학 차례에 다시 풀기 (v387 — 직접 쓰기면 다시 풀기도)
-        return redoAsker((subj, seed, lv) => base(subj, seed, lvFor(subj, lv, { listen: canListen() })), srcs && srcs.math, rq, alive);
+        return redoAsker((subj, seed, lv) => base(subj, seed, lvFor(subj, lv, { listen: canListen() })), srcs && srcs.math, rq, alive, ht);
       })(),
       forceStar: testStar(),
       weather: testWeather() || weatherOf(today),
@@ -566,11 +617,15 @@ export async function openLakeNow() {
         // 틀린 배운 칸은 그 문제의 단계·글 지문도 — 다시 열거나 다음 날에도 같은 단계·다른 문제로 (Codex 190차 #2)
         const cm = !ok && subj === 'math' && q && !q.fm && !q.redo ? /^m:([A-Za-z0-9_.-]{1,40})$/.exec(String(q.id || '')) : null;
         const fp = cm ? qFingerprint(q.qk) : '';
-        const wk = cm ? waitKey(cm[1], q.lv, fp, Date.now(), Math.random) : '';
+        const wk = cm && !q.help ? waitKey(cm[1], q.lv, fp, Date.now(), Math.random) : '';
         // 칸별 줄·다시 풀기 줄·틀린 칸 줄은 한 번에 — 하나만 적히면 다음 창이 그 칸을 또 다시 풀기로 낸다
         if (mk || rk || wk) applyDailyDelta(now, { ...(mk ? { fishMathKeys: [mk] } : {}), ...(rk ? { fishRedoKeys: [rk] } : {}), ...(wk ? { fishRedoWait: [wk] } : {}) }).catch(() => {});
-        if (cm && alive()) rq.wrong(cm[1], q.lv, fp); // 틀린 배운 칸 → 다음 물고기에 한 번 (v387)
+        // 🤝 (v486) 바로 혼자·사흘 뒤 확인은 제 줄도 · 보통 답은 내리 두 번 틀렸나를 이 창에서도 이어 셈
+        if (q && q.help && q.help.kind !== 'c') noteHelp(q, q.help.kind, ok, 0);
+        else if (ht && mk) ht.event({ id: mk.split('|')[0], kind: 'm', ok, at: Date.now() });
+        if (cm && !q.help && alive() && !(ht && ht.off(cm[1]))) rq.wrong(cm[1], q.lv, fp); // 틀린 배운 칸 → 다음 물고기에 한 번 (v387)
       },
+      onHelp: (q, stuck) => noteHelp(q, 'c', !stuck, stuck), // 🤝 같이 풀기를 마침 (v486 — 맞힌 수·정답률에 안 넣는다)
       onTime: (sec) => {
         const n = nz(sec);
         if (n <= sentSec) return;
