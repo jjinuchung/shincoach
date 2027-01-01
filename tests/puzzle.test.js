@@ -119,18 +119,15 @@ test('checkOrder: 자리별 비교, 같은 단어가 여러 번 나와도 됨', 
 test('🧩 드래그가 끼어도 빠져나갈 길이 있어야 한다 (앱을 껐다 켜지 않아도 되게)', async () => {
   const src = await readFile(new URL('../js/puzzle.js', import.meta.url), 'utf8');
 
+  // v489부터 손가락마다 따로 든다(ui.drags) — 동작은 tests/puzzletouch489.test.js가 실제로 돌려 본다
   const onDown = src.slice(src.indexOf('function onDown('), src.indexOf('function unbindDrag('));
-  assert.ok(!/if \(ui\.locked \|\| ui\.drag\) return;/.test(onDown),
-    '남아 있는 드래그 때문에 새 터치를 통째로 무시하면 안 된다 — 아이가 앱을 껐다 켜야 했던 원인');
-  assert.ok(/if \(ui\.drag\) cancelDrag\(\);/.test(onDown),
-    '다음 터치가 앞선 드래그를 되돌리고 정상 동작해야 한다');
-
-  assert.ok(/function cancelDrag\(\)/.test(src), '드래그를 정리하는 공통 출구가 있어야 한다');
-  const cancel = src.slice(src.indexOf('function cancelDrag()'), src.indexOf('function onMove('));
-  for (const 정리 of ['ui.drag = null', 'unbindDrag()', 'd.raf', 'd.scrollRaf', 'endDrag(d)']) {
+  assert.ok(/if \(d\.touch === null\) cancelDrag\(d\);/.test(onDown), '다음 누름이 앞선 드래그를 되돌리고 정상 동작해야 한다');
+  assert.ok(!/ui\.drags\.size/.test(onDown), '남아 있는 드래그 때문에 새 누름을 통째로 무시하면 안 된다 — 아이가 앱을 껐다 켜야 했던 원인');
+  const cancel = src.slice(src.indexOf('function letGo(d)'), src.indexOf('function cancelAll()'));
+  for (const 정리 of ['ui.drags.delete(d.key)', 'unbindDrag()', 'd.raf', 'd.scrollRaf', 'endDrag(d)']) {
     assert.ok(cancel.includes(정리), `cancelDrag가 ${정리} 까지 정리해야 한다`);
   }
 
-  assert.ok(/document\.hidden\) cancelDrag\(\)/.test(src), '화면이 꺼지면 드래그를 끝내야 한다');
-  assert.ok(/addEventListener\('blur', cancelDrag\)/.test(src), '다른 앱으로 넘어가도 드래그를 끝내야 한다');
+  assert.ok(/document\.hidden\) cancelAll\(\)/.test(src), '화면이 꺼지면 드래그를 끝내야 한다');
+  assert.ok(/addEventListener\('blur', cancelAll\)/.test(src), '다른 앱으로 넘어가도 드래그를 끝내야 한다');
 });

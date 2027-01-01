@@ -119,5 +119,5 @@ test('🔌 잇기 — 음악은 v487보다 작게 · 영상 신호는 capture로
   assert.equal(capture.play, true);
   for (const f of ['journeyview', 'moveview', 'rocketquiz']) { const t = rd(`js/${f}.js`); const i = t.indexOf("CustomEvent('shincoach:ttsstart')"); assert.ok(i > 0 && i < t.indexOf('speechSynthesis.speak('), f); }
   assert.match(rd('index.html'), /id="set-bgm">[\s\S]{0,200}말소리가 나올 때와 따라 말할 때는 잠깐 멈춰요/);
-  assert.match(rd('js/version.js'), /APP_VERSION = 'v488'/); assert.match(rd('sw.js'), /CACHE_VERSION = 'v488'/);
+  for (const [f, re] of [['js/version.js', /APP_VERSION = 'v(\d+)'/], ['sw.js', /CACHE_VERSION = 'v(\d+)'/]]) assert.ok(Number(re.exec(rd(f))[1]) >= 488, f);
 });

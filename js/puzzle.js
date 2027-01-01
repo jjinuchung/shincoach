@@ -106,29 +106,49 @@ const ui = {
   timer: null,
   onPlay: null,   // 🔊 다시 듣기 → 플레이어가 그 문장을 재생. onPlay(onEnd)의 onEnd는 재생이 끝났을 때 호출됨
   onClose: null,  // 끝났을 때 { solved, wrong } 전달
-  drag: null,     // 드래그 중 정보
+  drags: new Map(), // 지금 들고 있는 조각 (손가락·마우스마다 하나)
+  taps: new Map(),  // 단추·캐릭터를 누르고 있는 손가락 (손가락 번호 → 누른 것)
   slots: {},      // 단어의 "집" (원래 자리 인덱스 → 요소): 캐릭터가 있으면 말풍선, 없으면 자리 자체. 단어가 나가도 자리는 그대로
   chars: null,    // 이번 퍼즐에 나온 캐릭터 (결과에 실어 보냄 → 잡기 화면 후보)
-  dragEndAt: 0,   // 드래그가 끝난 시각 (직후에 따라오는 click을 무시)
+  dropIdx: '',    // 방금 놓은 조각의 자리와 시각 (performance.now · 그 카드로 바로 뒤따라오는 click을 무시)
+  dropAt: -1e9,
+  actAt: -1e9,    // 마지막으로 무언가 누르거나 놓은 시각 (그동안 얹혀만 있던 손가락을 가리는 데 쓴다)
   pendingAuto: false, // 화면이 꺼진 동안 자동 종료를 미뤄 둠
 };
 
 export function initPuzzle() {
-  // 정답 뒤에 다시 들으면 그 재생이 끝난 뒤 닫히도록 콜백을 다시 걸어줌
-  $('puzzle-listen').addEventListener('click', () => { if (ui.onPlay) ui.onPlay(ui.result && ui.result.solved ? onSolvedPlayEnd : undefined); });
-  $('puzzle-check').addEventListener('click', () => { unlock(); check(); });
+  $('puzzle-listen').addEventListener('click', listenAgain);
+  $('puzzle-check').addEventListener('click', pressCheck);
   $('puzzle-continue').addEventListener('click', finish);
+  // 👆 손가락 (v489 — 아래 「드래그 / 탭」 설명)
+  const root = $('puzzle');
+  root.addEventListener('touchstart', onTouchStart, { passive: false });
+  root.addEventListener('touchmove', onTouchMove, { passive: true });
+  root.addEventListener('touchend', onTouchEnd, { passive: false });
+  root.addEventListener('touchcancel', onTouchCancel);
+  window.addEventListener('resize', fitTouch);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fitTouch);
   document.addEventListener('visibilitychange', () => {
     // 화면이 꺼지거나 다른 앱으로 넘어가면 손을 뗀 이벤트가 안 온다 → 드래그를 여기서 끝낸다
     // (안 그러면 돌아왔을 때 조각이 하나도 안 눌린다)
-    if (document.hidden) cancelDrag();
+    if (document.hidden) cancelAll();
     if (document.hidden || !ui.open || !ui.pendingAuto) return;
     ui.pendingAuto = false;
     clearTimeout(ui.timer);
     ui.timer = setTimeout(autoFinish, 1000);
   });
   // 알림창이 내려오는 등 창이 포커스를 잃는 경우도 마찬가지 (화면은 켜져 있어 visibilitychange가 안 온다)
-  window.addEventListener('blur', cancelDrag);
+  window.addEventListener('blur', cancelAll);
+}
+
+/** 🔊 다시 듣기 — 정답 뒤에 다시 들으면 그 재생이 끝난 뒤 닫히도록 콜백을 다시 걸어줌 */
+function listenAgain() {
+  if (ui.onPlay) ui.onPlay(ui.result && ui.result.solved ? onSolvedPlayEnd : undefined);
+}
+
+function pressCheck() {
+  unlock();
+  check();
 }
 
 /** 자동 종료(정답 뒤): 화면이 꺼져 있으면 보류 — 잠긴 태블릿에서 다음 문장이 재생되지 않게 */
@@ -225,9 +245,12 @@ export function pickSome(arr, n, must = null, rng = Math.random) {
 /** 캐릭터 카드(그림·이름·빈 말풍선)를 누름: 단어가 집에 있으면 정답 칸으로, 정답 칸에 있으면 다시 집으로 */
 function onSlotClick(e) {
   if (ui.locked || !ui.open) return;
-  if (Date.now() - ui.dragEndAt < 400) return; // 드래그 직후 생기는 click은 무시
+  if (e.currentTarget.dataset.idx === ui.dropIdx && performance.now() - ui.dropAt < 400) return; // 조각을 놓은 직후 그 카드로 생기는 click은 무시
   if (e.target.closest && e.target.closest('.puzzle-chip')) return; // 조각 자체는 포인터 핸들러가 처리
-  const idx = e.currentTarget.dataset.idx;
+  tapSlot(e.currentTarget.dataset.idx);
+}
+
+function tapSlot(idx) {
   const home = ui.slots[idx];
   const chip = home.querySelector('.puzzle-chip') || $('puzzle-answer').querySelector(`.puzzle-chip[data-idx="${idx}"]`);
   if (chip) tapChip(chip);
@@ -282,7 +305,7 @@ export function closePuzzle() {
   ui.open = false;
   clearTimeout(ui.timer);
   ui.timer = null;
-  cancelDrag(); // 드래그 중에 닫히면 리스너·자리표시·복제본까지 정리
+  cancelAll(); // 드래그 중에 닫히면 리스너·자리표시·복제본까지 정리
   const root = $('puzzle');
   root.hidden = true;
   root.classList.remove('solved', 'shake');
@@ -316,6 +339,7 @@ function makeChip(word, idx) {
   el.className = 'puzzle-chip';
   el.textContent = word;
   el.dataset.idx = String(idx); // 원래 자리 (정답 공개 때 이 순서로 재배열)
+  el.addEventListener('click', (e) => { if (e.detail === 0 && ui.open) { tapChip(el); afterChange(); } }); // ⌨️ 키보드(Enter·Space)만 — 손가락·마우스 click은 detail이 1부터
   el.addEventListener('pointerdown', onDown); // 이동/놓기는 드래그 중에만 document에서 받음 (조각을 DOM에서 옮겨도 안 끊기게)
   return el;
 }
@@ -329,6 +353,7 @@ function afterChange() {
   $('puzzle-check').disabled = ui.locked || bank.querySelectorAll('.puzzle-chip').length > 0;
   // 단어를 건네준 캐릭터는 흐리게
   for (const slot of Array.from(bank.children)) slot.classList.toggle('taken', !slot.querySelector('.puzzle-chip'));
+  fitTouch();
 }
 
 // ── 드래그 / 탭 ──
@@ -336,22 +361,38 @@ function afterChange() {
 // 원칙: 드래그 중에는 잡은 조각을 DOM에서 옮기지 않는다 (옮기면 브라우저가 포인터 캡처를 놓쳐 드래그가 중간에 끊김 — 태블릿에서 재현).
 // 대신 원래 자리는 반투명(ghost)으로 남기고, 복제본이 손가락을 따라다니며, 들어갈 자리에는 점선 자리표시(drop)만 끼워 보여준다.
 // 이동/놓기 이벤트는 document에서 받아 손가락이 조각 밖으로 나가도 계속 따라온다.
+//
+// 🧩 v489 — **손가락은 touch 신호로** 받는다(마우스·펜은 pointer · 키보드는 click).
+// 다른 손가락 하나가 화면에 닿은 채 조금 움직이면(잡은 엄지·금 간 유리의 가짜 터치) 브라우저가 화면 밀기·확대로 여기고
+// 모든 손가락에 pointercancel을 보낸 뒤, 다 뗄 때까지 pointerdown·click을 아예 안 준다 → 조각도 단추도 먹통이 됐다.
+// touchstart·touchmove·touchend는 그동안에도 온다. 손가락마다 따로 들어(ui.drags) 다른 손가락이 끌던 것을 지우지 않는다.
 
-function onDown(e) {
-  if (ui.locked) return;
-  // ★ 앞선 드래그가 끝나지 못하고 남아 있으면 여기서 되돌리고, 이번 터치는 정상으로 받는다.
-  // 안드로이드에서는 드래그 도중 화면이 꺼지거나 알림·다른 앱으로 넘어가면 pointerup이 **아예 오지 않는다**.
-  // 그대로 두면 ui.drag가 남아 이 아래 모든 터치(탭·드래그)가 조용히 무시돼,
-  // 아이가 앱을 껐다 켜야만 퍼즐을 다시 할 수 있었다 (2026-09-17 진우 신고, 헤드리스로 재현).
-  if (ui.drag) cancelDrag();
-  if (e.pointerType === 'mouse' && e.button !== 0) return;
-  const chip = e.currentTarget;
+/** 이 기기가 손가락을 touch 신호로 주나 (아니면 pointer로 받는다) */
+const touchable = () => 'ontouchstart' in window;
+const TAP_SLOP = 15; // 손가락이 이만큼(px)까지 밀린 것은 누른 것이다 (아이 손끝은 누르면서 조금 밀린다 — 브라우저의 기준과 같게)
+const REST_MS = 600; // 이보다 오래 닿아 있고 그사이 다른 손가락이 무언가를 했으면, 얹혀 있던 손(손바닥·금 간 자리)으로 본다
+const rested = (p) => ui.actAt > p.t0 && performance.now() - p.t0 > REST_MS;
+
+/** 조각 잡기 — key: 손가락·마우스마다 하나 · touch: 손가락 번호(마우스·펜은 null) */
+function press(key, touch, chip, x, y) {
+  if (ui.locked || !ui.open) return;
+  // 같은 손가락·같은 조각에 남아 있던 것은 되돌리고 이번 누름을 받는다
+  for (const d of [...ui.drags.values()]) if (d.key === key || d.chip === chip) cancelDrag(d);
   const r = chip.getBoundingClientRect();
-  ui.drag = {
-    chip, id: e.pointerId, startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY,
-    offX: e.clientX - r.left, offY: e.clientY - r.top, w: r.width, h: r.height,
+  ui.drags.set(key, {
+    key, touch, chip, from: chip.parentNode, t0: performance.now(), startX: x, startY: y, x, y,
+    offX: x - r.left, offY: y - r.top, w: r.width, h: r.height,
     moved: false, clone: null, drop: null, raf: 0, scrollRaf: 0, card: null, evalX: -1e9, evalY: -1e9,
-  };
+  });
+}
+
+/** 마우스·펜 (touch 신호가 없는 기기에서는 손가락도) */
+function onDown(e) {
+  if (e.pointerType === 'touch' && touchable()) return; // 손가락은 onTouchStart가 받는다
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  // ★ 앞선 드래그가 끝나지 못하고 남아 있으면 여기서 되돌리고, 이번 누름은 정상으로 받는다 (v70 — 놓는 신호가 안 오는 때가 있다)
+  for (const d of [...ui.drags.values()]) if (d.touch === null) cancelDrag(d);
+  press(`p${e.pointerId}`, null, e.currentTarget, e.clientX, e.clientY);
   document.addEventListener('pointermove', onMove);
   document.addEventListener('pointerup', onUp);
   document.addEventListener('pointercancel', onCancel);
@@ -364,55 +405,149 @@ function unbindDrag() {
   document.removeEventListener('pointercancel', onCancel);
 }
 
-/**
- * 진행 중인 드래그를 없던 일로 하고 흔적(복제본·자리표시·ghost·리스너·rAF)을 모두 정리한다.
- * 조각 자체는 드래그 중에 DOM에서 옮기지 않으므로 원래 자리에 그대로 있다.
- * 손을 뗀 이벤트를 못 받는 모든 경우(화면 꺼짐, 앱 전환, 퍼즐 닫힘, 다음 터치)의 공통 출구.
- */
-function cancelDrag() {
-  const d = ui.drag;
-  if (!d) return;
-  ui.drag = null;
-  unbindDrag();
+/** 들고 있던 것을 내려놓기 직전 공통 정리 (목록에서 빼고 예약해 둔 그리기를 지움) */
+function letGo(d) {
+  ui.drags.delete(d.key);
+  if (d.touch === null) unbindDrag();
   if (d.raf) { cancelAnimationFrame(d.raf); d.raf = 0; }
   if (d.scrollRaf) { cancelAnimationFrame(d.scrollRaf); d.scrollRaf = 0; }
+}
+
+/**
+ * 드래그 하나를 없던 일로 하고 흔적(복제본·자리표시·ghost·리스너·rAF)을 모두 정리한다.
+ * 조각 자체는 드래그 중에 DOM에서 옮기지 않으므로 원래 자리에 그대로 있다.
+ */
+function cancelDrag(d) {
+  letGo(d);
   if (d.moved) endDrag(d);
 }
 
-function onMove(e) {
-  const d = ui.drag;
-  if (!d || e.pointerId !== d.id) return;
+/** 손을 뗀 신호를 못 받는 모든 경우(화면 꺼짐, 앱 전환, 퍼즐 닫힘, 판정)의 공통 출구 — 모두 되돌린다 */
+function cancelAll() {
+  ui.taps.clear();
+  for (const d of [...ui.drags.values()]) cancelDrag(d);
+}
+
+function moveDrag(d, x, y) {
   if (!d.moved) {
-    if (Math.abs(e.clientX - d.startX) + Math.abs(e.clientY - d.startY) < 8) return; // 살짝 흔들린 건 탭으로
+    // 살짝 흔들린 건 탭으로
+    if (d.touch === null ? Math.abs(x - d.startX) + Math.abs(y - d.startY) < 8 : Math.hypot(x - d.startX, y - d.startY) <= TAP_SLOP) return;
     d.moved = true;
     beginDrag(d);
   }
-  d.x = e.clientX;
-  d.y = e.clientY;
+  d.x = x;
+  d.y = y;
   d.clone.style.transform = `translate(${d.x - d.offX}px, ${d.y - d.offY}px)`; // 복제본은 매번 (transform만이라 가벼움)
   // 자리표시 계산은 6px 이상 움직였을 때 한 프레임에 한 번만
   if (Math.abs(d.x - d.evalX) + Math.abs(d.y - d.evalY) < 6) return;
-  if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (ui.drag === d) { d.evalX = d.x; d.evalY = d.y; updateDrop(d); } });
+  if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (ui.drags.get(d.key) === d) { d.evalX = d.x; d.evalY = d.y; updateDrop(d); } });
+}
+
+function dropDrag(d) {
+  letGo(d);
+  const kept = d.chip.parentNode === d.from; // 쥐고 있는 사이 다른 손가락이 이미 옮겼으면 그대로 둔다
+  if (d.moved) { if (kept) { updateDrop(d); finishDrop(d); } endDrag(d); }
+  else if (rested(d)) return; // 얹혀만 있던 손가락을 뗀 것
+  else if (kept) tapChip(d.chip);
+  ui.dropIdx = d.chip.dataset.idx;
+  ui.dropAt = ui.actAt = performance.now();
+  afterChange();
+}
+
+function onMove(e) {
+  const d = ui.drags.get(`p${e.pointerId}`);
+  if (d) moveDrag(d, e.clientX, e.clientY);
 }
 
 function onUp(e) {
-  const d = ui.drag;
-  if (!d || e.pointerId !== d.id) return;
-  ui.drag = null;
-  unbindDrag();
-  if (d.raf) cancelAnimationFrame(d.raf);
-  if (d.moved) { updateDrop(d); finishDrop(d); endDrag(d); } else tapChip(d.chip);
-  afterChange();
+  const d = ui.drags.get(`p${e.pointerId}`);
+  if (d) dropDrag(d);
 }
 
 function onCancel(e) {
-  const d = ui.drag;
-  if (!d || e.pointerId !== d.id) return;
-  ui.drag = null;
-  unbindDrag();
-  if (d.raf) cancelAnimationFrame(d.raf);
-  if (d.moved) endDrag(d);
-  afterChange();
+  const d = ui.drags.get(`p${e.pointerId}`);
+  if (d) { cancelDrag(d); afterChange(); }
+}
+
+const TAP_SEL = '#puzzle-listen, #puzzle-check, #puzzle-continue, .puzzle-slot.has-char';
+
+function onTouchStart(e) {
+  if (!ui.open) return;
+  // ★ 지금 화면에 없는 손가락의 것은 놓는 신호를 못 받고 남은 것 → 되돌린다 (v70과 같은 까닭 — 여기서는 확실히 안다)
+  const live = new Set(Array.from(e.touches, (t) => t.identifier));
+  for (const t of Array.from(e.changedTouches)) live.delete(t.identifier); // 새로 닿은 손가락이 옛 번호를 다시 쓸 수 있다
+  for (const d of [...ui.drags.values()]) if (d.touch !== null && !live.has(d.touch)) cancelDrag(d);
+  for (const id of [...ui.taps.keys()]) if (!live.has(id)) ui.taps.delete(id);
+  for (const t of Array.from(e.changedTouches)) {
+    const el = t.target;
+    if (!el || !el.closest) continue;
+    const chip = el.closest('.puzzle-chip');
+    if (chip) {
+      if (e.cancelable) e.preventDefault(); // 조각은 여기서 다 처리한다 — 뒤따르는 click이 옮긴 조각을 도로 되돌리지 않게
+      press(`t${t.identifier}`, t.identifier, chip, t.clientX, t.clientY);
+      continue;
+    }
+    const hot = el.closest(TAP_SEL);
+    // 손가락 하나인데 막을 수 없는 손댐 = 미끄러지던 카드를 멈추려고 댄 것 → 누름이 아니다 (브라우저도 click을 안 준다)
+    if (hot && !hot.disabled && (e.cancelable || e.touches.length > 1)) ui.taps.set(t.identifier, { el: hot, x: t.clientX, y: t.clientY, t0: performance.now(), full: holds(hot) });
+  }
+}
+
+const holds = (el) => !!el.querySelector('.puzzle-chip'); // 카드에 낱말이 있나 (단추는 늘 false)
+const slipped = (p, t) => Math.hypot(t.clientX - p.x, t.clientY - p.y) > TAP_SLOP;
+
+function onTouchMove(e) {
+  for (const t of Array.from(e.changedTouches)) {
+    const d = ui.drags.get(`t${t.identifier}`);
+    if (d) moveDrag(d, t.clientX, t.clientY);
+    const p = ui.taps.get(t.identifier);
+    if (p && slipped(p, t)) ui.taps.delete(t.identifier);
+  }
+}
+
+function onTouchEnd(e) {
+  // 누르고 있는 사이 퍼즐이 저절로 닫혔다 → 뒤따르는 click이 그 자리에 새로 뜬 창(🎯 잡기)을 누르지 않게
+  if (!ui.open) { if (e.cancelable) e.preventDefault(); return; }
+  for (const t of Array.from(e.changedTouches)) {
+    const d = ui.drags.get(`t${t.identifier}`);
+    if (d) { moveDrag(d, t.clientX, t.clientY); dropDrag(d); } // 화면이 밀리는 동안엔 움직임 신호가 드물다 — 뗀 자리로 맞춘다
+    const p = ui.taps.get(t.identifier);
+    if (!p) continue;
+    ui.taps.delete(t.identifier);
+    if (slipped(p, t) || p.el.disabled) continue;
+    if (e.cancelable) e.preventDefault(); // 뒤따르는 click으로 두 번 눌리지 않게
+    if (rested(p) || holds(p.el) !== p.full) continue; // 얹혀만 있던 손가락 · 그사이 다른 손가락이 이미 옮긴 카드
+    ui.actAt = performance.now();
+    tapOn(p.el);
+  }
+}
+
+function onTouchCancel(e) {
+  for (const t of Array.from(e.changedTouches)) {
+    ui.taps.delete(t.identifier);
+    const d = ui.drags.get(`t${t.identifier}`);
+    if (d) { cancelDrag(d); afterChange(); }
+  }
+}
+
+/** 단추·캐릭터를 손가락으로 톡 */
+function tapOn(el) {
+  if (el.id === 'puzzle-listen') listenAgain();
+  else if (el.id === 'puzzle-check') pressCheck();
+  else if (el.id === 'puzzle-continue') finish();
+  else tapSlot(el.dataset.idx);
+}
+
+/**
+ * 화면 밀기·확대를 어디까지 둘지 — 퍼즐 창은 밀 것이 없으므로 막고(style.css), 카드가 화면보다 길 때만 위아래로 밀게,
+ * 이미 확대돼 있으면 줄일 수 있게 푼다.
+ */
+function fitTouch() {
+  if (!ui.open) return;
+  const root = $('puzzle');
+  const card = root.querySelector('.puzzle-card');
+  card.classList.toggle('tall', card.scrollHeight > card.clientHeight + 1);
+  root.classList.toggle('zoomed', !!window.visualViewport && window.visualViewport.scale > 1.01);
 }
 
 // 가로 모드·큰 글자에서는 카드가 화면보다 길어서 정답 칸이 화면 밖에 있을 수 있다
@@ -423,7 +558,7 @@ const EDGE_SPEED = 14;  // 한 프레임에 최대 이만큼 (px)
 
 function autoScroll(d) {
   d.scrollRaf = 0;
-  if (ui.drag !== d) return;
+  if (ui.drags.get(d.key) !== d) return;
   const card = d.card; // 매 프레임 찾지 않도록 잡을 때 한 번만 (beginDrag)
   if (card && card.scrollHeight > card.clientHeight + 1) {
     const r = card.getBoundingClientRect();
@@ -453,8 +588,6 @@ function beginDrag(d) {
 }
 
 function endDrag(d) {
-  ui.dragEndAt = Date.now();
-  if (d.scrollRaf) { cancelAnimationFrame(d.scrollRaf); d.scrollRaf = 0; }
   if (d.clone) d.clone.remove();
   d.clone = null;
   if (d.drop) d.drop.remove();
@@ -519,6 +652,7 @@ function finishDrop(d) {
 
 function check() {
   if (ui.locked || !ui.open) return;
+  cancelAll(); // 다른 손가락이 들고 있던 조각은 제자리로 — 판정한 뒤에 움직이지 않게
   const ans = $('puzzle-answer');
   for (const g of Array.from(ans.querySelectorAll('.puzzle-gap'))) g.remove();
   const chips = Array.from(ans.querySelectorAll('.puzzle-chip'));
