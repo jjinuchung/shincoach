@@ -511,11 +511,11 @@ async function weatherNow(today, days) {
   return Object.keys(wx.days).length ? w.wxMd(wx, days, today) : null;
 }
 
-/** 🔥 연속 공부 머리 줄 (v455) — 저장된 프로필 + 하루 기록 · 아버님만 보는 비공개 기록 */
+/** 🔥 연속 공부 머리 줄 (v455) — 저장된 프로필 + 하루 기록 · 아버님만 보는 비공개 기록 · 🏆 명예의 전당을 봤으면 그 아래 한 줄 (v490) */
 async function fireNowMd(today, days) {
-  const [{ getProfile }, fr] = await Promise.all([import('./db.js'), import('./fire.js')]);
+  const [{ getProfile }, fr, hl, { ROSTER }] = await Promise.all([import('./db.js'), import('./fire.js'), import('./hall.js'), import('./pokemon.js')]);
   const p = await getProfile();
-  return fr.fireMdLine(days, p || {}, today);
+  return [fr.fireMdLine(days, p || {}, today), hl.hallMdLine(p && p.hall, (id) => (ROSTER.find((r) => r.id === id) || {}).ko || String(id))].filter(Boolean).join('\n');
 }
 
 async function stockNow(today) {

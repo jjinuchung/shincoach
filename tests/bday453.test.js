@@ -41,7 +41,7 @@ test('🎂 명단 — 생일 선물 셋(히드런·파오젠·레지에레키)�
   assert.deepEqual([MON_TYPES[HEAT], MON_TYPES[PAO], MON_TYPES[REGI]], [['fire', 'steel'], ['dark', 'ice'], ['electric']], 'PokeAPI 실측');
   assert.equal(isGiftMon(25), false);
   assert.equal(isGiftMon('485'), true, '글자 번호도');
-  assert.equal(RARITY_IDS[4].filter((id) => isGiftMon(id)).length, 3);
+  assert.deepEqual(RARITY_IDS[4].filter((id) => isGiftMon(id)), [...GIFT_IDS, 649, 809, 1025], '🎂 셋 + 🏆 명예의 전당 셋(v490)');
 });
 
 test('🎂 잡는 길에서 안 나온다 — 과목 잡기 후보 · ⚔️ 배틀 상대 · 🤝 5일장 · 📝 문법 🎁 · 🎒 대여행·이사(전설이라)', () => {
@@ -280,7 +280,7 @@ test('🎈 생일 풍선 — 가게에서 안 판다(unknown · 가게 목록 �
   const rich = home({ coins: 1e6, items: { stone_math: 99, stone_english: 99 } });
   assert.deepEqual(houseBuyCheck(rich, BALLOON_ID), { ok: false, why: 'unknown' });
   assert.match(src('js/houseview.js'), /FURN\.filter\(\(f\) => f\.group === g\.key && !f\.gift\)/);
-  assert.equal(FURN.filter((x) => x.gift).length, 1);
+  assert.deepEqual(FURN.filter((x) => x.gift).map((x) => x.id), [BALLOON_ID, 'f_trophy'], '🏆 명예의 전당 트로피도(v490)');
 });
 
 test('🎵 노래 · 🌬️ 불기 · 부르는 말 (순수)', () => {

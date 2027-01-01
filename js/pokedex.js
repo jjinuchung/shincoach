@@ -1,5 +1,5 @@
 // 🎒 내 포켓몬(도감) 화면: 레벨·경험치·💰 코인, 잡은 포켓몬(그림·마릿수, 누르면 장식·염색), 못 잡은 포켓몬(검은 실루엣 + ???), 🛒 상점
-import { ROSTER, loadCharacters, nextUnlockLevel, unlockCountAt, subjectOf, isUltraBeast, isGiftMon } from './pokemon.js';
+import { ROSTER, loadCharacters, nextUnlockLevel, unlockCountAt, subjectOf, isUltraBeast, isGiftMon, isHallMon } from './pokemon.js';
 import { giftShown } from './bday.js'; // 🎂 생일 선물 전설 칸은 파티에서 본 뒤에만 (v453)
 import { fireState } from './fire.js'; // 🔥 과목을 합친 연속 공부 (v455 · 순수)
 import { getLevelInfo, getProfileSnapshot, shownRarity, RARITY, RARITY_UB, RARITY_PARA, caughtKinds, xpToReach, coins, getLook, inventory, getPartner, candyTotal } from './xp.js';
@@ -280,6 +280,7 @@ export async function openPokedex(opts) {
       else if (subjectOf(m.id) === 'korean') cell.appendChild(el('div', 'subj', '📚')); // 📚 국어에서만 (2026-10-11)
       else if (subjectOf(m.id) === 'nonsul') cell.appendChild(el('div', 'subj', '🖊️')); // 🖊️ 논술에서만 (2026-10-20)
       else if (subjectOf(m.id) === 'music') cell.appendChild(el('div', 'subj', '🎹')); // 🎹 음악 ♪ 칸에서만 온다 (v404)
+      else if (isHallMon(m.id)) cell.appendChild(el('div', 'subj', '🏆')); // 🏆 명예의 전당에서 고른 친구 (v490) — 과목은 gift라 🎂보다 먼저
       else if (subjectOf(m.id) === 'gift') cell.appendChild(el('div', 'subj', '🎂')); // 🎂 생일 선물 (v453)
       else if (subjectOf(m.id) === 'letter') cell.appendChild(el('div', 'subj', '📮')); // 📮 편지에서만 친구가 된다 (2026-10-27 — 잡는 곳 줄의 셈에는 안 넣는다: 「친구 몇 마리」 셈 없이)
       if (n > 0 && getPartner() === m.id) cell.appendChild(el('div', 'partner', '🤝'));

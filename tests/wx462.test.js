@@ -268,7 +268,7 @@ test('🔁 받기·창 흐름 (Codex 302 P2 셋) — 도시·날로 묶은 받�
   assert.match(v, /houseDo\(\(p\) => \(same\(\) \? openDayRule\(p, day, kind\) : \{ ok: false, why: 'stale' \}\)\)/, '트랜잭션 안에서도 다시 봄 (Codex 303)');
   assert.ok(v.indexOf('if (!same()) return out;') > 0 && v.indexOf('if (!same()) return out;') < v.indexOf('writeJSON(KEY_CHECK, rec);'), '받은 기록을 쓰기 전에도 다시 봄');
   assert.match(v, /if \(v && !v\.hidden && !document\.hidden\) retryT = setTimeout\(showReward, 3000\);/, '홈에서 막혀 있으면 다시 봄 · 내려간 동안은 쉼');
-  assert.match(v, /if \(typeof document === 'undefined' \|\| document\.hidden\) return false;/, '내려간 창은 띄우지 않음 (Codex 304)');
+  assert.match(src('js/homefree.js'), /if \(typeof document === 'undefined' \|\| document\.hidden\) return false;/, '내려간 창은 띄우지 않음 (Codex 304 · v490에서 homefree.js로)');
   assert.match(v, /const onHide = \(\) => \{ if \(document\.hidden && d\.open && !worn\) \{ away = true; d\.close\(\); \} \};/, '띄운 채 내려가면 닫아 잠금을 풂 · 입은 뒤엔 그대로');
   assert.match(v, /if \(res && res\.ok\) \{\n {8}worn = true;/, '입기가 되면 본 것으로');
   assert.match(v, /if \(away\) \{ resolve\(\); return; \}/, '내려가 닫힌 것은 본 것으로 안 적음');

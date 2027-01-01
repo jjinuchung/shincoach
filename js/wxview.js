@@ -10,6 +10,7 @@ import { getDaily, getProfile } from './db.js';
 import { getProfileSnapshot, onProfileReload, profileLoading, profileReady, houseDo } from './xp.js';
 import { todayKey, todayDoneKeys } from './track.js';
 import { sfx } from './sfx.js';
+import { homeFree } from './homefree.js'; // 홈이 맨 위에 보이나 (v490에서 옮김 — 🏆 명예의 전당과 함께 본다)
 
 const KEY_CHECK = 'shincoach.wxCheck'; // 이 기기의 오늘 날씨 받은 기록 { day, city, at, ok, kind, why }
 const KEY_SHOWN = 'shincoach.wxShown'; // 이 기기 띠에 그려 보인 조각 { snow, rain } — 새로 온 조각만 반짝이게
@@ -207,17 +208,6 @@ const acked = {};
 let ackT = 0;
 const S = { kind: '', tot: null, fresh: [] };
 
-/**
- * 홈이 맨 위에 보이나 — 홈 화면이고, 화면 가운데를 덮은 창(대화상자·🏡 집·🏝️ 섬 같은 겹친 창)이 없을 때만 ·
- * 옷 받기 창이 공부 화면이나 다른 창 위에 뜨지 않게(백업을 받아 프로필을 다시 읽는 때 등)
- */
-function homeFree() {
-  if (typeof document === 'undefined' || document.hidden) return false; // 내려간 창(다른 앱·다른 탭)은 띄우지 않는다 (Codex 304 P2)
-  const v = document.getElementById('view-home');
-  if (!v || v.hidden || document.querySelector('dialog[open]')) return false;
-  const e = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
-  return !!e && v.contains(e);
-}
 const meLook = () => {
   const a = avatarOf(getProfileSnapshot());
   return a.made ? a.look : null;

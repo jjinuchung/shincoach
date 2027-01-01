@@ -9,7 +9,7 @@ import { soundOnly } from './sounds.js';
 import { initDiag, renderDiag } from './diag.js';
 import { runSpeakCheck, prepareMic, releaseMic, resetRecognition, wordResults, micFailReason } from './speak.js';
 import { initPuzzle, openPuzzle, closePuzzle, pickPuzzle, PUZZLE_MIN_WORDS, PUZZLE_MAX_WORDS } from './puzzle.js';
-import { loadCharacters, downloadCharacters, pickCharacters, isUnlocked, unlockCountAt, ROSTER, formsOf, formUrl, forSubject, forPuzzle, forHole, isUltraBeast, favoriteFor } from './pokemon.js';
+import { loadCharacters, downloadCharacters, pickCharacters, isUnlocked, unlockCountAt, ROSTER, formsOf, formUrl, forSubject, forPuzzle, forHole, isUltraBeast, isGiftMon, favoriteFor } from './pokemon.js';
 // 🕳 울트라홀은 하나다 — 💎 스페셜 배지 8개(수학)로 열리고, 그 뒤에 영어 쪽 울트라비스트도 나온다 (아버님 결정 2026-09-28)
 import { gymClaimed } from './mathprog.js';
 import { initProfile, getLevelInfo, gainXp, catchAttempt, previewAttempt, puzzleXp, matchXp, XP, streakBefore, streakBonus, STREAK_MIN_DONE, flushProfile, coins, gainCoins, addItem, getLook, getPartner, hpOf, isTired, changeHp, getProfileSnapshot, lossesOf, battleWin, battleLoss, consumeItem, inventory, resetRarity, gainMushroom, hasKeystone, hasMegaStone, hasGmax, caughtCount, tickEgg, haveCount, monLv, videoStoneOwed, receiveVideoStones, receiveSpeakStone, receiveEssaySayStone, megaReady, zygBattle } from './xp.js';
@@ -1902,6 +1902,11 @@ function restoreSpot(spot) {
   video.currentTime = spot.time;
 }
 
+/** ⚙ 연습에 나올 포켓몬 — 🎁 선물로만 오는 포켓몬은 가진 것만 (생일·명예의 전당 깜짝 선물이 이름째 미리 나오지 않게 · v490) */
+function practiceCharacters() {
+  return unlockedCharacters().filter((c) => !isGiftMon(c.id) || haveCount(c.id) > 0);
+}
+
 /** ⚙ 배틀 연습: 아무 상대와 결과 반영 없이 (파트너도 내보낼 수 있음) */
 function startBattlePractice() {
   if (state.battleOpen) return; // 진행 중인 배틀을 연습으로 덮어쓰지 않음 (Codex #6)
@@ -1909,7 +1914,7 @@ function startBattlePractice() {
   if (!state.open || state.idx < 0) { showPlayerMessage('▶ 문장을 하나 연 뒤에 해 보세요 (따라 말할 문장이 필요해요)', 4000); return; }
   const mine = myBattleMons(true);
   if (!mine.length) { showPlayerMessage('🎯 먼저 포켓몬을 한 마리 잡아야 배틀을 해요', 4000); return; }
-  const opponent = pickBattleOpponent() || pickCharacters(unlockedCharacters(), 1)[0];
+  const opponent = pickBattleOpponent() || pickCharacters(practiceCharacters(), 1)[0];
   if (!opponent) return;
   if (!video.paused) video.pause();
   cancelShadowWait();
@@ -1930,7 +1935,7 @@ function startCatchPractice() {
   state.catchOpen = true;
   state.practiceOpen = true;
   openCatch({
-    candidates: pickCharacters(unlockedCharacters(), 4), levelInfo: getLevelInfo(), practice: true,
+    candidates: pickCharacters(practiceCharacters(), 4), levelInfo: getLevelInfo(), practice: true,
     ballCounts: inventory(),
     attempt: (id, opts) => previewAttempt(id, Math.random, opts),
     onDone: () => { state.catchOpen = false; state.practiceOpen = false; },
@@ -2025,8 +2030,8 @@ async function runCharacterDownload(manual, limit) {
     if (r.fail) {
       if (manual) updateCharStatus(`${r.ok}마리 받음, ${r.fail}마리 실패 — 인터넷 연결을 확인하고 다시 눌러 주세요`);
       else updateCharStatus(`${state.characters.length}/${ROSTER.length}마리 — 인터넷이 되면 나머지를 자동으로 받아요`);
-    } else if (r.ok > 0 && state.open) {
-      showPlayerMessage(`🎮 새 포켓몬 ${r.ok}마리가 도착했어요!`, 4000);
+    } else if (r.ok - (r.quiet || 0) > 0 && state.open) { // quiet = 🎁 선물 포켓몬 — 미리 말하지 않는다 (v490)
+      showPlayerMessage(`🎮 새 포켓몬 ${r.ok - (r.quiet || 0)}마리가 도착했어요!`, 4000);
     }
   } catch (e) {
     if (manual) updateCharStatus(`받지 못했어요 (${e.message || e}) — 인터넷 연결을 확인해 주세요`);

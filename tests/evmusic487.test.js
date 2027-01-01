@@ -9,7 +9,7 @@ const winL = {}; const docL = {}; // 신호는 처음 불러온 bgm.js 하나에
 globalThis.window = { addEventListener: (t, f) => { winL[t] = winL[t] || f; } };
 globalThis.document = { hidden: false, addEventListener: (t, f) => { docL[t] = docL[t] || f; } };
 
-const { EV_SONGS, EV_DIR } = await import('../js/evsongs.js');
+const { EV_SONGS, EV_DIR, HALL_SONG } = await import('../js/evsongs.js');
 const bgm = await import('../js/bgm.js');
 const { EV, EV_CACHE, evState, evShuffle, evNext, evResume, setBgmDeps, play, stop, bgmState, setBgmEnabled, warmBgm } = bgm;
 const root = new URL('../', import.meta.url);
@@ -28,7 +28,9 @@ test('목록 — 열 곡 · 파일이 적힌 크기 그대로 · 이름이 다 �
     s.marks.forEach((m, i) => assert.ok(i === 0 || m > s.marks[i - 1] + 2, s.key));
     assert.ok(s.marks.at(-1) < s.sec - 10, s.key);
   }
-  assert.deepEqual(readdirSync(new URL('audio/ev/', root)).filter((f) => f.endsWith('.m4a')).sort(), EV_SONGS.map((s) => s.file).sort());
+  assert.deepEqual(readdirSync(new URL('audio/ev/', root)).filter((f) => f.endsWith('.m4a')).sort(), [...EV_SONGS, HALL_SONG].map((s) => s.file).sort());
+  assert.equal(statSync(new URL(EV_DIR.slice(2) + HALL_SONG.file, root)).size, HALL_SONG.bytes, '🏆 명예의 전당 곡 (v490)');
+  assert.ok(!EV_SONGS.some((s) => s.key === HALL_SONG.key), '섞어 트는 차례에는 안 든다');
   const lic = rd('audio/ev/LICENSE.md');
   for (const w of ['MuseScore_General', 'Frank Wen', 'Michael Cowgill', 'S. Christian Collins', 'Permission is hereby granted, free of charge']) assert.ok(lic.includes(w), w);
 });

@@ -34,6 +34,7 @@ import { copyIsle, shellRule as isleShellRule, caveRule as isleCaveRule, doneRul
 import { bossAnswerRule as isleBossAnswerRule, bossTakeRule as isleBossTakeRule, bossGiveBackRule as isleBossGiveBackRule, bossHeldRule as isleBossHeldRule } from './isle.js'; // 🏆 섬 지킴이 대결 (v476)
 import { copyWx } from './wx.js'; // ❄️🌧️ 날씨 이벤트 (v462 · 순수)
 import { copyBday, bdaySeenRule, bdayPickRule } from './bday.js'; // 🎂 생일 파티 (v453 · 순수)
+import { copyHall, hallOpenRule, hallPickRule } from './hall.js'; // 🏆 명예의 전당 (v490 · 순수)
 import { fireGiftRule } from './fire.js'; // 🔥 30일·60일 선물 (v455 · 순수)
 import { moveBlocksTrip, moveStartRule, moveAnswerRule, moveSwapRule, moveEventRule, moveGiftRule, movePickRule, moveFurnRule, moveEndRule } from './moveday.js'; // 🚚 이사 대작전 (v397 — 순수)
 import { copyJourney, startRule as jrStartRule, answerRule as jrAnswerRule, swapRule as jrSwapRule, homeRule as jrHomeRule, pickRule as jrPickRule, eventRule as jrEventRule } from './journey.js'; // 🎒 포켓몬 대여행 (v341, 순수) · 구역 이벤트 (v362)
@@ -235,7 +236,9 @@ export const RARITY_IDS = {
       // 🎹 음악 전용 (2026-11-09) 전설·환상 5
       891, 892, 898, 1017, 1024,
       // 🎂 생일 선물 (2026-12-16 v453) 전설 3
-      485, 1002, 894],
+      485, 1002, 894,
+      // 🏆 명예의 전당 (2027-01-01 v490) 환상 3
+      649, 809, 1025],
 };
 const rarityById = {};
 for (const r of Object.keys(RARITY_IDS)) for (const id of RARITY_IDS[r]) rarityById[id] = Number(r);
@@ -464,7 +467,7 @@ function addDelta(d) {
 }
 
 function fromStored(p) {
-  return { ...EMPTY(), ...p, ...(p.house ? { house: copyHouse(p.house) } : {}), ...(p.avatar ? { avatar: copyAvatar(p.avatar) } : {}), ...(p.homePlay ? { homePlay: copyPlay(p.homePlay) } : {}), ...(p.homePhotos ? { homePhotos: copyPhotos(p.homePhotos) } : {}), ...(p.homeGuest ? { homeGuest: copyGuest(p.homeGuest) } : {}), ...(p.cook ? { cook: copyCook(p.cook) } : {}), ...(p.bday ? { bday: copyBday(p.bday) } : {}), ...(p.isle ? { isle: copyIsle(p.isle) } : {}), ...(p.wx ? { wx: copyWx(p.wx) } : {}), ...(p.journey ? { journey: copyJourney(p.journey) } : {}), ...(p.fishing ? { fishing: copyLake(p.fishing) } : {}), ...(p.aquarium ? { aquarium: copyAqua(p.aquarium) } : {}), ...(p.aquaTour ? { aquaTour: copyTour(p.aquaTour) } : {}), ...(p.piano ? { piano: copyPiano(p.piano) } : {}), ...(p.enTest ? { enTest: copyEnTest(p.enTest) } : {}), ...(p.film ? { film: copyFilm(p.film) } : {}), ...(p.enThrow ? { enThrow: throwsOf(p.enThrow) } : {}), caught: { ...(p.caught || {}) }, items: { ...(p.items || {}) }, mons: { ...(p.mons || {}) }, eggs: (p.eggs || []).map((e) => ({ ...e, days: [...((e && e.days) || [])] })), giftsGiven: { ...(p.giftsGiven || {}) }, fusions: copyFusions(p.fusions), trades: copyTrades(p.trades), parcels: { ...(p.parcels || {}) }, restsDone: copyRestsDone(p.restsDone), korDone: copyRestsDone(p.korDone), korMiss: missOf(p.korMiss), korQMiss: qMissOf(p.korQMiss), korReads: readsOf(p.korReads), korThrow: throwsOf(p.korThrow), korWords: wordsOf(p.korWords), korWordDay: wordDaysOf(p.korWordDay), korPuzzle: wordsOf(p.korPuzzle), korPuzzleDay: wordDaysOf(p.korPuzzleDay), korWrites: writesOf(p.korWrites), nonsul: wordsOf(p.nonsul), nonsulDay: wordDaysOf(p.nonsulDay), nonsulNewsDay: wordDaysOf(p.nonsulNewsDay), nonsulThrow: throwsOf(p.nonsulThrow), grammar: wordsOf(p.grammar), grammarDay: wordDaysOf(p.grammarDay), grammarKnown: knownOf(p.grammarKnown), grammarSeen: seenOf(p.grammarSeen), grammarMiss: gMissOf(p.grammarMiss), grammarDiag: diagOf(p.grammarDiag), grammarGift: giftOf(p.grammarGift), grammarVideo: videoSeenOf(p.grammarVideo), letters: lettersOf(p.letters), zyg: zygOf(p.zyg), sales: copySales(p.sales) };
+  return { ...EMPTY(), ...p, ...(p.house ? { house: copyHouse(p.house) } : {}), ...(p.avatar ? { avatar: copyAvatar(p.avatar) } : {}), ...(p.homePlay ? { homePlay: copyPlay(p.homePlay) } : {}), ...(p.homePhotos ? { homePhotos: copyPhotos(p.homePhotos) } : {}), ...(p.homeGuest ? { homeGuest: copyGuest(p.homeGuest) } : {}), ...(p.cook ? { cook: copyCook(p.cook) } : {}), ...(p.bday ? { bday: copyBday(p.bday) } : {}), ...(p.hall ? { hall: copyHall(p.hall) } : {}), ...(p.isle ? { isle: copyIsle(p.isle) } : {}), ...(p.wx ? { wx: copyWx(p.wx) } : {}), ...(p.journey ? { journey: copyJourney(p.journey) } : {}), ...(p.fishing ? { fishing: copyLake(p.fishing) } : {}), ...(p.aquarium ? { aquarium: copyAqua(p.aquarium) } : {}), ...(p.aquaTour ? { aquaTour: copyTour(p.aquaTour) } : {}), ...(p.piano ? { piano: copyPiano(p.piano) } : {}), ...(p.enTest ? { enTest: copyEnTest(p.enTest) } : {}), ...(p.film ? { film: copyFilm(p.film) } : {}), ...(p.enThrow ? { enThrow: throwsOf(p.enThrow) } : {}), caught: { ...(p.caught || {}) }, items: { ...(p.items || {}) }, mons: { ...(p.mons || {}) }, eggs: (p.eggs || []).map((e) => ({ ...e, days: [...((e && e.days) || [])] })), giftsGiven: { ...(p.giftsGiven || {}) }, fusions: copyFusions(p.fusions), trades: copyTrades(p.trades), parcels: { ...(p.parcels || {}) }, restsDone: copyRestsDone(p.restsDone), korDone: copyRestsDone(p.korDone), korMiss: missOf(p.korMiss), korQMiss: qMissOf(p.korQMiss), korReads: readsOf(p.korReads), korThrow: throwsOf(p.korThrow), korWords: wordsOf(p.korWords), korWordDay: wordDaysOf(p.korWordDay), korPuzzle: wordsOf(p.korPuzzle), korPuzzleDay: wordDaysOf(p.korPuzzleDay), korWrites: writesOf(p.korWrites), nonsul: wordsOf(p.nonsul), nonsulDay: wordDaysOf(p.nonsulDay), nonsulNewsDay: wordDaysOf(p.nonsulNewsDay), nonsulThrow: throwsOf(p.nonsulThrow), grammar: wordsOf(p.grammar), grammarDay: wordDaysOf(p.grammarDay), grammarKnown: knownOf(p.grammarKnown), grammarSeen: seenOf(p.grammarSeen), grammarMiss: gMissOf(p.grammarMiss), grammarDiag: diagOf(p.grammarDiag), grammarGift: giftOf(p.grammarGift), grammarVideo: videoSeenOf(p.grammarVideo), letters: lettersOf(p.letters), zyg: zygOf(p.zyg), sales: copySales(p.sales) };
 }
 
 /** 저장소가 준 프로필을 메모리로 — 아직 못 쓴 몫은 얹어 둔다: 쓴 물건이 되살아나거나 번 코인이 사라져 보이지 않게 (v396 · Codex 199차) */
@@ -1044,6 +1047,14 @@ export function bdaySeen(conf) {
 /** 🎂 생일 선물 고르기 (v453) — 보여 준 셋 가운데 하나 · 한 번만 (한 트랜잭션) */
 export function bdayPick(conf, mon) {
   return houseDo((p) => bdayPickRule(p, conf, mon, Date.now()));
+}
+/** 🏆 명예의 전당 문을 열었다 (v490) — 본 때·기념사진 재료 · 💰 1,000 · 🏆 트로피 (한 트랜잭션 · 한 번) · 레벨은 저장된 경험치로 다시 센다 */
+export function hallOpen(shot) {
+  return houseDo((p) => hallOpenRule(p, levelFromXp(Number(p.xp) || 0).level, shot, Date.now()));
+}
+/** 🏆 환상의 포켓몬 고르기 (v490) — 셋 가운데 하나 · 한 번만 (한 트랜잭션) */
+export function hallPick(mon) {
+  return houseDo((p) => hallPickRule(p, mon, Date.now()));
 }
 /** 🎁 🔥 30일·60일 선물 받기 (v455) — 생일에 고르지 않은 둘 · 차례가 맞고 한 번만 (한 트랜잭션) · best = 그 생일부터 센 가장 긴 연속 */
 export function fireGift(id, step, mon, best) {

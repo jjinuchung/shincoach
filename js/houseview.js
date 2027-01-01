@@ -18,12 +18,13 @@
 //   남은 시간 · ⏏️ 꺼내기(두 번 — 보상 없음) · 다 쉬면 캡슐을 눌러 ✨ 받기 · 깜짝 진화면 진우가 갈래를 고르거나 그대로 둔다. 규칙은 rest.js
 // 🔍 Codex 46차 #1: 다른 창에서 돌아와 프로필을 다시 읽으면(app.js visibilitychange) 열린 집을 새로 그린다 — 화면은 옛 2층 10 × 7인데
 //   누르면 새 1층 8 × 6으로 셈해 다른 칸·다른 층에 놓였다. 그린 모양(ui.drawn)과 지금 모양이 다르면 놓기·끌기·칠하기·도구는 하지 않고 다시 그린다(stale)
-import { FURN, PAINT, GROW, PAINT_BASE, FIRST_ROOM, SECOND_ROOM, FURN_MAX_2F, START_GIFT, HEAL, furnById, paintById, growById, canPlace, houseCost, houseBuyCheck, houseBuyRule, houseStartRule, placeRule, moveRule, flipRule, turnRule, canTurn, turnOf, storeRule, paintRule, restsOf, STAIR_W, canStair, stairMoveRule, stairStartRule, stairSaved, takenCells, FRIDGE_ID, foodBuyCheck, foodBuyRule, spiceBuyCheck, spiceBuyRule, ramenBuyCheck, ramenBuyRule, topBuyCheck, topBuyRule, fridgePlaced, LENS_ID, KITCHEN_ID } from './house.js';
+import { FURN, PAINT, GROW, PAINT_BASE, FIRST_ROOM, SECOND_ROOM, FURN_MAX_2F, START_GIFT, HEAL, furnById, paintById, growById, canPlace, houseCost, houseBuyCheck, houseBuyRule, houseStartRule, placeRule, moveRule, flipRule, turnRule, canTurn, turnOf, storeRule, paintRule, restsOf, STAIR_W, canStair, stairMoveRule, stairStartRule, stairSaved, takenCells, FRIDGE_ID, foodBuyCheck, foodBuyRule, spiceBuyCheck, spiceBuyRule, ramenBuyCheck, ramenBuyRule, topBuyCheck, topBuyRule, fridgePlaced, LENS_ID, KITCHEN_ID, TROPHY_ID } from './house.js';
 import { FOODS, SPICES, TOPS, ZONE_KO, CAP as FOOD_CAP, foodById, spiceById, topById } from './food.js'; // 🥕 마트 음식 (v436) · 🧂 양념 (v465) · 🧅 라면·떡볶이 재료 (v471) · 순수
 import { ramenList, ramenKey, ramenInfo, ramenId, ramenSig, RAMEN_PRICE } from './ramenlist.js'; // 🍜 라면 (v467 — 목록은 비공개 저장소에서 받아 둔 것)
 import { bagUrl, syncRamen } from './ramen.js'; // 🍜 봉지 그림 (받아 둔 것만)
 import { openFridge, closeFridge, isFridgeOpen } from './fridgeview.js'; // 🧊 냉장고 화면 (v436)
 import { openCook, closeCook, isCookOpen } from './cookview.js'; // 🍳 주방 화면 (v452)
+import { openHall, closeHall } from './hallview.js'; // 🏆 명예의 전당 다시 보기 (v490)
 import { houseDo, houseNow, houseLeft, houseShapeNow, coins, itemCount, stones, getProfileSnapshot, onProfileReload, profileLoading, restStart, restCancel, restClaim, ownedMonIds, monExp, houseFurnMax, hpOf, monLv, getPartner, homePlay } from './xp.js';
 import { REST_EXP, REST_MS, CAP_KO, restLeft } from './rest.js';
 import { lvMarkCrossed } from './evolve.js'; // 🎖️ 축하 레벨 (v332 · 순수)
@@ -72,6 +73,7 @@ export function rowsOf(size) {
 }
 /** 이만큼(px) 움직여야 끌기 — 그보다 적으면 누르기 */
 const DRAG_MIN = 8;
+const TAP_ECHO_MS = 300; // 누름(pointerup)에 이어 오는 click은 몇 ms 안 — 그 사이는 빈 곳 누름으로 안 센다 (v490)
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) {
@@ -190,7 +192,7 @@ export function growProgress(profile, id) {
 // ───────────────────── 화면 ─────────────────────
 
 // tab: 'room' 🏠 꾸미기 | 'shop' 🛒 가구 상점 · floor: 보는 층(방 id) · buyArm: 한 번 누른 상점 물건(한 번 더 누르면 산다) · drawn: 그린 집 모양(shapeKey)
-const ui = { open: false, wired: false, busy: false, sel: 0, arm: '', drag: null, msg: '', onClose: null, tab: 'room', buyArm: '', floor: FIRST_ROOM, drawn: '', pick: 0, evoAsk: null, outArm: 0, tick: 0, meSel: false, bondHold: null, playRun: 0, hang: null, pendingPhoto: null, albumSel: '', guestSel: false, arrive: 0, drawnDay: 0, stairSel: false, climb: 0, climbDraw: false, stairAsked: false, shopSub: 'furn' };
+const ui = { open: false, wired: false, busy: false, sel: 0, tapAt: -1e9, arm: '', drag: null, msg: '', onClose: null, tab: 'room', buyArm: '', floor: FIRST_ROOM, drawn: '', pick: 0, evoAsk: null, outArm: 0, tick: 0, meSel: false, bondHold: null, playRun: 0, hang: null, pendingPhoto: null, albumSel: '', guestSel: false, arrive: 0, drawnDay: 0, stairSel: false, climb: 0, climbDraw: false, stairAsked: false, shopSub: 'furn' };
 // 🥕 (v436) shopSub: 🛒 가구 상점 안 칸 — 'furn' 🪑 가구 | 'mart' 🥕 마트
 // 🪜 (v435) stairSel: 방에서 계단(구멍)을 눌러 [⬆️ 2층으로]·[⬇️ 1층으로]가 떠 있다 · climb: 오르내리는 오르기 번호(0이면 아님 — 탭·방 누르기·다른 그리기를 받지 않는다) ·
 //   climbDraw: 오르기가 스스로 다른 층을 그리는 중 ·
@@ -272,6 +274,7 @@ export function closeHouse() {
   closePhotoBig(); // 📸 (v384) — 가득 찬 앨범에 못 넣은 새 사진은 닫으면 그만두기
   closeFridge(); // 🧊 냉장고 화면도 (넣은 것은 저장된 대로 — v436)
   closeCook(); // 🍳 주방 화면도 (요리책은 저장된 대로 — v452)
+  closeHall(); // 🏆 트로피로 다시 보던 명예의 전당도 (v490)
   ui.hang = null; ui.pendingPhoto = null; ui.albumSel = '';
   if (ui.tick) { clearInterval(ui.tick); ui.tick = 0; }
   $('house').hidden = true;
@@ -485,9 +488,11 @@ function roomBox() {
     if (it) box.appendChild(toolsEl(it)); else ui.sel = 0;
   }
   if (ui.arm) box.classList.add('is-arming');
+  box.addEventListener('pointerdown', () => { ui.tapAt = -1e9; }); // 새로 누름 — 서랍에서 고르고 바로 방을 누르면 그 click은 센다
   // 빈 곳을 누르면: 서랍에서 고른 가구를 거기에 놓거나, 고른 가구를 놓아준다
   box.addEventListener('click', (e) => {
     if (ui.climb) return; // 🪜 오르내리는 중
+    if (performance.now() - ui.tapAt < TAP_ECHO_MS) return; // 방금 고른 것의 뒤따라온 click — 안내 글이 사라져 방이 밀리면 빈 바닥에 떨어져 고른 것이 바로 풀렸다 (v490 · 폰)
     if (e.target.closest('.house-item') || e.target.closest('.house-stair') || e.target.closest('.house-tools') || e.target.closest('.house-me') || e.target.closest('.house-guest')) return;
     if (ui.arm) { placeAt(ui.arm, box.getBoundingClientRect(), e.clientX, e.clientY); return; }
     if (ui.sel || ui.meSel || ui.guestSel || ui.stairSel) { ui.sel = 0; ui.meSel = false; ui.guestSel = false; ui.stairSel = false; render(); }
@@ -808,6 +813,12 @@ function toolsEl(it) {
     cook.type = 'button';
     cook.addEventListener('click', () => { if (ui.busy || stale()) return; ui.sel = 0; ui.msg = ''; render(); openCook({ onClose: () => { const n = document.querySelector('#house-tabs .house-tab.is-on'); if (n) { try { n.focus({ preventScroll: true }); } catch { /* 옛 브라우저 */ } } } }); });
     t.appendChild(cook);
+  }
+  if (it.id === TROPHY_ID) { // 🏆 트로피 — 명예의 전당을 다시 본다 (v490)
+    const again = el('button', 'btn btn-primary house-tool', '🏆 다시 보기');
+    again.type = 'button';
+    again.addEventListener('click', () => { if (ui.busy || stale()) return; ui.sel = 0; ui.msg = ''; render(); openHall({ onClose: () => { const n = document.querySelector('#house-tabs .house-tab.is-on'); if (n) { try { n.focus({ preventScroll: true }); } catch { /* 옛 브라우저 */ } } } }); });
+    t.appendChild(again);
   }
   if (it.id === FRAME_ID) for (const b of frameTools(it, rid)) t.appendChild(b); // 📸 🔍 크게 보기 · 🖼️ 사진 걸기/바꾸기 (v384)
   if (PLAYS[it.id]) { // 🎮 일상 행동 — 맨 앞에 놀기 단추
@@ -2120,6 +2131,7 @@ function cancelDrag() {
 
 /** 끌지 않고 눌렀을 때 — 놓인 가구는 고르기(도구가 뜬다), 서랍 물건은 "방을 눌러 놓기" */
 function tap(d) {
+  ui.tapAt = performance.now();
   if (d.kind === 'stair') { stairTap(); return; } // 🪜 계단 — [⬆️ 2층으로]·[⬇️ 1층으로] (v435)
   ui.stairSel = false;
   if (d.kind === 'me') { ui.meSel = !ui.meSel; ui.sel = 0; ui.arm = ''; ui.msg = ''; ui.guestSel = false; render(); return; } // 🧑 캐릭터 — 👕 옷 갈아입기 도구

@@ -18,7 +18,7 @@
 //   끝 신호를 놓쳐도 스스로 다시 시작하도록 지킴이를 둔다 (v70·v80에서 배운 것 —
 //   전역 상태는 꼬여도 혼자 풀려야 한다. 안 그러면 아이가 앱을 껐다 켜야 한다).
 
-import { EV_SONGS, EV_DIR } from './evsongs.js';
+import { EV_SONGS, EV_DIR, HALL_SONG } from './evsongs.js';
 
 /** 정해 둔 값 — volume: 파일이 -19 LUFS · v487의 0.25에서 4dB 줄임(v488 아버님 「음악 소리도 약간 줄여줘」) */
 export const EV = {
@@ -168,6 +168,9 @@ function scan() {
   return scanned;
 }
 
+/** 받아 둔 곡으로 적기 — 섞어 트는 열 곡만 (🏆 명예의 전당 곡이 차례에 끼지 않게 · v490) */
+const mark = (song) => { if (byKey(song.key)) have.add(song.key); };
+
 /** 곡 하나 꺼내기 — 받아 둔 것이 있으면 그것 · 없으면 받아서 둔다 → Blob 또는 null */
 async function blobOf(song) {
   const u = EV_DIR + song.file;
@@ -176,7 +179,7 @@ async function blobOf(song) {
   if (box) {
     try {
       const hit = await box.match(u);
-      if (hit) { const b = await hit.blob(); if (b.size === song.bytes) { have.add(song.key); return b; } await box.delete(u); have.delete(song.key); } // 반쯤 받은 파일은 버리고 다시
+      if (hit) { const b = await hit.blob(); if (b.size === song.bytes) { mark(song); return b; } await box.delete(u); have.delete(song.key); } // 반쯤 받은 파일은 버리고 다시
     } catch { /* 아래에서 받는다 */ }
   }
   try {
@@ -184,9 +187,14 @@ async function blobOf(song) {
     if (!res || !res.ok) return null;
     const b = await res.blob();
     if (b.size !== song.bytes) return null;
-    if (box) { try { await box.put(u, new Response(b, { headers: { 'Content-Type': 'audio/mp4' } })); have.add(song.key); } catch { /* 저장 공간이 없으면 이번만 */ } }
+    if (box) { try { await box.put(u, new Response(b, { headers: { 'Content-Type': 'audio/mp4' } })); mark(song); } catch { /* 저장 공간이 없으면 이번만 */ } }
     return b;
   } catch { return null; }
+}
+
+/** 🏆 명예의 전당 곡 꺼내기 (v490) — ⚙ 음악을 껐거나 못 받으면 null · 받은 것은 열 곡과 같은 곳에 둔다 */
+export function hallBlob() {
+  return enabled ? blobOf(HALL_SONG) : Promise.resolve(null);
 }
 
 /** 열 곡을 뒤에서 하나씩 받아 둔다 · 목록에 없는 옛 파일은 지운다 — 못 받은 곡은 다음에 창이 열리거나 앱을 켤 때 다시 */
@@ -196,7 +204,7 @@ export function warmBgm() {
     try {
       await scan();
       const box = await deps.caches().open(EV_CACHE);
-      const names = new Set(EV_SONGS.map((s) => s.file));
+      const names = new Set([...EV_SONGS, HALL_SONG].map((s) => s.file));
       for (const r of await box.keys()) if (!names.has(String(r.url).split('/').pop())) await box.delete(r);
       for (const s of EV_SONGS) {
         if (!enabled) break;

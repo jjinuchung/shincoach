@@ -2,6 +2,7 @@
 // 그림(공식 일러스트)은 닌텐도 저작물이라 저장소에 넣지 않고, 앱이 처음 한 번 인터넷(PokeAPI 스프라이트)에서 받아
 // 기기 IndexedDB에 보관한다 (영상과 같은 취급). 이후엔 오프라인에서도 사용.
 import { getCharacters, putCharacter } from './db.js';
+import { HALL_MONS } from './hall.js'; // 🏆 명예의 전당에서 고르는 환상 셋 (v490 · 순수)
 
 /**
  * 명단: 처음 40마리(Lv1) + 레벨 마일스톤에서 열리는 20마리씩(Lv5·10·15) + 2026-09-20에 더한 60마리(Lv1)
@@ -730,6 +731,12 @@ export const ROSTER = [
   { id: 485, ko: '히드런', en: 'Heatran', subject: 'gift' }, // 전설 g4 · 불꽃·강철
   { id: 1002, ko: '파오젠', en: 'Chien-Pao', subject: 'gift' }, // 전설 g9 · 악·얼음
   { id: 894, ko: '레지에레키', en: 'Regieleki', subject: 'gift' }, // 전설 g8 · 전기
+  // 🏆 명예의 전당 환상 셋 (v490 · 2027-01-01 아버님 「환상의 포켓몬 고르기」) — 트레이너 레벨 100에 하나를 골라 친구가 된다(hall.HALL_MONS)
+  //   🎂와 같은 'gift'라 잡기·알·5일장·배틀 상대·대여행·그림자 놀이에서 안 나온다 · 생일 후보(GIFT_IDS)에는 안 든다 · ★ unlock 칸을 달지 말 것 — 도감에 「Lv.100에 열려요」로 미리 보인다
+  //   이름·타입·환상(is_mythical)은 PokeAPI 실측(2027-01-01)
+  { id: 649, ko: '게노세크트', en: 'Genesect', subject: 'gift' }, // 환상 g5 · 벌레·강철
+  { id: 809, ko: '멜메탈', en: 'Melmetal', subject: 'gift' }, // 환상 g7 · 강철
+  { id: 1025, ko: '복숭악동', en: 'Pecharunt', subject: 'gift' }, // 환상 g9 · 독·고스트
 ];
 
 /** 이 레벨에서 열려 있는 명단 */
@@ -761,6 +768,8 @@ export const LEGENDARY = [
   891, 892, 898, 1017, 1024,
   // 🎂 생일 선물 전설 셋 (v453 — 2026-12-16 PokeAPI 실측 is_legendary)
   485, 1002, 894,
+  // 🏆 명예의 전당 환상 셋 (v490 — 2027-01-01 PokeAPI 실측 is_mythical)
+  649, 809, 1025,
 ];
 const legendSet = new Set(LEGENDARY);
 
@@ -870,6 +879,7 @@ export const FORMS = {
   719: { mega: 10075 },              // 디안시 (논술)
   801: { mega: 10317 },              // 마기아나 (국어)
   807: { mega: 10319 },              // 제라오라 (수학)
+  809: { gmax: 10208 },              // 멜메탈 (🏆 명예의 전당)
   812: { gmax: 10209 },              // 고릴타 (국어)
   815: { gmax: 10210 },              // 에이스번 (수학)
   818: { gmax: 10211 },              // 인텔리레온 (수학)
@@ -1132,12 +1142,16 @@ export function isMusicMon(id) {
   return subjectById.get(Number(id)) === 'music';
 }
 
-/** 🎂 생일 선물로만 오는 전설인가 (v453) — 과목을 안 보는 길(⚔️ 배틀 상대 · 🎮 그림자·타입 놀이 · 🎒 도감의 「아직」 칸)은 이것으로 뺀다 */
+/** 🎂 생일 선물(v453)·🏆 명예의 전당(v490)으로만 오는 포켓몬인가 — 과목을 안 보는 길(⚔️ 배틀 상대 · 🎮 그림자·타입 놀이 · 🎒 도감의 「아직」 칸)은 이것으로 뺀다 */
 export function isGiftMon(id) {
   return subjectById.get(Number(id)) === 'gift';
 }
-/** 🎂 생일 선물 전설 셋 — 명단 차례 그대로 (bday.js의 기본 후보) */
-export const GIFT_IDS = ROSTER.filter((r) => r.subject === 'gift').map((r) => r.id);
+/** 🏆 명예의 전당에서만 고르는 환상인가 (v490) — isGiftMon도 참이다 */
+export function isHallMon(id) {
+  return HALL_MONS.includes(Number(id));
+}
+/** 🎂 생일 선물 전설 셋 — 명단 차례 그대로 (bday.js의 기본 후보) · 🏆 명예의 전당 셋은 뺀다(생일·🔥 연속 학습 선물에 안 섞이게) */
+export const GIFT_IDS = ROSTER.filter((r) => r.subject === 'gift' && !isHallMon(r.id)).map((r) => r.id);
 
 /**
  * 🎯 잡기 후보 풀 — 그 과목에서 잡히는 것만 (subject 없으면 전체: ⚙ 연습·⚔️ 배틀 상대).
@@ -1309,9 +1323,10 @@ export async function downloadCharacters(onProgress, limit, subject, order) {
   const todo = ranked.filter((r) => !have.has(r.id)).slice(0, limit && limit > 0 ? limit : undefined);
   let ok = 0;
   let fail = 0;
+  let quiet = 0; // 🎁 선물로만 오는 포켓몬(생일·명예의 전당)은 이름도 「도착했어요」도 말하지 않는다 — 깜짝 선물이 미리 보이지 않게 (v490)
   for (let i = 0; i < todo.length; i++) {
     const r = todo[i];
-    if (onProgress) onProgress(i, todo.length, r.ko);
+    if (onProgress) onProgress(i, todo.length, isGiftMon(r.id) ? '' : r.ko);
     // 한 장마다 제한 시간 — 끝나지 않는 요청 하나가 받기 전체(🎯 음악 잡기의 묶은 받기 · 과목 자동 받기의 「받는 중」)를 영영 붙잡지 않게 (Codex 234차 P2)
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = ctl ? setTimeout(() => ctl.abort(), ART_FETCH_MS) : 0;
@@ -1325,6 +1340,7 @@ export async function downloadCharacters(onProgress, limit, subject, order) {
       const made = await prepare(blob);
       await putCharacter({ id: r.id, ko: r.ko, en: r.en, blob: made.blob, anchor: made.anchor, savedAt: Date.now() });
       ok++;
+      if (isGiftMon(r.id)) quiet++;
     } catch (e) {
       console.warn('캐릭터 받기 실패:', r.ko, e);
       fail++;
@@ -1332,7 +1348,7 @@ export async function downloadCharacters(onProgress, limit, subject, order) {
   }
   if (onProgress) onProgress(todo.length, todo.length, '');
   await loadCharacters(true);
-  return { ok, fail };
+  return { ok, fail, quiet };
 }
 
 /** 퍼즐 한 판에 쓸 캐릭터 n마리를 무작위로 (부족하면 있는 만큼) */

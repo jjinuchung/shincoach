@@ -127,12 +127,18 @@ export async function mountBday() {
   try { changed = await syncBday(); } catch { changed = false; }
   if (changed) { maybeAuto(drawChip()); preloadArt(); }
 }
+/** 🏆 명예의 전당이 닫힌 뒤 — 그동안 미룬 파티가 있으면 (v490) */
+export function bdayKick() {
+  maybeAuto(drawChip());
+}
 function maybeAuto(st) {
   const conf = confNow();
   if (st !== 'party' || !conf || ui.open || autoDone === conf.id) return;
   if (typeof document !== 'undefined' && document.hidden) return;
   const home = document.getElementById('view-home');
   if (home && home.hidden) return; // 그새 다른 화면으로 갔다
+  const hall = document.getElementById('hall');
+  if (hall && !hall.hidden) return; // 🏆 명예의 전당을 보는 중 — 닫히면 bdayKick (v490)
   autoDone = conf.id;
   openBday();
 }

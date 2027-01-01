@@ -15,3 +15,5 @@ export const EV_SONGS = [
   { key: 'rocket', title: '별빛 로켓', about: '신나는 댄스 팝', file: 'rocket.1.m4a', sec: 76.89, marks: [0, 7.619, 22.857, 38.095, 53.333], bytes: 1044610 },
   { key: 'country', title: '시골길 소풍', about: '밴조와 통기타 컨트리', file: 'country.1.m4a', sec: 77.8, marks: [0, 6.4, 19.2, 32, 44.8, 57.6], bytes: 1051203 },
 ];
+/** 🏆 명예의 전당에서만 나오는 곡 (v490) — 섞어 트는 열 곡에는 안 든다(hallview.js가 직접 튼다) */
+export const HALL_SONG = { key: 'hall', title: '명예의 전당', about: '나팔·호른·현', file: 'hall.1.m4a', sec: 78.25, marks: [0], bytes: 1039039 };

@@ -36,7 +36,7 @@ test('🟢 모습 그림 id: PokeAPI zygarde-10·complete·mega · 변신 표(FO
   assert.equal(formIdOf(6, 'mega'), FORMS[6].mega, '다른 포켓몬은 변신 표 그대로');
   assert.equal(formIdOf(25, 'ten'), 0, '지가르데 모습은 지가르데만');
   assert.equal(formsOf(718), null, '⭐ 변신 칸은 shop.js가 지가르데만 따로 그린다 (v313 시험 그대로)');
-  assert.equal(Object.keys(FORMS).length, 80);
+  assert.equal(Object.keys(FORMS).length, 81);
   assert.equal(formUrl(718, 'ten'), null, '받아 둔 그림이 없으면 null (50%폼 그림으로)');
   const src = read('js/pokemon.js');
   assert.match(src, /for \(const fid of Object\.values\(ZYG_FORMS\)\) known\.add\(fid\);/, '앱을 열 때 받아 둔 지가르데 모습 그림도 올린다');

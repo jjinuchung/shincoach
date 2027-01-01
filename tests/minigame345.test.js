@@ -309,7 +309,7 @@ test('🔍 다른 곳 만들기(씨앗 300 × 방 넷) — 늘 다섯 · 오른�
   }
   assert.deepEqual([...kindsSeen].sort(), [...KINDS].sort(), '네 종류가 다 나온다');
   for (const sp of diffMake(diffScene({ items: JINWOO }, ROOM, seeded(8)), ROOM, seeded(8)).spots) if (sp.kind === 'swap') assert.ok(true);
-  assert.ok(FURN.every((d) => d.id === HEAL || FILL_IDS.includes(d.id)));
+  assert.ok(FURN.every((d) => d.id === HEAL || !!d.gift !== FILL_IDS.includes(d.id)), '🎁 선물로만 받는 가구는 안 채운다 — 🏆 트로피가 받기 전에 보이지 않게 (v490)');
 });
 
 test('🔍 누르기 — 상자 둘레 3%까지 찾음 · 옮겨진 가구는 둘 중 어디든 · 찾은 곳을 또 누르면 miss(셈 없음) · 다섯이면 끝(걸린 초) · 끝난 뒤 over', () => {

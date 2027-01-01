@@ -186,8 +186,10 @@ function drawPop(from) {
 
 // ───────────────────── 축하 ─────────────────────
 
-/** 다른 큰 창이 열려 있나 — 🎂 생일 파티 · 🎁 선물 창 (그 위에 축하를 겹치지 않는다) */
+/** 다른 큰 창이 열려 있나 — 🎂 생일 파티 · 🏆 명예의 전당 · 🎁 선물 창 (그 위에 축하를 겹치지 않는다) */
 function busyScreen() {
+  const h = document.getElementById('hall'); // 🏆 (v490)
+  if (h && !h.hidden) return true;
   const b = document.getElementById('bday');
   return !!(b && !b.hidden) || !!G.box;
 }

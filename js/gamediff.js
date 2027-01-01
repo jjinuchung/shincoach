@@ -23,8 +23,8 @@ export const WALL_RATIO = 1.3;
 /** 다른 곳의 종류 */
 export const KINDS = ['gone', 'extra', 'moved', 'swap'];
 export const KIND_KO = { gone: '없어진 가구', extra: '더 있는 가구', moved: '옮겨진 가구', swap: '바뀐 가구' };
-/** 그림에 채우거나 더 놓을 가구 — 💊 회복 캡슐은 뺀다(쉬는 포켓몬 장식이 있는 특별한 기계라) */
-export const FILL_IDS = FURN.filter((d) => d.id !== HEAL).map((d) => d.id);
+/** 그림에 채우거나 더 놓을 가구 — 💊 회복 캡슐은 뺀다(쉬는 포켓몬 장식이 있는 특별한 기계라) · 🎁 선물로만 받는 가구도(🏆 트로피가 받기 전에 미리 보이지 않게 · v490) */
+export const FILL_IDS = FURN.filter((d) => d.id !== HEAL && !d.gift).map((d) => d.id);
 
 const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 const pickOf = (arr, rng) => arr[Math.min(arr.length - 1, Math.floor(rng() * arr.length))];

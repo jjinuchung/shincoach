@@ -24,6 +24,7 @@ import { VW, VH, WALK, NEAR, walkOf, climbOf, isleIdOf, gustAt, colIn, groundAt,
 import { GIANT_HP, DAILY_CAVES } from './isle.js'; // 🌀 태풍 섬 (v483)
 import { paletteOf, drawWalk, drawClimb } from './isleart.js';
 import { drawStorm, drawGiant } from './islestorm.js'; // 🌀 태풍 섬 그림 (v483)
+import { holdHome } from './homefree.js';
 import { isleMusicStart, isleMusicStop, isleMusicWake, toggleIsleMusic, isleMusicOn, isleMusicAllowed, isleJingle } from './islebgm.js'; // 🎵 섬 음악 (v457)
 
 const el = (tag, cls, text) => {
@@ -256,6 +257,7 @@ export function sceneLine() {
 export async function openIsleNow() {
   if (opening || isIsleOpen()) return;
   opening = true;
+  const ready = holdHome(); // 준비하는 사이 🏆·❄️ 창이 저절로 뜨지 않게 (v490)
   try {
     await profileReady();
     const day = clockDay();
@@ -265,7 +267,7 @@ export async function openIsleNow() {
     await loadCharacters().catch(() => null);
     build();
     start(day, d);
-  } finally { opening = false; }
+  } finally { ready(); opening = false; }
 }
 
 function start(day, d) {

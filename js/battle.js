@@ -240,6 +240,8 @@ export const TYPE_OF = {
   1020: 'fire',
   // 🎂 생일 선물 전설 셋 (v453 — 첫 타입: 히드런 불꽃 · 파오젠 악 · 레지에레키 전기)
   485: 'fire', 1002: 'dark', 894: 'electric',
+  // 🏆 명예의 전당 환상 셋 (v490 — 벌레·독은 기술표에 없어 둘째 타입으로: 게노세크트 강철 · 멜메탈 강철 · 복숭악동 고스트)
+  649: 'steel', 809: 'steel', 1025: 'ghost',
 };
 
 export function typeOf(id) {
@@ -373,7 +375,7 @@ export function pickOpponent(unlocked, caught, rng = Math.random) {
     if (isUltraBeast(m.id)) continue;
     // 📮 편지 포켓몬도 — 이기면 얻게 되어 「편지에서만 친구가 된다」가 무너진다 (2026-10-27)
     if (isLetterMon(m.id) || isMusicMon(m.id)) continue; // 🎹 음악 포켓몬도 — 「음악에서만 온다」 (v404)
-    if (isGiftMon(m.id)) continue; // 🎂 생일 선물 전설도 — 이기면 얻게 되어 「생일에 하나만 고른다」가 무너진다 (v453)
+    if (isGiftMon(m.id)) continue; // 🎂 생일 선물 전설·🏆 명예의 전당 환상도 — 이기면 얻게 되어 「하나만 고른다」가 무너진다 (v453 · v490)
     const w = [0, 6, 4, 2, 1][rarityOf(m.id)] || 2; // 흔함 6 : 보통 4 : 희귀 2 : 전설 1
     for (let i = 0; i < w; i++) pool.push(m);
   }

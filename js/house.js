@@ -75,6 +75,8 @@ export const FRIDGE_ID = 'f_fridge';
 export const LENS_ID = 'f_lens';
 /** 🍳 조리대 가구 id — 놓인 조리대를 누르면 [🍳 요리하기] → 화면 가득 주방 (v452 · cook.js · cookview.js) */
 export const KITCHEN_ID = 'f_kitchen';
+/** 🏆 명예의 전당 트로피 가구 id — 놓인 트로피를 누르면 [🏆 다시 보기] (v490 · hall.js · hallview.js) */
+export const TROPHY_ID = 'f_trophy';
 
 /**
  * 가구 — id는 'f_'로 시작 · w = 차지하는 칸(가로) · at = 'floor' 바닥 | 'wall' 벽 · group = small 소품 | furn 가구 | device 기기
@@ -99,6 +101,8 @@ export const FURN = [
   { id: LENS_ID, emoji: '👀', art: 'lens', ko: '포켓몬 렌즈', w: 1, at: 'floor', price: 300, group: 'small', max: 1 },
   // 🎈 생일 풍선 (v453 🎂 생일 파티) — 파티를 처음 볼 때 서랍에 하나(bday.bdaySeenRule) · gift = 가게에서 안 판다(houseBuyCheck 'unknown') · 값 0(팔 것 없음)
   { id: 'f_balloon', emoji: '🎈', ko: '생일 풍선', w: 1, at: 'floor', price: 0, group: 'small', gift: true, max: 1 },
+  // 🏆 명예의 전당 트로피 (v490) — 레벨 100에 문을 열 때 서랍에 하나(hall.hallOpenRule) · gift = 가게에서 안 판다
+  { id: TROPHY_ID, emoji: '🏆', ko: '명예의 전당 트로피', w: 1, at: 'floor', price: 0, group: 'small', gift: true, max: 1 },
   // 가구 — 2~3일
   { id: 'f_chair', emoji: '🪑', ko: '의자', w: 1, at: 'floor', price: 500, group: 'furn' },
   { id: 'f_drawer', emoji: '🗄️', ko: '서랍장', w: 1, at: 'floor', price: 700, group: 'furn' },

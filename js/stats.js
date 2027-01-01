@@ -405,6 +405,7 @@ export async function renderStats() {
   renderCloudCard(main); // ☁️ 자동 백업 · 백업에서 되살리기 (v361)
   renderLetterCard(main); // 💌 진우에게 한 줄 (v288)
   renderBdayCard(main); // 🎂 생일 파티 미리 보기 (v453)
+  renderHallCard(main); // 🏆 명예의 전당 미리 보기 (v490)
 
   // 0) 🎟️ 아이가 산 영상 — 아빠가 파일을 넣어 줘야 볼 수 있다 (제일 위에, 놓치지 않게)
   const tickets = pendingTickets(inventory(), items).filter((t) => !t.delivered);
@@ -1135,6 +1136,21 @@ function renderBdayCard(main) {
     say.textContent = m.bdayStatusLine();
     go.addEventListener('click', () => m.openBday({ preview: true }));
   }).catch(() => { say.textContent = '파티 화면을 못 불러왔어요'; go.disabled = true; });
+}
+
+/** 🏆 명예의 전당 (v490) — 본 때·고른 친구 · [🏆 미리 보기](저장 안 함 · 레벨 100 전에도 열린다) */
+function renderHallCard(main) {
+  const box = card('🏆 명예의 전당');
+  const say = el('p', 'stats-note', '불러오는 중…');
+  const go = el('button', 'btn', '🏆 명예의 전당 미리 보기 (저장 안 함)');
+  go.type = 'button';
+  box.appendChild(say);
+  box.appendChild(go);
+  main.appendChild(box);
+  import('./hallview.js').then((m) => {
+    say.textContent = m.hallStatusLine();
+    go.addEventListener('click', () => m.openHall({ preview: true }));
+  }).catch(() => { say.textContent = '명예의 전당 화면을 못 불러왔어요'; go.disabled = true; });
 }
 
 function renderUploadCard(main) {

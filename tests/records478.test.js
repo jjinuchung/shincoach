@@ -43,5 +43,5 @@ test('📊 이번 주 카드는 영어 기록이라고 밝힌다', () => {
   assert.doesNotMatch(st, /'학습 시간'\)/);
 });
 function readdirText() {
-  return ['index.html', 'js/cookview.js', 'js/fridgeview.js', 'js/bdayview.js', 'js/fishview.js', 'js/aquaview.js', 'js/journeyview.js', 'js/moveview.js', 'js/isleview.js', 'js/gameview.js', 'js/rocketview.js', 'js/pianoview.js'].map(src).join('\n');
+  return ['index.html', 'js/cookview.js', 'js/fridgeview.js', 'js/bdayview.js', 'js/hallview.js', 'js/fishview.js', 'js/aquaview.js', 'js/journeyview.js', 'js/moveview.js', 'js/isleview.js', 'js/gameview.js', 'js/rocketview.js', 'js/pianoview.js'].map(src).join('\n');
 }

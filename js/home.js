@@ -285,6 +285,8 @@ export async function renderHome(showView) {
   refreshLetter(letterBox()).catch(() => {});
   // 🎂 생일 파티 (v453) — 칩을 그리고, 생일에 처음 오면 파티를 연다 · 화면 모듈은 처음 그릴 때 불러온다(못 불러와도 홈은 그대로)
   import('./bdayview.js').then((m) => m.mountBday()).catch(() => {});
+  // 🏆 명예의 전당 (v490) — 레벨 100이 된 뒤 홈이 비었을 때 한 번 저절로 열린다 · 그 전에는 아무것도 안 보인다
+  import('./hallview.js').then((m) => m.mountHall()).catch(() => {});
   // 🔥 연속 학습 하나로 (v455) — 제목 옆·과목 화면 위 줄 칩 · 🎁 30일·60일 선물 칩 · 화면 모듈은 처음 그릴 때 불러온다(못 불러와도 홈은 그대로)
   import('./fireview.js').then((m) => m.mountFire()).catch(() => {});
 }

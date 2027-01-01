@@ -29,6 +29,7 @@
 //   같은 칸·다른 수(againMake · 다시 풀기 줄은 안 건드림) · 낸 수는 fishAgainQ(다시 열 때 차례 자리에서 뺀다)
 // v477 (품질 점검 ④ 「추천대로」): 🎯 오늘의 대물 — 홈 띠 한 줄(fishing.bigHomeLine) · 창에 big·bigDone · 낚으면 그날 fishBig ·
 //   ⚡ 챔질 손맛 onHook → fishHookN·fishHookFast · 🥅 써서 두 번 틀려 넘어감 onNetFree → fishNetFree (한 마리 문제 수는 fishing.STARS·chumOf)
+import { holdHome } from './homefree.js';
 import { openLake, isLakeOpen, openDexView, isDexOpen } from './fishview.js';
 import { SUBJECTS, doneOf, subjectShares, dayLeftSec, FISH_DAY_Q, FISH_DAY_MIN, FISH_FM_Q, FISH_LV_Q, FISH_REDO_Q, FISH_PAD_Q, FISH_MATH_AT, FISH_TIP_Q, FISH_AGAIN_Q, FISH_RIVER, FISH_SEA, FISH_BOAT, FISH_HOOK, FISH_NET_FREE, FISH_BIG, bigTargetOf, bigDone, bigHomeLine, fishMathKey, redoKey, redoPlan, redoQueue, qFingerprint, waitKey, subjectSteps, stepLines, okOfDay, WEATHER, weatherOf, dexRows, pickOf, riverOpen, seaOpen, boatOpen, boatRest, GEAR, hasGear, PLACE_KO } from './fishing.js';
 import { fishMathQ, fishMathReady } from './fishmath.js';
@@ -505,6 +506,7 @@ function testWeather() {
 export async function openLakeNow() {
   if (ui.busy || isLakeOpen()) return;
   ui.busy = true;
+  const ready = holdHome(); // 준비하는 사이 🏆·❄️ 창이 저절로 뜨지 않게 (v490)
   const sub = cardBox && cardBox.querySelector('.lk-home-sub');
   if (sub) sub.textContent = '낚시 가방을 싸는 중…';
   try {
@@ -646,6 +648,7 @@ export async function openLakeNow() {
       onClose: () => { log.flush().then(() => mountLakeCard(cardBox)).catch(() => {}); },
     });
   } finally {
+    ready();
     ui.busy = false;
   }
 }
