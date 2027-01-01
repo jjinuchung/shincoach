@@ -208,7 +208,7 @@ const BOOK_KEYS = [...RECIPES.map((r) => r.id), MESS_ID, RAMEN_SNACK];
 const FISH_BOOK_RE = /^fish:([a-z]{1,20}):([a-z]{1,10})$/;
 const RAMEN_BOOK_RE = /^ramen:[a-z0-9]{1,20}$/;
 /** 라면 요리책 칸 수 끝 — 깨진 저장값이 끝없이 불어나지 않게 (목록 끝 RAMEN_MAX + 짝 PAIR_MAX보다 넉넉히) */
-const RAMEN_BOOK_MAX = 120;
+const RAMEN_BOOK_MAX = 240;
 /** 요리책 열쇠가 맞나 (순수 · v467) — 표의 요리·뒤죽박죽·생라면 과자 · 'fish:<낚을 수 있는 종>:<그 종의 꼴>' · 'ramen:<id 꼴>'(목록과 상관없이) */
 export function bookKeyOk(k) {
   if (typeof k !== 'string') return false;

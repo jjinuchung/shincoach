@@ -828,8 +828,8 @@ async function applyBattleResult(r) {
     gainTeraShard(); // 💎 ◇ 테라피스 하나 (🔁 다시 대결도 · 연습은 이 길을 안 탄다)
     showPlayerMessage(`${winLine(r.opponent, !!(w && w.first))} · ${TERA_SHARD_LINE}`, 5000);
     setTimeout(() => dropMushroom('배틀에서 이겼어요'), 5200); // 🍄 승리 메시지 뒤에
-  } else if (r.my && !lossCounts(r.opponent)) {
-    showPlayerMessage(rematchLoseLine(r.my), 4500); // 🔁 다시 대결은 패배로 안 센다 (v438)
+  } else if (r.my && !lossCounts(r.opponent, r.my)) {
+    showPlayerMessage(rematchLoseLine(r.my), 4500); // 🔁 다시 대결·🎁 선물로 받은 포켓몬은 패배로 안 센다 (v438 · v491)
   } else if (r.my) {
     // 패배 누적·판정은 저장소에서 (두 창이 각각 세면 두 마리를 잃는다)
     const l = await battleLoss(r.my.id, BATTLE.lossesToLose);

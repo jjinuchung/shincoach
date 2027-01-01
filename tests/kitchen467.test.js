@@ -194,9 +194,10 @@ test('📖 요리책 열쇠 — 생선은 낚을 수 있는 종 + 그 종의 꼴
   assert.equal(bookKeyOk('fish:ssogari:grill:x'), false);
   const c = cookOf({ book: { 'fish:ssogari:clear': 5, 'ramen:gana': 6, ramensnack: 7, 'fish:zz:clear': 8, 'ramen:': 9, nope: 9, 'fish:ssogari:grill': 0 } });
   assert.deepEqual(c.book, { 'fish:ssogari:clear': 5, 'ramen:gana': 6, ramensnack: 7 });
-  const many = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`ramen:r${String(i).padStart(3, '0')}`, 10]));
+  const many = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`ramen:r${String(i).padStart(3, '0')}`, 10]));
   const kept = Object.keys(cookOf({ book: many }).book);
-  assert.equal(kept.length, 120, '라면 칸 끝');
+  assert.equal(kept.length, 240, '라면 칸 끝');
+  assert.ok(240 > RAMEN_MAX + PAIR_MAX, '목록을 다 끓여도 넘치지 않음 (v491)');
   assert.equal(kept.sort()[0], 'ramen:r000', '열쇠 차례로 앞에서부터 — 병합 차례와 상관없이 같다');
   const m = mergeCook({ book: { 'fish:ssogari:clear': 9, 'ramen:gana': 3 } }, { book: { 'fish:ssogari:clear': 4, 'ramen:dara': 8 } });
   assert.deepEqual(m.book, { 'fish:ssogari:clear': 4, 'ramen:dara': 8, 'ramen:gana': 3 });
@@ -278,8 +279,10 @@ test('📥 라면 받기 — 목록을 받아 두고 봉지만 받는다 · webp
   const recs = (await getCharacters()).filter((r) => r.id.startsWith('ramen:'));
   assert.deepEqual(recs.map((r) => r.id).sort(), [bagKey('cook/ramen/gana.webp'), bagKey('cook/ramen/maba.webp')].sort());
   assert.equal(recs.find((r) => r.id === bagKey('cook/ramen/maba.webp')).v, 2);
-  assert.equal(await syncRamen(false, f.deps(T0 + 60000)), 0, '10분 안엔 안 받음');
-  assert.equal(f.calls.read, 1);
+  // 덜 받았으면 10분을 기다리지 않는다 — 못 받은 봉지만 다시 (v491)
+  assert.equal(await syncRamen(false, f.deps(T0 + 60000)), 0);
+  assert.equal(f.calls.read, 2);
+  assert.deepEqual(f.calls.raw.slice(3), ['cook/ramen/dara.webp']);
   // 다시 켜기 — 목록·봉지를 받아 둔 것에서
   forgetRamen();
   assert.equal(ramenList().length, 0);
@@ -290,6 +293,8 @@ test('📥 라면 받기 — 목록을 받아 두고 봉지만 받는다 · webp
   const g = fakeDeps(L2);
   assert.equal(await syncRamen(false, g.deps(T0 + SYNC_MS + 1)), 2);
   assert.deepEqual(g.calls.raw, ['cook/ramen/gana.webp', 'cook/ramen/dara.webp']);
+  assert.equal(await syncRamen(false, g.deps(T0 + 2 * SYNC_MS)), 0, '다 받았으면 10분 안엔 안 받음');
+  assert.equal(g.calls.read, 1);
   // 빈 목록(열쇠 없음·인터넷 없음)이면 받아 둔 것 그대로
   const h = fakeDeps([]);
   assert.equal(await syncRamen(true, h.deps(T0 + 2 * SYNC_MS)), 0);
@@ -324,7 +329,9 @@ test('📥 받는 곳 이음 — 앱을 켤 때 · 마트·주방을 열 때 · 
 
 test('🔒 공개 저장소에 라면 상표 없음 — 진짜 라면 이름·봉지 그림은 비공개 목록에만(js·css·html·sw·시험)', () => {
   // 이름은 조각으로 맞춰 본다(이 시험 파일에도 그대로 적히지 않게)
-  const names = [['신', '라면'], ['진', '라면'], ['짜파', '게티'], ['너구', '리'], ['안성', '탕면'], ['삼양', '라면'], ['불', '닭', '볶음면'], ['비빔', '면'], ['참깨', '라면'], ['열', '라면'], ['진', '짬뽕'], ['사리', '곰탕'], ['짜', '왕'], ['튀김', '우동'], ['까르', '보불', '닭'], ['짜파', '구리']].map((x) => x.join(''));
+  const names = [['신', '라면'], ['진', '라면'], ['짜파', '게티'], ['너구', '리'], ['안성', '탕면'], ['삼양', '라면'], ['불', '닭', '볶음면'], ['비빔', '면'], ['참깨', '라면'], ['열', '라면'], ['진', '짬뽕'], ['사리', '곰탕'], ['짜', '왕'], ['튀김', '우동'], ['까르', '보불', '닭'], ['짜파', '구리'],
+    // v491에 더한 것 가운데 흔한 낱말이 아닌 이름
+    ['무파', '마'], ['배홍', '동'], ['꼬꼬', '면'], ['나가사', '끼'], ['짜슐', '랭'], ['맵', '탱'], ['틈새', '라면'], ['오징어', '짬뽕'], ['스낵', '면'], ['오동', '통면'], ['훌', '라면'], ['장인', '라면'], ['새우', '탕면'], ['간', '짬뽕'], ['생생', '우동'], ['백제', '면'], ['한강', '라면'], ['설렁', '탕면'], ['진', '짜장'], ['진', '밀면']].map((x) => x.join(''));
   const files = [
     ...readdirSync(new URL('../js/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `js/${f}`),
     ...readdirSync(new URL('../tests/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `tests/${f}`),

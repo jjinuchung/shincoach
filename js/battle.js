@@ -1,6 +1,6 @@
 // ⚔️ 배틀 이벤트: 학습 중 아주 가끔 트레이너가 배틀을 걸어옴 → 내 포켓몬을 골라 싸움.
 // 공격 = 문장 하나를 따라 말하기 → 얼마나 잘 말했는지가 데미지 (배틀이 곧 학습). 상대는 자동 공격.
-// 이기면 상대 포켓몬을 얻고, 지면 그 포켓몬의 패배 수가 +1 (3번 지면 잃음 — xp.js battleLoss). 참가는 선택.
+// 이기면 상대 포켓몬을 얻고, 지면 그 포켓몬의 패배 수가 +1 (3번 지면 잃음 — xp.js battleLoss · 🎁 선물로 받은 포켓몬은 안 셈 v491). 참가는 선택.
 // 못 잡은 상대가 없으면 이미 잡은 포켓몬과 🔁 다시 대결 — 이겨도 포켓몬 없이 ⚡💰만 (v434 pickFoe)
 // 상대 레벨은 내보낸 포켓몬 레벨 ±2 · 상대 공격도 같은 레벨 배수 · 🔁 다시 대결에서 진 것은 패배로 안 센다 (v438 foeLevel·lossCounts)
 // 위쪽은 순수 규칙(테스트 가능), 아래쪽은 화면(DOM)
@@ -344,13 +344,15 @@ export function foeLevel(myLv, rng = Math.random) {
 /**
  * 진 것을 패배로 세나 (v438 · 아버님 「이대로」) — 🔁 다시 대결은 이겨도 포켓몬을 안 주니 져도 패배가 늘지 않는다(세 번 지면 떠나는 규칙 밖).
  * 못 잡은 상대와의 배틀은 그대로 센다
+ * 🎁 내보낸 포켓몬(my)이 선물로 받은 포켓몬(🎂 생일 · 🏆 명예의 전당)이면 안 센다 — 떠나면 다시 얻을 길이 없다 (v491 · 아버님 「그렇게 해」)
  */
-export function lossCounts(opponent) {
-  return !(opponent && opponent.rematch);
+export function lossCounts(opponent, my) {
+  return !(opponent && opponent.rematch) && !(my && isGiftMon(my.id));
 }
 
-/** 🔁 다시 대결에서 졌을 때 알림 한 줄 (영어·수학·국어 같은 말 · v438) */
+/** 패배로 안 세는 판(🔁 다시 대결 · 🎁 선물로 받은 포켓몬)에서 졌을 때 알림 한 줄 (영어·수학·국어 같은 말 · v438 · v491) */
 export function rematchLoseLine(my) {
+  if (isGiftMon(my.id)) return `😢 졌어요. 🎁 ${my.ko}${josa(my.ko, '은', '는')} 져도 떠나지 않는 친구예요`;
   return `😢 졌어요. 🔁 다시 대결이라 ${my.ko} 패배는 늘지 않아요`;
 }
 
@@ -516,7 +518,8 @@ export function openBattle(o) {
   $('battle-actions').hidden = true;
   $('battle-result').textContent = '';
   $('battle-continue').hidden = true;
-  const lose = `지면 내보낸 포켓몬의 패배가 1 늘어요 (${BATTLE.lossesToLose}번 지면 떠나요)`;
+  const gift = (o.mine || []).some((c) => isGiftMon(c.id)) ? ' · 🎁 표시가 있는 포켓몬은 안 떠나요' : ''; // 데리고 있을 때만 · 「선물로 받은」이라고 하면 📮 편지 선물도 안 떠나는 줄 안다 → 고르는 칸의 🎁 표시로 (v491)
+  const lose = `지면 내보낸 포켓몬의 패배가 1 늘어요 (${BATTLE.lossesToLose}번 지면 떠나요${gift})`;
   const lvNote = '상대는 내보낸 포켓몬과 비슷한 레벨로 나와요'; // v438
   $('battle-note').textContent = o.practice ? `연습이라 결과가 남지 않아요. ${lvNote}`
     : o.opponent.rematch ? `🔁 다시 대결 — ${o.opponent.ko}${josa(o.opponent.ko, '은', '는')} 벌써 도감에 있어요. 이기면 ⚡+${BATTLE.winXp} 💰+${BATTLE.winCoins} · 져도 패배는 늘지 않아요. ${lvNote}` // v434 · v438
@@ -583,7 +586,8 @@ function showPick() {
     const t = MOVES[typeOf(c.id)];
     btn.appendChild(el('span', 'rr', `${t.emoji} ${t.ko}`));
     if (c.lv > 1) btn.appendChild(el('span', 'own lv', `Lv${c.lv} · 공격 ×${lvMult(c.lv).toFixed(2)}`));
-    if (c.losses && lossCounts(o.opponent)) btn.appendChild(el('span', 'own lose', `패배 ${c.losses}/${BATTLE.lossesToLose}`)); // 🔁 다시 대결엔 안 보임 (v438)
+    if (c.losses && lossCounts(o.opponent, c)) btn.appendChild(el('span', 'own lose', `패배 ${c.losses}/${BATTLE.lossesToLose}`)); // 🔁 다시 대결·🎁 선물로 받은 포켓몬엔 안 보임 (v438 · v491)
+    if (isGiftMon(c.id) && !(o.opponent && o.opponent.rematch)) btn.appendChild(el('span', 'own keep', '🎁 져도 안 떠나요')); // v491
     if (c.zyg && c.zyg.perfect) btn.appendChild(el('span', 'own mega', c.canMega ? '🟢 퍼펙트폼 · 💠 메가진화' : '🟢 퍼펙트폼'));
     else if (c.canMega) btn.appendChild(el('span', 'own mega', '💠 메가진화'));
     else if (c.canGmax) btn.appendChild(el('span', 'own mega', `🍲 ${gmaxWord(c.id)}`));
@@ -1325,8 +1329,9 @@ function endFight(outcome) {
     $('battle-msg').textContent = `😢 졌어요…${why}`;
     const losses = (ui.my.losses || 0) + 1;
     const tip = loseTip(!!o.quiz);
-    res.textContent = o.practice ? (lossCounts(o.opponent) ? '(연습) 진짜 배틀이면 패배가 1 늘어요' : '(연습) 다시 대결은 져도 패배가 늘지 않아요') // v438
-      : !lossCounts(o.opponent) ? `🔁 다시 대결이라 ${ui.my.ko} 패배는 늘지 않아요 — ${tip}` // v438
+    res.textContent = o.practice ? (lossCounts(o.opponent, ui.my) ? '(연습) 진짜 배틀이면 패배가 1 늘어요' : isGiftMon(ui.my.id) ? '(연습) 이 포켓몬은 져도 떠나지 않아요' : '(연습) 다시 대결은 져도 패배가 늘지 않아요') // v438 · v491
+      : isGiftMon(ui.my.id) ? `🎁 ${ui.my.ko}${josa(ui.my.ko, '은', '는')} 져도 떠나지 않는 친구예요 — ${tip}` // v491
+      : !lossCounts(o.opponent, ui.my) ? `🔁 다시 대결이라 ${ui.my.ko} 패배는 늘지 않아요 — ${tip}` // v438
       : losses >= BATTLE.lossesToLose ? `${ui.my.ko}${josa(ui.my.ko, '이', '가')} ${BATTLE.lossesToLose}번 져서 떠났어요… ${tip}` : `${ui.my.ko} 패배 ${losses}/${BATTLE.lossesToLose} — ${tip}`;
     sfx.fail(); vibrate(200);
   }

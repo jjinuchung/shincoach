@@ -65,6 +65,7 @@ test('lossCounts: 🔁 다시 대결이면 안 셈 · 못 잡은 상대면 셈 �
   assert.equal(lossCounts({ id: 25, ko: '피카츄', rematch: true }), false);
   assert.equal(lossCounts({ id: 25, ko: '피카츄' }), true);
   assert.equal(lossCounts({ id: 25, ko: '피카츄', rematch: false }), true);
+  assert.equal(lossCounts({ id: 25, ko: '피카츄' }, { id: 658, ko: '개굴닌자' }), true); // 🎁 선물로 받은 포켓몬은 giftkeep491
   assert.equal(rematchLoseLine({ id: 658, ko: '개굴닌자' }), '😢 졌어요. 🔁 다시 대결이라 개굴닌자 패배는 늘지 않아요');
 });
 
@@ -73,7 +74,7 @@ test('세 과목 배선 — 다시 대결에서 지면 battleLoss를 안 부르�
     const s = read(f);
     assert.match(s, /import \{[^}]*\blossCounts\b[^}]*\brematchLoseLine\b[^}]*\} from '\.\/battle\.js';/, `${f}: battle.js에서 lossCounts·rematchLoseLine`);
     assert.equal((s.match(/battleLoss\(/g) || []).length, 1, `${f}: battleLoss는 한 곳`);
-    const guard = s.indexOf('} else if (r.my && !lossCounts(r.opponent)) {');
+    const guard = s.indexOf('} else if (r.my && !lossCounts(r.opponent, r.my)) {');
     const loss = s.indexOf('battleLoss(r.my.id');
     assert.ok(guard > 0 && guard < loss, `${f}: 다시 대결 가르기가 battleLoss보다 먼저`);
     const between = s.slice(guard, loss);
@@ -109,7 +110,7 @@ test('배틀 창 글 — 세 갈래 모두 레벨 안내 · 다시 대결은 「
   assert.ok(!rematchPart.includes('${lose}'), '다시 대결 안내에 「패배가 1 늘어요」가 없다');
   assert.ok(note.includes('데려와요(레벨은 따라오지 않아요). ${lose}.'));
   const lose = fnBody(s, 'function endFight(outcome) {');
-  const i = lose.indexOf("!lossCounts(o.opponent) ? `🔁 다시 대결이라 ${ui.my.ko} 패배는 늘지 않아요 — ${tip}`");
+  const i = lose.indexOf("!lossCounts(o.opponent, ui.my) ? `🔁 다시 대결이라 ${ui.my.ko} 패배는 늘지 않아요 — ${tip}`");
   assert.ok(i > 0 && i < lose.indexOf('losses >= BATTLE.lossesToLose'), '진 줄 — 다시 대결이 먼저');
 });
 
@@ -117,9 +118,9 @@ test('Codex 245차 — 다시 대결이면 고르는 칸에 「패배 n/3」을 
   const s = read('js/battle.js');
   const pick = fnBody(s, 'function showPick() {');
   assert.equal((pick.match(/'own lose'/g) || []).length, 1, '패배 칸은 한 곳');
-  assert.ok(pick.includes("if (c.losses && lossCounts(o.opponent)) btn.appendChild(el('span', 'own lose',"), '다시 대결이면 안 붙인다');
+  assert.ok(pick.includes("if (c.losses && lossCounts(o.opponent, c)) btn.appendChild(el('span', 'own lose',"), '다시 대결이면 안 붙인다');
   const end = fnBody(s, 'function endFight(outcome) {');
-  assert.ok(end.includes("o.practice ? (lossCounts(o.opponent) ? '(연습) 진짜 배틀이면 패배가 1 늘어요' : '(연습) 다시 대결은 져도 패배가 늘지 않아요')"));
+  assert.ok(end.includes("o.practice ? (lossCounts(o.opponent, ui.my) ? '(연습) 진짜 배틀이면 패배가 1 늘어요' : isGiftMon(ui.my.id) ? '(연습) 이 포켓몬은 져도 떠나지 않아요' : '(연습) 다시 대결은 져도 패배가 늘지 않아요')"));
   assert.equal((end.match(/진짜 배틀이면 패배가 1 늘어요/g) || []).length, 1);
 });
 

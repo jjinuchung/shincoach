@@ -2385,6 +2385,7 @@ button.essay-word { cursor: pointer; min-height: 44px; align-items: center; } /*
 .battle-move.form.zmove { background: linear-gradient(135deg, #d97706, #b45309); }
 .battle-move.form.zmove .em { font-weight: 900; font-family: inherit; }
 .battle-move.form.zmove .hint { color: #fde68a; }
+.catch-cand .own.keep { color: #b45309; word-break: keep-all; } /* 🎁 져도 안 떠나는 포켓몬 (v491) */
 .catch-cand .own.zmove { background: #fef3c7; color: #92400e; word-break: keep-all; } /* 「Z 다이내믹풀플레|임」처럼 낱말 가운데서 안 끊기게 */
 .battle-zband { position: absolute; left: 0; right: 0; top: 38%; z-index: 6; pointer-events: none; padding: 10px 12px;
   background: #b45309; color: #fff; font-size: 1.7rem; font-weight: 900; text-align: center; letter-spacing: .02em;
@@ -3594,6 +3595,9 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .house-mart-item.is-short { opacity: 0.6; }
 .house-mart-e { font-size: 1.7rem; line-height: 1.15; }
 .house-mart-img { width: 2.2rem; height: 2.2rem; object-fit: contain; } /* 🧂 양념 그림 (v465) */
+.house-mart-item.is-ramen .house-mart-n { word-break: keep-all; overflow-wrap: anywhere; } /* 이름이 낱말 가운데서 안 끊기게 (v491) */
+.house-card:has(.house-mart) #house-msg:not(:empty) { position: sticky; top: 0; z-index: 2; background: var(--card); box-shadow: 0 -14px 0 var(--card); } /* 그림자 = 상자 위 여백으로 비치는 칸 가리기 · 아래 묶음을 눌러도 「코인이 모자라요」가 보이게 (v491) */
+.house-mart-h4 { margin: 4px 0 0; font-size: 0.9rem; color: #6b4a1f; }
 .house-mart-bag { width: 2.4rem; height: 3rem; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(80, 40, 0, 0.25)); } /* 🍜 라면 봉지 (v467 — 받아 둔 그림) */
 .house-mart-item.is-have { background: #f1faf3; border-color: #b7e4c7; }
 .house-mart-item.is-have .house-mart-p { color: #2b8a3e; }
@@ -3708,6 +3712,9 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .ck-fi:active { transform: scale(0.94); }
 .ck-fe { font-size: 30px; line-height: 1.1; }
 .ck-fn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.74rem; font-weight: 700; }
+/* 🍜 라면은 앞이 같은 이름이 많다 — 두 줄까지 보여 준다 (v491) */
+.ck-fi.is-ramen { height: 84px; }
+.ck-fi.is-ramen .ck-fn { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; font-size: 0.7rem; line-height: 1.15; }
 .ck-ghost { position: fixed; z-index: 3; font-size: 56px; line-height: 1; pointer-events: none; transform: translate(-50%, -50%); }
 .ck-main { position: relative; display: grid; grid-template-rows: clamp(96px, 19vh, 140px) minmax(0, 1fr); gap: 10px; min-height: 0; }
 .ck-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -3981,6 +3988,7 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .ck-fh { display: flex; align-items: center; gap: 6px; font-size: 0.95rem; }
 .ck-fh .ck-fimg.is-fish { width: 64px; height: 32px; }
 .ck-bkg.is-fish { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.ck-bg { margin: 8px 0 4px; font-size: 0.9rem; color: #6b4a1f; }
 .ck-bks.is-ramenbook .ck-bkg { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 /* 좁은 화면 — 재료 줄을 위 한 줄로(옆으로 굴러감 · 아래로 끌면 도마로) · 파트너는 말 줄로만 */
 @media (max-width: 760px) {

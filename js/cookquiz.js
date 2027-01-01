@@ -11,6 +11,7 @@ import { asker, sharesOf, canListen, againMake } from './lakeview.js';
 import { lvFor } from './lakelevel.js';
 import { sfx } from './sfx.js';
 import { COOK_Q_DAY, COOK_Q_MAX, COOK_AT, cookTurnDue, cookAnswerDelta } from './cookq.js';
+import { voiceSoon } from './voicehold.js'; // 🔊 낱말을 읽기 전에 음악이 먼저 빠지게 (v491)
 
 /** 원천을 기다리는 시간(ms) — 넘으면 이번 판은 문제 없이 */
 export const SRC_WAIT_MS = 2500;
@@ -127,6 +128,7 @@ function nextQ(m) {
 function speak(word) {
   try {
     if (!('speechSynthesis' in window)) return;
+    voiceSoon(); // 🎵 음악이 먼저 빠지게 (v491)
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(word);
     u.lang = 'en-US';

@@ -172,7 +172,7 @@ test('💎 🔮·◇ 물건 — 🔮 💰600 + 🔷🔶🟩 · 한 번만 · 못
 test('💎 이기면 ◇ 하나 — 영어·수학·국어/논술 세 곳 모두(🔁 다시 대결도 — rematch 갈래 밖) · 글 꼬리 같음', () => {
   for (const [f, toast] of [['js/player.js', 'showPlayerMessage'], ['js/math.js', 'mathToast'], ['js/korbattleview.js', 'toast']]) {
     const s = src(f);
-    const win = s.slice(s.indexOf("  if (r.outcome === 'win') {"), s.indexOf('  } else if (r.my && !lossCounts(r.opponent)) {'));
+    const win = s.slice(s.indexOf("  if (r.outcome === 'win') {"), s.indexOf('  } else if (r.my && !lossCounts(r.opponent, r.my)) {'));
     assert.ok(win.includes('    gainTeraShard();'), `${f} 이긴 갈래`);
     assert.ok(win.includes(`${toast}(\`\${winLine(r.opponent, !!(w && w.first))} · \${TERA_SHARD_LINE}\``), `${f} 글`);
     assert.ok(!/rematch \? null : battleWin[^\n]*gainTeraShard/.test(win), `${f} 다시 대결도`);

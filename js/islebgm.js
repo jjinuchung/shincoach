@@ -5,6 +5,7 @@
 //     🧩 동굴처럼 곡이 바뀌면 지난 곡을 빼면서 새 곡을 천천히 들인다
 //   · 자연 소리(새·물방울 — 가끔 짧게 · v458부터 늘 깔리는 바람·파도·비 잡음 없음)는 음악과 함께 · 🎵로 끄면 함께 꺼진다(효과음 sfx는 그대로)
 //   · ⚙ 이벤트 배경음악(settings.bgm)을 끄면 안 남 — 설정을 이 파일이 직접 읽는다(player.js 시험 틀이 정적 import를 지워 거기서 부르지 않는다)
+//   · 🔊 낱말을 읽는 동안에는 뺐다가 끝나면 끊긴 다음 마디부터 이어서 (v491 — voicehold.js · 짧은 축하 소리는 효과음처럼 그대로)
 //   · 섬 위 🎵 단추로 진우가 끄고 켬(이 기기에 기억 · 못 읽으면 켬) · 앱을 내리면 바로 뺌 · 곡마다 끊긴 4마디 덩이 처음부터 이어서
 // ★ 지킴이: "멈춰야 하나"는 0.1초마다 처음부터 다시 따진다(calm.js·gamebgm.js와 같이 — 켜는 신호·끄는 신호의 짝을 맞추지 않는다)
 // ★ 화면(DOM)을 만지지 않는다 — 🎵 단추 모양은 isleview가 isleMusicOn()으로 그린다
@@ -13,6 +14,7 @@
 import { songOf, barSec, makeBus, scheduleBar, scheduleJingle, ambFor, chirp, drip } from './islesong.js';
 import { audioContext, unlockMusic } from './sfx.js';
 import { applyDailyDelta } from './db.js';
+import { VOICE, makeVoiceHold, makeHeard } from './voicehold.js'; // 🔊 말소리가 나올 때 멈춤 (v491)
 
 const ON_KEY = 'shincoach.isleMusicOn';
 const POS_KEY = 'shincoach.isleMusicPos';
@@ -31,6 +33,9 @@ export const ISLE_BGM = {
   drip: [1.2, 4],    // 물방울 간격(초)
 };
 
+const hold = makeVoiceHold();
+const tails = new Set(); // 천천히 빠지는 중인 곡들
+const heard = makeHeard(ISLE_BGM.secMax); // 낱말마다 끊겨도 들린 초가 안 새게
 const st = {
   open: false,    // 섬 창이 열려 있나
   probe: null,    // () => { scene, rain } | null
@@ -39,6 +44,7 @@ const st = {
   run: null,      // 소리가 나는 중이면 { ctx, master, bus, ambOut, song, scene, nextAt, live, c0, day, birdAt, dripAt }
   jingle: null,   // 축하 소리 길 { ctx, g } — 음악을 빼도 끝까지 들리게 따로
   pos: loadPos(), // { 곡 id: 다음에 낼 마디 }
+  mid: '',        // 🔊 말소리 때문에 끊긴 곡 — 4마디 덩이 처음이 아니라 다음 마디부터 잇는다
   hooked: false,
   allowAt: -1,    // ⚙ 설정을 마지막으로 읽은 때(ms)
   allowed: true,
@@ -105,6 +111,7 @@ export function isleMusicBlock(p = probeNow()) {
   if (!st.on) return 'off';
   if (typeof document !== 'undefined' && document.hidden) return 'hidden';
   if (!p) return 'over';
+  if (hold.look()) return 'voice';
   return '';
 }
 
@@ -121,7 +128,8 @@ function start(ctx, song, scene) {
   ambOut.gain.exponentialRampToValueAtTime(ISLE_BGM.amb, t0 + ISLE_BGM.fadeIn);
   ambOut.connect(ctx.destination);
   const b = (st.pos[song.id] || 0) % song.bars.length;
-  st.pos[song.id] = b - (b % ISLE_BGM.phrase); // 덩이 가운데서 시작하면 어색하다
+  st.pos[song.id] = st.mid === song.id ? b : b - (b % ISLE_BGM.phrase); // 덩이 가운데서 시작하면 어색하다 · 🔊 말소리 뒤에는 그 자리에서 (읽을 때마다 같은 네 마디로 돌아가지 않게)
+  st.mid = '';
   const now = ctx.currentTime;
   st.run = {
     ctx, master, bus: makeBus(ctx, master), ambOut, song, scene, nextAt: t0 + 0.02, live: [], c0: now, day: todayKey(),
@@ -135,7 +143,8 @@ function pump(ctx) {
   if (r.nextAt < ctx.currentTime) r.nextAt = ctx.currentTime + 0.05; // 타이머가 오래 멈췄다 돌면 놓친 마디를 쌓지 않고 지금부터
   while (r.nextAt < ctx.currentTime + ISLE_BGM.ahead) {
     const b = st.pos[r.song.id] || 0;
-    r.live.push(...scheduleBar(ctx, r.bus, r.scene, b, Math.max(r.nextAt, ctx.currentTime + 0.02)));
+    r.last = { b, at: Math.max(r.nextAt, ctx.currentTime + 0.02) };
+    r.live.push(...scheduleBar(ctx, r.bus, r.scene, b, r.last.at));
     r.nextAt += barSec(r.song);
     st.pos[r.song.id] = (b + 1) % r.song.bars.length;
     savePos();
@@ -158,13 +167,8 @@ function ambTick(ctx, p) {
   }
 }
 
-/** 소리를 빼고 예약해 둔 음·자연 소리를 끈다 (자리는 기억) */
-function fadeOut(sec = ISLE_BGM.fadeOut) {
-  const r = st.run;
-  if (!r) return;
-  st.run = null;
-  const played = Math.floor(Math.min(ISLE_BGM.secMax, r.ctx.currentTime - r.c0));
-  if (played > 0) note({ isleMusicSec: played }, r.day);
+/** 한 곡의 소리를 sec 초에 걸쳐 줄이고 예약해 둔 음을 그때 끈다 */
+function damp(r, sec) {
   const t = r.ctx.currentTime;
   for (const node of [r.master, r.ambOut]) {
     try {
@@ -177,7 +181,23 @@ function fadeOut(sec = ISLE_BGM.fadeOut) {
   for (const { o } of r.live) {
     try { o.stop(t + sec + 0.05); } catch { /* 이미 끝난 것 */ }
   }
-  setTimeout(() => { try { r.master.disconnect(); r.ambOut.disconnect(); } catch { /* 이미 끊김 */ } }, (sec + 0.3) * 1000);
+}
+/** 🔊 천천히 빠지는 중인 앞 곡(동굴에 들어갈 때의 들판 곡)도 말소리가 나면 바로 빠지게 (v491 Codex 374차) */
+function hushTails() {
+  for (const r of tails) damp(r, VOICE.fade / 1000);
+  tails.clear();
+}
+
+/** 소리를 빼고 예약해 둔 음·자연 소리를 끈다 (자리는 기억) */
+function fadeOut(sec = ISLE_BGM.fadeOut) {
+  const r = st.run;
+  if (!r) return;
+  st.run = null;
+  const played = heard.add(r.ctx.currentTime - r.c0, r.day);
+  if (played > 0) note({ isleMusicSec: played }, r.day);
+  damp(r, sec);
+  if (sec > VOICE.fade / 1000) tails.add(r);
+  setTimeout(() => { tails.delete(r); try { r.master.disconnect(); r.ambOut.disconnect(); } catch { /* 이미 끊김 */ } }, (sec + 0.3) * 1000);
   savePos();
 }
 
@@ -186,17 +206,25 @@ export function isleMusicTick() {
   const p = probeNow();
   const ctx = audioContext();
   const why = isleMusicBlock(p);
-  if (why && why !== 'over') stopJingles(); // 🌅 하루 끝(over)의 노을 소리만 음악이 빠져도 끝까지 (Codex 294 P3)
-  if (why || !ctx || ctx.state !== 'running') { fadeOut(); return; }
+  if (why && why !== 'over' && why !== 'voice') stopJingles(); // 🌅 하루 끝(over)의 노을 소리는 음악이 빠져도 끝까지 (Codex 294 P3) · 🔊 말소리 때도(효과음처럼)
+  if (why === 'voice') {
+    hushTails();
+    const r = st.run;
+    if (r) {
+      st.mid = r.song.id;
+      if (r.last && r.last.at > r.ctx.currentTime) st.pos[r.song.id] = r.last.b; // 미리 걸어 두기만 하고 아직 안 난 마디 — 말소리 뒤에 그 마디부터 (Codex 373차)
+    }
+  } else if (why) st.mid = '';
+  if (why || !ctx || ctx.state !== 'running') { fadeOut(why === 'voice' ? VOICE.fade / 1000 : undefined); return; }
   const song = songOf(p.scene);
   if (!st.run || st.run.ctx !== ctx || st.run.song !== song) { fadeOut(); start(ctx, song, p.scene); }
   st.run.scene = p.scene; // 같은 곡 안의 장면 바뀜 — 다음 마디부터 그 장면의 악기로
   const day = todayKey();
   if (day !== st.run.day) { // 자정 — 그때까지 들린 초는 전날에 적고 새 날로 (Codex 294 P3)
     const r = st.run;
-    const sec = Math.floor(Math.min(ISLE_BGM.secMax, ctx.currentTime - r.c0));
+    const sec = heard.add(ctx.currentTime - r.c0, r.day);
     if (sec > 0) note({ isleMusicSec: sec }, r.day);
-    r.c0 += Math.max(0, sec);
+    r.c0 = ctx.currentTime;
     r.day = day;
   }
   pump(ctx);
@@ -209,7 +237,10 @@ function hook() {
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('visibilitychange', () => { if (document.hidden) { fadeOut(); stopJingles(); } });
   }
-  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('pagehide', () => fadeOut());
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', () => fadeOut());
+    window.addEventListener('shincoach:ttsstart', () => { hushTails(); if (st.open) { hold.start(); isleMusicTick(); } }); // 🔊 첫 낱말이 음악에 묻히지 않게 바로
+  }
 }
 
 // ── 섬 창이 부르는 것 ──
@@ -224,6 +255,8 @@ export function isleMusicStart(probe) {
   st.open = true;
   st.probe = typeof probe === 'function' ? probe : null;
   st.allowAt = -1;
+  st.mid = '';
+  hold.reset();
   if (isleMusicAllowed() && st.on) unlockMusic();
   if (st.timer === null && ISLE_BGM.tick > 0) {
     st.timer = setInterval(isleMusicTick, ISLE_BGM.tick);

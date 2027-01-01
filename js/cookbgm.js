@@ -3,6 +3,7 @@
 //   · 🍳 주방 창이 열린 동안(cookview가 cookMusicStart(probe) · 닫을 때 cookMusicStop) · probe() → { scene: 'prep' | 'cook' } | null
 //   · 장면 바뀜(🔪 고르기 ↔ 🍳 요리 중)은 **다음 마디부터** 악기만 바뀐다(곡이 끊기지 않게)
 //   · ⚙ 이벤트 배경음악(settings.bgm)을 끄면 안 남 — 설정을 이 파일이 직접 읽는다
+//   · 🔊 낱말을 읽는 동안에는 뺐다가 끝나면 끊긴 다음 마디부터 이어서 (v491 — voicehold.js)
 //   · 주방 위 🎵 단추로 진우가 끄고 켬(이 기기에 기억 · 못 읽으면 켬) · 앱을 내리면 바로 뺌 · 끊긴 4마디 덩이 처음부터 이어서
 // ★ 지킴이: "멈춰야 하나"는 0.1초마다 처음부터 다시 따진다(islebgm.js·gamebgm.js와 같이 — 켜는 신호·끄는 신호의 짝을 맞추지 않는다)
 // ★ 화면(DOM)을 만지지 않는다 — 🎵 단추 모양은 cookview가 cookMusicOn()으로 그린다
@@ -11,6 +12,7 @@
 import { COOK_SONG, barSec, makeBus, scheduleBar } from './cooksong.js';
 import { audioContext, unlockMusic } from './sfx.js';
 import { applyDailyDelta } from './db.js';
+import { VOICE, makeVoiceHold, makeHeard } from './voicehold.js'; // 🔊 말소리가 나올 때 멈춤 (v491)
 import { isleMusicState } from './islebgm.js'; // 🏝️ 섬 창이 열려 있으면 양보 — 두 음악이 함께 나지 않게 (Codex 316 P2)
 
 const ON_KEY = 'shincoach.cookMusicOn';
@@ -29,6 +31,9 @@ export const COOK_BGM = {
 /** 날 기록 칸 (db.js DAILY_KEYS에도) */
 export const COOK_MUSIC_DAY = { sec: 'cookMusicSec', off: 'cookMusicOff', on: 'cookMusicOn' };
 
+const hold = makeVoiceHold();
+const tails = new Set(); // 천천히 빠지는 중인 음악
+const heard = makeHeard(COOK_BGM.secMax); // 낱말마다 끊겨도 들린 초가 안 새게
 const st = {
   open: false,    // 주방 창이 열려 있나
   probe: null,    // () => { scene } | null
@@ -36,6 +41,7 @@ const st = {
   timer: null,
   run: null,      // 소리가 나는 중이면 { ctx, master, bus, scene, nextAt, live, c0, day }
   pos: loadPos(), // 다음에 낼 마디
+  mid: false,     // 🔊 말소리 때문에 끊겼나 — 4마디 덩이 처음이 아니라 다음 마디부터 잇는다
   hooked: false,
   allowAt: -1,    // ⚙ 설정을 마지막으로 읽은 때(ms)
   allowed: true,
@@ -103,6 +109,7 @@ export function cookMusicBlock(p = probeNow()) {
   if (!st.on) return 'off';
   if (typeof document !== 'undefined' && document.hidden) return 'hidden';
   if (!p) return 'over';
+  if (hold.look()) return 'voice';
   return '';
 }
 
@@ -115,7 +122,8 @@ function start(ctx, scene) {
   master.gain.exponentialRampToValueAtTime(COOK_BGM.volume, t0 + COOK_BGM.fadeIn);
   master.connect(ctx.destination);
   const b = st.pos % COOK_SONG.bars.length;
-  st.pos = b - (b % COOK_BGM.phrase); // 덩이 가운데서 시작하면 어색하다
+  st.pos = st.mid ? b : b - (b % COOK_BGM.phrase); // 덩이 가운데서 시작하면 어색하다 · 🔊 말소리 뒤에는 그 자리에서
+  st.mid = false;
   st.run = { ctx, master, bus: makeBus(ctx, master), scene, nextAt: t0 + 0.02, live: [], c0: ctx.currentTime, day: todayKey() };
 }
 
@@ -125,7 +133,8 @@ function pump(ctx) {
   if (r.nextAt < ctx.currentTime) r.nextAt = ctx.currentTime + 0.05; // 타이머가 오래 멈췄다 돌면 놓친 마디를 쌓지 않고 지금부터
   while (r.nextAt < ctx.currentTime + COOK_BGM.ahead) {
     const b = st.pos;
-    r.live.push(...scheduleBar(ctx, r.bus, r.scene, b, Math.max(r.nextAt, ctx.currentTime + 0.02)));
+    r.last = { b, at: Math.max(r.nextAt, ctx.currentTime + 0.02) };
+    r.live.push(...scheduleBar(ctx, r.bus, r.scene, b, r.last.at));
     r.nextAt += barSec();
     st.pos = (b + 1) % COOK_SONG.bars.length;
     savePos();
@@ -133,13 +142,8 @@ function pump(ctx) {
   r.live = r.live.filter((x) => x.end > ctx.currentTime);
 }
 
-/** 소리를 빼고 예약해 둔 음을 끈다 (자리는 기억) */
-function fadeOut(sec = COOK_BGM.fadeOut) {
-  const r = st.run;
-  if (!r) return;
-  st.run = null;
-  const played = Math.floor(Math.min(COOK_BGM.secMax, r.ctx.currentTime - r.c0));
-  if (played > 0) note({ [COOK_MUSIC_DAY.sec]: played }, r.day);
+/** 한 곡의 소리를 sec 초에 걸쳐 줄이고 예약해 둔 음을 그때 끈다 */
+function damp(r, sec) {
   const t = r.ctx.currentTime;
   try {
     const g = r.master.gain;
@@ -150,7 +154,23 @@ function fadeOut(sec = COOK_BGM.fadeOut) {
   for (const { o } of r.live) {
     try { o.stop(t + sec + 0.05); } catch { /* 이미 끝난 것 */ }
   }
-  setTimeout(() => { try { r.master.disconnect(); } catch { /* 이미 끊김 */ } }, (sec + 0.3) * 1000);
+}
+/** 🔊 천천히 빠지는 중인 음악도 말소리가 나면 바로 빠지게 (v491 Codex 374차) */
+function hushTails() {
+  for (const r of tails) damp(r, VOICE.fade / 1000);
+  tails.clear();
+}
+
+/** 소리를 빼고 예약해 둔 음을 끈다 (자리는 기억) */
+function fadeOut(sec = COOK_BGM.fadeOut) {
+  const r = st.run;
+  if (!r) return;
+  st.run = null;
+  const played = heard.add(r.ctx.currentTime - r.c0, r.day);
+  if (played > 0) note({ [COOK_MUSIC_DAY.sec]: played }, r.day);
+  damp(r, sec);
+  if (sec > VOICE.fade / 1000) tails.add(r);
+  setTimeout(() => { tails.delete(r); try { r.master.disconnect(); } catch { /* 이미 끊김 */ } }, (sec + 0.3) * 1000);
   savePos();
 }
 
@@ -159,13 +179,21 @@ export function cookMusicTick() {
   const p = probeNow();
   const ctx = audioContext();
   const why = cookMusicBlock(p);
-  if (why || !ctx || ctx.state !== 'running') { fadeOut(); return; }
+  if (why === 'voice') {
+    hushTails();
+    const r = st.run;
+    if (r) {
+      st.mid = true;
+      if (r.last && r.last.at > r.ctx.currentTime) st.pos = r.last.b; // 아직 안 난 마디 — 말소리 뒤에 그 마디부터 (Codex 373차)
+    }
+  } else if (why) st.mid = false;
+  if (why || !ctx || ctx.state !== 'running') { fadeOut(why === 'voice' ? VOICE.fade / 1000 : undefined); return; }
   if (!st.run || st.run.ctx !== ctx) { fadeOut(); start(ctx, p.scene); }
   st.run.scene = p.scene; // 장면 바뀜 — 다음 마디부터 그 장면의 악기로
   const day = todayKey();
   if (day !== st.run.day) { // 자정 — 그때까지 들린 초는 전날에 적고 새 날로
     const r = st.run;
-    const sec = Math.floor(Math.min(COOK_BGM.secMax, ctx.currentTime - r.c0));
+    const sec = heard.add(ctx.currentTime - r.c0, r.day);
     if (sec > 0) note({ [COOK_MUSIC_DAY.sec]: sec }, r.day);
     r.c0 = ctx.currentTime; // 셈 기준은 지금으로 — 윗값에 잘린 전날 몫이 새 날로 넘어가지 않게 (Codex 316 P3)
     r.day = day;
@@ -179,7 +207,10 @@ function hook() {
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('visibilitychange', () => { if (document.hidden) fadeOut(); });
   }
-  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('pagehide', () => fadeOut());
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', () => fadeOut());
+    window.addEventListener('shincoach:ttsstart', () => { hushTails(); if (st.open) { hold.start(); cookMusicTick(); } }); // 🔊 첫 낱말이 음악에 묻히지 않게 바로
+  }
 }
 
 // ── 주방 창이 부르는 것 ──
@@ -190,6 +221,8 @@ export function cookMusicStart(probe) {
   st.open = true;
   st.probe = typeof probe === 'function' ? probe : null;
   st.allowAt = -1;
+  st.mid = false;
+  hold.reset();
   if (cookMusicAllowed() && st.on) unlockMusic(); // 누른 손길 안 — 창을 여는 사이 손길이 끝나도 소리가 나게
   if (st.timer === null && COOK_BGM.tick > 0) {
     st.timer = setInterval(cookMusicTick, COOK_BGM.tick);

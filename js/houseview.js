@@ -20,7 +20,7 @@
 //   누르면 새 1층 8 × 6으로 셈해 다른 칸·다른 층에 놓였다. 그린 모양(ui.drawn)과 지금 모양이 다르면 놓기·끌기·칠하기·도구는 하지 않고 다시 그린다(stale)
 import { FURN, PAINT, GROW, PAINT_BASE, FIRST_ROOM, SECOND_ROOM, FURN_MAX_2F, START_GIFT, HEAL, furnById, paintById, growById, canPlace, houseCost, houseBuyCheck, houseBuyRule, houseStartRule, placeRule, moveRule, flipRule, turnRule, canTurn, turnOf, storeRule, paintRule, restsOf, STAIR_W, canStair, stairMoveRule, stairStartRule, stairSaved, takenCells, FRIDGE_ID, foodBuyCheck, foodBuyRule, spiceBuyCheck, spiceBuyRule, ramenBuyCheck, ramenBuyRule, topBuyCheck, topBuyRule, fridgePlaced, LENS_ID, KITCHEN_ID, TROPHY_ID } from './house.js';
 import { FOODS, SPICES, TOPS, ZONE_KO, CAP as FOOD_CAP, foodById, spiceById, topById } from './food.js'; // 🥕 마트 음식 (v436) · 🧂 양념 (v465) · 🧅 라면·떡볶이 재료 (v471) · 순수
-import { ramenList, ramenKey, ramenInfo, ramenId, ramenSig, RAMEN_PRICE } from './ramenlist.js'; // 🍜 라면 (v467 — 목록은 비공개 저장소에서 받아 둔 것)
+import { ramenList, ramenGroups, ramenKey, ramenInfo, ramenId, ramenSig, RAMEN_PRICE } from './ramenlist.js'; // 🍜 라면 (v467 — 목록은 비공개 저장소에서 받아 둔 것)
 import { bagUrl, syncRamen } from './ramen.js'; // 🍜 봉지 그림 (받아 둔 것만)
 import { openFridge, closeFridge, isFridgeOpen } from './fridgeview.js'; // 🧊 냉장고 화면 (v436)
 import { openCook, closeCook, isCookOpen } from './cookview.js'; // 🍳 주방 화면 (v452)
@@ -1544,33 +1544,38 @@ function martBox(pf) {
     const rg = el('div', 'house-mart-group is-ramen');
     rg.appendChild(el('h3', 'house-h', '🍜 라면 — 한 번 사면 계속 끓여요'));
     if (!(itemCount(KITCHEN_ID) > 0)) rg.appendChild(el('p', 'house-note house-mart-need', '🍳 조리대가 있어야 라면을 살 수 있어요 — 🪑 가구의 📺 기기에서 조리대를 먼저 사요.'));
-    const rgrid = el('div', 'house-mart-grid');
-    for (const r of rl) {
-      const id = ramenId(r.key);
-      const c = ramenBuyCheck(pf, id);
-      const have = c.why === 'have';
-      const armed = ui.buyArm === id;
-      const b = el('button', `house-mart-item is-ramen${armed ? ' is-arm' : ''}${have ? ' is-have' : c.ok ? '' : ' is-short'}`);
-      b.type = 'button';
-      b.dataset.buy = id;
-      b.setAttribute('aria-label', `${r.ko} ${have ? '있어요' : `💰${RAMEN_PRICE}`}${armed ? ' — 한 번 더 누르면 사요' : ''}`);
-      const url = bagUrl(r.key);
-      if (url) {
-        const im = el('img', 'house-mart-bag');
-        im.src = url;
-        im.alt = '';
-        im.draggable = false;
-        b.appendChild(im);
-      } else b.appendChild(el('span', 'house-mart-e', '🍜'));
-      b.appendChild(el('span', 'house-mart-n', r.ko));
-      b.appendChild(el('span', 'house-mart-p', have ? '✓ 있어요' : armed ? '한 번 더!' : `💰${RAMEN_PRICE}`));
-      b.addEventListener('click', () => martTap(id));
-      rgrid.appendChild(b);
+    for (const g of ramenGroups(rl)) { // 묶음마다 (v491 — 라면이 많아져서)
+      rg.appendChild(el('h4', 'house-mart-h4', g.ko));
+      const rgrid = el('div', 'house-mart-grid');
+      for (const r of g.list) rgrid.appendChild(ramenItem(pf, r));
+      rg.appendChild(rgrid);
     }
-    rg.appendChild(rgrid);
     box.appendChild(rg);
   }
   return box;
+}
+/** 🥕 마트의 라면 한 칸 (v467 · v491에 묶음으로 나누며 따로) */
+function ramenItem(pf, r) {
+  const id = ramenId(r.key);
+  const c = ramenBuyCheck(pf, id);
+  const have = c.why === 'have';
+  const armed = ui.buyArm === id;
+  const b = el('button', `house-mart-item is-ramen${armed ? ' is-arm' : ''}${have ? ' is-have' : c.ok ? '' : ' is-short'}`);
+  b.type = 'button';
+  b.dataset.buy = id;
+  b.setAttribute('aria-label', `${r.ko} ${have ? '있어요' : `💰${RAMEN_PRICE}`}${armed ? ' — 한 번 더 누르면 사요' : ''}`);
+  const url = bagUrl(r.key);
+  if (url) {
+    const im = el('img', 'house-mart-bag');
+    im.src = url;
+    im.alt = '';
+    im.draggable = false;
+    b.appendChild(im);
+  } else b.appendChild(el('span', 'house-mart-e', '🍜'));
+  b.appendChild(el('span', 'house-mart-n', r.ko));
+  b.appendChild(el('span', 'house-mart-p', have ? '✓ 있어요' : armed ? '한 번 더!' : `💰${RAMEN_PRICE}`));
+  b.addEventListener('click', () => martTap(id));
+  return b;
 }
 /**
  * 🍜 마트를 열 때 라면 목록·봉지 받기 (v467 — 10분에 한 번까지) · 새로 받았으면(목록 지문이 바뀌었거나 봉지가 왔으면) 마트가 그대로 열려 있을 때만 다시 그린다

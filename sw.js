@@ -1,7 +1,7 @@
 // 서비스워커: 앱 셸(HTML/CSS/JS/아이콘)을 버전별로 통째로 캐시 → 오프라인 실행 + 홈 화면 설치
 // ★ 코드를 수정해 배포할 때마다 CACHE_VERSION을 올릴 것 (안 올리면 기기에 예전 코드가 남음)
 // 전략: 앱 셸은 cache-first (한 버전의 파일이 항상 함께 제공되어 새 HTML + 옛 JS 섞임 방지)
-const CACHE_VERSION = 'v490';
+const CACHE_VERSION = 'v491';
 const CACHE_PREFIX = 'shincoach-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const APP_SHELL = [
@@ -365,6 +365,7 @@ const APP_SHELL = [
   './js/bdayview.js', // 🎂 생일 파티 화면 (v453)
   './js/hall.js', // 🏆 명예의 전당 규칙 (v490 · 순수)
   './js/hallview.js', // 🏆 명예의 전당 화면 (v490)
+  './js/voicehold.js', // 🔊 말소리가 나올 때 음악을 멈출까 — 이벤트·섬·주방 음악이 함께 (v491 · 순수)
   './js/homefree.js', // 🏠 홈이 맨 위에 보이나 — 저절로 뜨는 창이 함께 본다 (v490)
   './js/fire.js', // 🔥 연속 학습 하나로 — 규칙 (v455)
   './js/fireview.js', // 🔥 연속 학습 하나로 — 칩·설명·축하·🎁 선물 (v455)

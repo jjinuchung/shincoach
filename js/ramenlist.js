@@ -14,9 +14,20 @@ export const RAMEN_PRICE = 80;
 export const RAMEN_PRE = 'ramen_';
 /** 완성 그림 꼴 일곱 — img/cook/ramen_<꼴>.webp · 생라면 과자는 'raw' */
 export const RAMEN_BOWLS = ['red', 'white', 'jjajang', 'fried', 'bibim', 'udon', 'cream'];
-/** 목록 줄 수 끝 — 깨진 큰 목록이 화면을 덮지 않게 */
-export const RAMEN_MAX = 60;
+/** 목록 줄 수 끝 — 깨진 큰 목록이 화면을 덮지 않게 (v491 · 60 → 150: 아버님 마트 사진의 라면을 더함) */
+export const RAMEN_MAX = 150;
 export const PAIR_MAX = 30;
+
+/** 🥕 마트·📖 요리책에서 나눠 보이는 묶음 — 완성 그림 꼴로 (v491 · 라면이 많아져 찾기 쉽게) */
+export const RAMEN_GROUPS = [
+  { ko: '🌶️ 빨간 국물', bowls: ['red'] },
+  { ko: '🥣 하얀 국물·우동', bowls: ['white', 'udon'] },
+  { ko: '🖤 짜장·간장', bowls: ['jjajang'] },
+  { ko: '🔥 볶음·비빔', bowls: ['fried', 'bibim'] },
+  { ko: '🧀 크림', bowls: ['cream'] },
+];
+/** 라면 줄들 → 묶음마다 [{ ko, list }] — 빈 묶음은 뺀다 · 묶음 안은 목록 차례 그대로 (순수) */
+export const ramenGroups = (list) => RAMEN_GROUPS.map((g) => ({ ko: g.ko, list: list.filter((r) => g.bowls.includes(r.bowl)) })).filter((g) => g.list.length);
 
 const KEY_RE = /^[a-z0-9]{1,20}$/;
 const FILE_RE = /^cook\/ramen\/[a-z0-9_-]{1,40}\.webp$/;

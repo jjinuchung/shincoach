@@ -19,6 +19,8 @@
 //   전역 상태는 꼬여도 혼자 풀려야 한다. 안 그러면 아이가 앱을 껐다 켜야 한다).
 
 import { EV_SONGS, EV_DIR, HALL_SONG } from './evsongs.js';
+import { VOICE, voiceNow } from './voicehold.js'; // 🔊 섬·주방 음악과 같은 규칙 (v491)
+export { voiceNow };
 
 /** 정해 둔 값 — volume: 파일이 -19 LUFS · v487의 0.25에서 4dB 줄임(v488 아버님 「음악 소리도 약간 줄여줘」) */
 export const EV = {
@@ -26,10 +28,10 @@ export const EV = {
   fadeIn: 500,          // 가운데서 시작할 때 (ms)
   fadeOut: 450,         // 창이 닫힐 때
   micFade: 120,         // 🎤 마이크가 켜질 때는 빨리
-  voiceFade: 120,       // 🔊 말소리가 나올 때도 빨리
+  voiceFade: VOICE.fade, // 🔊 말소리가 나올 때도 빨리
   voiceLook: 100,       // 🔊 말소리가 나오나 보는 간격
-  voiceRest: 1200,      // 🔊 말소리가 끝나고 다시 들어오기까지 — 퍼즐은 문장이 끝나고 0.7초 뒤 닫힌다(그 사이 음악이 잠깐 튀어나오지 않게)
-  ttsMax: 20000,        // 🔊 낱말 읽기가 이만큼 넘게 안 끝나면 고장으로 보고 무시 (음악이 영영 안 나오지 않게)
+  voiceRest: VOICE.rest, // 🔊 말소리가 끝나고 다시 들어오기까지 — 퍼즐은 문장이 끝나고 0.7초 뒤 닫힌다(그 사이 음악이 잠깐 튀어나오지 않게)
+  ttsMax: VOICE.ttsMax,  // 🔊 낱말 읽기가 이만큼 넘게 안 끝나면 고장으로 보고 무시 (음악이 영영 안 나오지 않게)
   step: 40,             // 음량을 바꾸는 간격
   tries: 3,             // 못 읽는 곡이 이만큼 이어지면 이번 창은 조용히
   tail: 15,             // 이만큼(초)도 안 남은 곳에서 끊겼으면 다음엔 처음부터
@@ -84,17 +86,6 @@ export function evNext(state, have, rng = Math.random) {
 export function evResume(song, sec) {
   const m = song.marks.find((x) => x > sec + 0.5);
   return m && song.sec - m > EV.tail ? m : 0;
-}
-
-/**
- * 지금 말소리가 나오고 있나 → { video, tts }
- * video = 화면의 영상이 소리를 내며 도는 중 (멈춤·끝남·소리 끔은 아님) · tts = 음성 합성이 읽는 중(또는 곧 읽음)
- */
-export function voiceNow(doc, win) {
-  let video = false; let tts = false;
-  try { for (const v of doc.querySelectorAll('video')) if (!v.paused && !v.ended && !v.muted && v.volume > 0) video = true; } catch { /* 화면 없이 */ }
-  try { const s = win.speechSynthesis; tts = !!(s && (s.speaking || s.pending)); } catch { /* 음성 합성이 없는 기기 */ }
-  return { video, tts };
 }
 
 // ── 브라우저 ──

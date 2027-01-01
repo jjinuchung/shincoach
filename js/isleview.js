@@ -8,6 +8,7 @@ import { getProfileSnapshot, profileReady, profileLoading, onProfileReload, nons
 import { isleBossAnswer, isleBossTake, isleBossGiveBack, isleBossHeld, catchAttempt, getLevelInfo, inventory } from './xp.js'; // 🏆 지킴이 대결·🎯 잡기 (v476)
 import { ROSTER, loadCharacters, characterUrl, artUrl, ensureArt, isUnlocked } from './pokemon.js';
 import { openCatch, isCatchOpen, closeCatch } from './catch.js';
+import { bgmState } from './bgm.js';
 import { holdStore, refundOutcome, newRid } from './throwhold.js'; // 🎯 뺀 기회 장부 (피아노·국어와 같은 도구)
 import { dayNum } from './korean.js';
 import { haveOf } from './evolve.js';
@@ -26,6 +27,7 @@ import { paletteOf, drawWalk, drawClimb } from './isleart.js';
 import { drawStorm, drawGiant } from './islestorm.js'; // 🌀 태풍 섬 그림 (v483)
 import { holdHome } from './homefree.js';
 import { isleMusicStart, isleMusicStop, isleMusicWake, toggleIsleMusic, isleMusicOn, isleMusicAllowed, isleJingle } from './islebgm.js'; // 🎵 섬 음악 (v457)
+import { voiceSoon } from './voicehold.js'; // 🔊 낱말을 읽기 전에 음악이 먼저 빠지게 (v491)
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -299,6 +301,7 @@ function start(day, d) {
 /** 🎵 지금 장면 — 동굴 카드(수수께끼·바위 밀기) · 오르기 · 날기(바다에서 돌아가는 동안도) · 들판 · 하루가 끝났으면 null(음악을 뺀다) */
 function musicProbe() {
   if (!U || U.ended) return null;
+  if (isCatchOpen() && bgmState().enabled) return null; // 🎯 지킴이 잡기 창은 제 음악이 있다 — 두 곡이 겹치지 않게 (v491)
   const sc = U.sheet && (U.sheet.startsWith('cave:') || U.sheet === 'push') ? 'cave' : U.scene === 'climb' ? 'climb' : U.P.st === 'glide' || U.P.st === 'carry' ? 'glide' : 'walk';
   return { scene: U.isleId === 't' && sc !== 'cave' ? (U.sheet === 'giant' ? 't_battle' : `t_${sc}`) : sc, rain: rainNow() }; // 태풍 섬은 제 곡으로 (v483)
 }
@@ -1044,6 +1047,7 @@ function endDay() {
 function speak(word) {
   try {
     if (!('speechSynthesis' in window)) return;
+    voiceSoon(); // 🎵 음악이 먼저 빠지게 (v491)
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(word);
     u.lang = 'en-US';

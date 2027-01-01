@@ -15,7 +15,7 @@
 // 움직임은 끝나면 멈춘다 — 불·거품만 요리하는 동안 돌고 무대를 비우면 사라진다
 import { BOARD_MAX, SEASON_MAX, FLAVORS, TOOLS, TOOL_IDS, CHOP_EN, RECIPES, ICE_COLOR, MESS_ID, MESS_KO, ingById, recipeById, prepOf, usableIngs, canUse, dishOf, dishImg, favFlavor, flavorOf, hintIng, cookOf, kitchenPlaced, seasonById, isSeason, splitIds, FISH_FORMS, fishFormsOf, fishBookKey, ramenBookKey, RAMEN_SNACK, dexOf, FISH_PRE, RAMEN_DRY, ramenOver, TOP_OVER, EGG_BEAT } from './cook.js';
 import { topById } from './food.js'; // 🧅 라면·떡볶이 재료 (v471 — 썬 그림)
-import { ramenList, pairList, ramenInfo, ramenId, ramenSig } from './ramenlist.js'; // 🍜 받아 둔 라면 목록 (v467)
+import { ramenList, ramenGroups, pairList, ramenInfo, ramenId, ramenSig } from './ramenlist.js'; // 🍜 받아 둔 라면 목록 (v467)
 import { bagUrl, syncRamen } from './ramen.js'; // 🍜 받아 둔 봉지 그림 (v467)
 import { cookMusicStart, cookMusicStop, toggleCookMusic, cookMusicOn, cookMusicAllowed, cookMusicWake } from './cookbgm.js'; // 🎵 주방 음악 (v468)
 import { cookQuizOpen, cookQuizClose, cookQuizTurn } from './cookquiz.js'; // 📝 요리 중 학습 문제 (v469)
@@ -399,8 +399,10 @@ export function openCook(opts = {}) {
     if (!$q('.ck-book').hidden) {
       const f = document.activeElement;
       const keep = f && f.closest && f.closest('.ck-book') ? { r: f.dataset.r || '', at: '', act: f.dataset.do || '' } : null;
+      const y = ($q('.ck-bkb') || {}).scrollTop || 0;
       drawBook();
       if (keep) refocus(keep);
+      if ($q('.ck-bkb')) $q('.ck-bkb').scrollTop = y; // 보던 자리 그대로 (v491 — 라면이 많아 아래를 보고 있다)
     }
   }).catch(() => {});
 }
@@ -460,9 +462,9 @@ function drawStrip() {
     + `<p class="ck-sl">🧂 양념</p><div class="ck-sg">${seas.map((id) => btn(id, ' is-sea')).join('')}</div>${bought ? '' : '<p class="ck-none">🥕 마트에서 케첩·간장 같은 양념도 살 수 있어요</p>'}`
     // 🎣 내가 낚은 물고기 · 🍜 라면 (v467)
     + `<p class="ck-sl">🎣 내가 낚은 물고기</p>${fish.length ? `<div class="ck-sg">${fish.map((id) => btn(id, ' is-fish')).join('')}</div>` : '<p class="ck-none">🎣 학습 낚시터에서 낚은 물고기로 생선 요리를 할 수 있어요</p>'}`
-    + (ramen.length ? `<p class="ck-sl">🍜 라면</p><div class="ck-sg">${ramen.map((id) => btn(id, ' is-ramen')).join('')}</div>` : ramenList().length ? '<p class="ck-sl">🍜 라면</p><p class="ck-none">🥕 마트에서 라면도 살 수 있어요</p>' : '')
-    // 🧅 라면·떡볶이 재료 (v471)
-    + `<p class="ck-sl">🧅 라면·떡볶이 재료</p>${tops.length ? `<div class="ck-sg">${tops.map((id) => btn(id, ' is-top')).join('')}</div>` : '<p class="ck-none">🥕 마트에서 대파·떡 같은 재료도 살 수 있어요</p>'}`;
+    // 🧅 라면·떡볶이 재료 (v471) — 라면보다 먼저: 라면이 많아지면 한참 아래로 밀린다 (v491)
+    + `<p class="ck-sl">🧅 라면·떡볶이 재료</p>${tops.length ? `<div class="ck-sg">${tops.map((id) => btn(id, ' is-top')).join('')}</div>` : '<p class="ck-none">🥕 마트에서 대파·떡 같은 재료도 살 수 있어요</p>'}`
+    + (ramen.length ? `<p class="ck-sl">🍜 라면</p><div class="ck-sg">${ramen.map((id) => btn(id, ' is-ramen')).join('')}</div>` : ramenList().length ? '<p class="ck-sl">🍜 라면</p><p class="ck-none">🥕 마트에서 라면도 살 수 있어요</p>' : '');
 }
 function wireStrip() {
   const strip = $q('.ck-strip');
@@ -1489,7 +1491,7 @@ function ramenSection(pf, book) {
   const keys = Object.keys(book).filter((k) => k.startsWith('ramen:'));
   if (!rl.length && !keys.length && !book[RAMEN_SNACK]) return '';
   const known = new Set([...rl.map((r) => ramenBookKey(r.key)), ...pl.map((x) => ramenBookKey(x.key))]);
-  const cells = rl.map((r) => {
+  const cell = (r) => {
     const bk = ramenBookKey(r.key);
     const made = !!book[bk];
     const url = bagUrl(r.key);
@@ -1497,7 +1499,9 @@ function ramenSection(pf, book) {
     const pic = made ? dishPicHtml({ img: dishImg(`ramen_${r.bowl}`), ramen: r.key }) : url ? `<span class="ck-pic is-bagbig"><img src="${esc(url)}" alt="" draggable="false" decoding="async"></span>` : dishPicHtml({ img: dishImg(`ramen_${r.bowl}`) }, true);
     const hint = made ? `${f.emoji} ${f.ko}` : canUse(pf.items, ramenId(r.key)) ? '🍲 냄비에 끓여요' : '🛒 마트';
     return `<button type="button" class="ck-bc is-rc${made ? '' : ' is-yet'}" data-r="${bk}"><span class="ck-ba">${pic}</span><span class="ck-bn">${esc(r.ko)}</span><span class="ck-bh">${hint}</span></button>`;
-  });
+  };
+  const groups = ramenGroups(rl).map((g) => `<h4 class="ck-bg">${g.ko}</h4><div class="ck-bkg">${g.list.map(cell).join('')}</div>`); // 마트와 같은 묶음 (v491)
+  const cells = [];
   // 목록을 못 받은 기기·목록에서 빠진 라면도 끓인 것은 그대로 보인다(이름만 「라면」)
   for (const k of keys.filter((x) => !known.has(x)).sort()) cells.push(`<button type="button" class="ck-bc is-rc" data-r="${esc(k)}"><span class="ck-ba">${dishPicHtml({ img: dishImg('ramen_red') })}</span><span class="ck-bn">라면</span><span class="ck-bh">🍲 끓여 봤어요</span></button>`);
   for (const x of pl) {
@@ -1509,7 +1513,7 @@ function ramenSection(pf, book) {
   cells.push(book[RAMEN_SNACK]
     ? `<button type="button" class="ck-bc is-rc" data-r="${RAMEN_SNACK}"><span class="ck-ba">${dishPicHtml({ img: dishImg('ramen_raw') })}</span><span class="ck-bn">생라면 과자</span><span class="ck-bh">🥣 부숴 먹어요</span></button>`
     : `<button type="button" class="ck-bc is-rc is-yet" data-r="${RAMEN_SNACK}"><span class="ck-ba">${dishPicHtml({ img: dishImg('ramen_raw') }, true)}</span><span class="ck-bn">생라면 과자</span><span class="ck-bh">🥣 그릇에 라면만</span></button>`);
-  return `<section class="ck-bks is-ramenbook"><h3>🍜 라면</h3><div class="ck-bkg">${cells.join('')}</div></section>`;
+  return `<section class="ck-bks is-ramenbook"><h3>🍜 라면</h3>${groups.join('')}<h4 class="ck-bg">✨ 그 밖에</h4><div class="ck-bkg">${cells.join('')}</div></section>`;
 }
 /** 요리책 칸에서 재료를 도마에 다시 올린다 (v467 — 표의 요리와 같은 길) */
 function putBack(ids, line, tool) {

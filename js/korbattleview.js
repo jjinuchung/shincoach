@@ -220,8 +220,8 @@ async function applyResult(r) {
     gainCoins(BATTLE.winCoins);
     gainTeraShard(); // 💎 ◇ 테라피스 하나 (🔁 다시 대결도)
     toast(`${winLine(r.opponent, !!(w && w.first))} · ${TERA_SHARD_LINE}`);
-  } else if (r.my && !lossCounts(r.opponent)) {
-    toast(rematchLoseLine(r.my)); // 🔁 다시 대결은 패배로 안 센다 (v438)
+  } else if (r.my && !lossCounts(r.opponent, r.my)) {
+    toast(rematchLoseLine(r.my)); // 🔁 다시 대결·🎁 선물로 받은 포켓몬은 패배로 안 센다 (v438 · v491)
   } else if (r.my) {
     const l = await battleLoss(r.my.id, BATTLE.lossesToLose).catch(() => null);
     if (l && l.lost) toast(`😢 ${r.my.ko}${josa(r.my.ko, '이', '가')} ${BATTLE.lossesToLose}번 져서 떠났어요…`);
