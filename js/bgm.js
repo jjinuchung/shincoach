@@ -9,6 +9,10 @@
 // · 파일은 앱을 켠 뒤 뒤에서 하나씩 받아 이 기기에 둔다(EV_CACHE — 새 판이 와도 다시 받지 않음 · sw.js는 audio/를 건드리지 않음).
 //   아직 하나도 못 받았으면 그 자리에서 받아 튼다 · 인터넷이 없으면 소리 없이 지나간다(옛 합성음을 대신 틀지 않는다)
 //
+// 🔊 말소리가 나오는 동안에는 멈춘다 (v488, 2027-01-01 아버님 「영어 말소리가 나올 때 음악이 동시에 들려서 듣기 불편해」)
+//   말소리 = 🎬 영상에서 나오는 문장(퍼즐·배틀의 다시 듣기) · 낱말 읽기(음성 합성 — 국어·논술 곡이 없는 기기의 🎒 여행·🚚 이사). 창이 열린 동안 0.1초마다 **처음부터 다시** 따진다 —
+//   켜는 신호·끄는 신호의 짝을 믿지 않으니 말이 어떻게 끝나든(끝까지·멈춤·창 닫힘) 혼자 풀린다. 시작은 신호(영상 play · 'shincoach:ttsstart')로 바로 안다.
+//
 // 🎤 말하기 확인(음성 인식)이 도는 동안에는 멈춘다 — 음악이 마이크로 들어가면 인식률이 떨어진다.
 //   speak.js가 'shincoach:micstart' / 'shincoach:micend'를 쏘고 여기서 받는다.
 //   끝 신호를 놓쳐도 스스로 다시 시작하도록 지킴이를 둔다 (v70·v80에서 배운 것 —
@@ -16,12 +20,16 @@
 
 import { EV_SONGS, EV_DIR } from './evsongs.js';
 
-/** 정해 둔 값 — volume: 파일이 -19 LUFS라 0.25면 섬·게임기 음악과 같은 크기(영상 소리·목소리를 덮지 않게) */
+/** 정해 둔 값 — volume: 파일이 -19 LUFS · v487의 0.25에서 4dB 줄임(v488 아버님 「음악 소리도 약간 줄여줘」) */
 export const EV = {
-  volume: 0.25,
+  volume: 0.16,
   fadeIn: 500,          // 가운데서 시작할 때 (ms)
   fadeOut: 450,         // 창이 닫힐 때
   micFade: 120,         // 🎤 마이크가 켜질 때는 빨리
+  voiceFade: 120,       // 🔊 말소리가 나올 때도 빨리
+  voiceLook: 100,       // 🔊 말소리가 나오나 보는 간격
+  voiceRest: 1200,      // 🔊 말소리가 끝나고 다시 들어오기까지 — 퍼즐은 문장이 끝나고 0.7초 뒤 닫힌다(그 사이 음악이 잠깐 튀어나오지 않게)
+  ttsMax: 20000,        // 🔊 낱말 읽기가 이만큼 넘게 안 끝나면 고장으로 보고 무시 (음악이 영영 안 나오지 않게)
   step: 40,             // 음량을 바꾸는 간격
   tries: 3,             // 못 읽는 곡이 이만큼 이어지면 이번 창은 조용히
   tail: 15,             // 이만큼(초)도 안 남은 곳에서 끊겼으면 다음엔 처음부터
@@ -78,9 +86,21 @@ export function evResume(song, sec) {
   return m && song.sec - m > EV.tail ? m : 0;
 }
 
+/**
+ * 지금 말소리가 나오고 있나 → { video, tts }
+ * video = 화면의 영상이 소리를 내며 도는 중 (멈춤·끝남·소리 끔은 아님) · tts = 음성 합성이 읽는 중(또는 곧 읽음)
+ */
+export function voiceNow(doc, win) {
+  let video = false; let tts = false;
+  try { for (const v of doc.querySelectorAll('video')) if (!v.paused && !v.ended && !v.muted && v.volume > 0) video = true; } catch { /* 화면 없이 */ }
+  try { const s = win.speechSynthesis; tts = !!(s && (s.speaking || s.pending)); } catch { /* 음성 합성이 없는 기기 */ }
+  return { video, tts };
+}
+
 // ── 브라우저 ──
 
 const deps = {
+  voice: () => voiceNow(typeof document === 'undefined' ? null : document, typeof window === 'undefined' ? null : window),
   audio: () => new Audio(),
   fetch: (u) => fetch(u),
   caches: () => (typeof caches === 'undefined' ? null : caches),
@@ -88,7 +108,7 @@ const deps = {
   revoke: (u) => URL.revokeObjectURL(u),
   now: () => performance.now(),
   rng: () => Math.random(),
-  every: (f, ms) => setInterval(f, ms),
+  every: (f, ms) => { const t = setInterval(f, ms); if (t && t.unref) t.unref(); return t; }, // unref = 시험(node)에서만 — 창을 못 닫고 실패한 시험이 안 끝나지 않게
   unevery: (t) => clearInterval(t),
 };
 /** 시험용 — 가짜 <audio>·저장소·시계 */
@@ -98,6 +118,10 @@ let enabled = true;
 let wanted = false;       // 이벤트가 "틀어 달라"고 한 상태인가
 let micHold = false;      // 🎤 말하기 때문에 멈춘 상태인가
 let micTimer = null;
+let voiceHold = false;    // 🔊 말소리 때문에 멈춘 상태인가
+let voiceAt = 0;          // 마지막으로 말소리가 난 때
+let ttsFrom = null;       // 낱말 읽기가 시작된 때 (고장 지킴이)
+let watch = null;         // 창이 열린 동안 말소리를 보는 타이머
 let el = null;            // <audio> 하나
 let src = '';             // 지금 걸린 곡의 blob 주소
 let cur = '';             // 지금 걸린 곡
@@ -118,7 +142,7 @@ function save(s) {
 
 /** 지금 상태 (시험·진단용) */
 export function bgmState() {
-  return { playing: !!(el && !el.paused && cur), cur, at: el ? el.currentTime : 0, volume: el ? el.volume : 0, have: [...have], micHold, wanted, enabled };
+  return { playing: !!(el && !el.paused && cur), cur, at: el ? el.currentTime : 0, volume: el ? el.volume : 0, have: [...have], micHold, voiceHold, wanted, enabled };
 }
 
 export function setBgmEnabled(on) {
@@ -248,7 +272,7 @@ async function startNext() {
   if (broken >= EV.tries) return;
   const id = ++turn;
   await scan();
-  const live = () => id === turn && wanted && enabled && !micHold && !hidden(); // 받는 사이 창이 닫히거나 화면이 꺼지면 그만
+  const live = () => id === turn && wanted && enabled && !micHold && !voiceHold && !hidden(); // 받는 사이 창이 닫히거나 화면이 꺼지면 그만
   let pick = null; let song = null; let b = null;
   // 못 꺼낸 곡은 have에서 빠진다 → 받아 둔 다른 곡으로 · 받아 둔 곡이 없는데 받기도 안 되면(인터넷 없음) 그만
   for (let i = 0; i < EV_SONGS.length && !b && live(); i++) {
@@ -280,7 +304,9 @@ export function play() {
   const was = wanted;
   wanted = true;
   if (!was) broken = 0;
-  if (!enabled || micHold || hidden()) return; // 풀리면 back()이 튼다
+  if (watch === null) watch = deps.every(look, EV.voiceLook);
+  look(); // 말소리가 나오는 중에 열렸으면 끝난 뒤에
+  if (!enabled || micHold || voiceHold || hidden()) return; // 풀리면 back()이 튼다
   if (was && cur && el && !el.paused) return; // 이미 나오는 중
   startNext();
 }
@@ -289,6 +315,9 @@ export function play() {
 export function stop() {
   if (!wanted && !(el && !el.paused)) return;
   wanted = false;
+  voiceHold = false; // 다음 창은 바로
+  ttsFrom = null;
+  if (watch !== null) { deps.unevery(watch); watch = null; }
   halt(EV.fadeOut);
   cur = ''; // 다음 창은 (🎤·화면 꺼짐 중에 열려도) 새 곡으로
 }
@@ -305,10 +334,34 @@ function halt(ms) {
   fadeTo(0, ms, () => el.pause());
 }
 
-/** 멈춘 까닭(🎤 · 화면 꺼짐)이 풀림 — 창이 아직 열려 있으면 그 곡 그 자리에서 이어서 */
+/** 멈춘 까닭(🎤 · 🔊 말소리 · 화면 꺼짐)이 풀림 — 창이 아직 열려 있으면 그 곡 그 자리에서 이어서 */
 function back() {
-  if (!wanted || !enabled || micHold || hidden()) return;
+  if (!wanted || !enabled || micHold || voiceHold || hidden()) return;
   if (cur && el) { turn += 1; run(el.currentTime || 0.01); } else startNext();
+}
+
+/** 🔊 말소리 때문에 뺀다 */
+function hush() {
+  voiceAt = deps.now();
+  if (voiceHold) return;
+  voiceHold = true;
+  halt(EV.voiceFade);
+}
+
+/** 🔊 창이 열린 동안 0.1초마다 — 말소리가 나오면 빼고, 끝나고 잠깐 뒤에 그 자리에서 이어서 */
+function look() {
+  const now = deps.now();
+  const v = deps.voice();
+  if (!v.tts) ttsFrom = null; else if (ttsFrom === null) ttsFrom = now;
+  if (v.video || (v.tts && now - ttsFrom < EV.ttsMax)) { hush(); return; }
+  if (!voiceHold || now - voiceAt < EV.voiceRest) return;
+  voiceHold = false;
+  back();
+}
+
+/** 🔊 말소리가 막 시작됨(또는 곧) — 기다리지 않고 바로 · 창이 닫혀 빠지는 중이던 소리도 더 빨리 */
+function onVoiceStart() {
+  if (wanted) hush(); else halt(EV.voiceFade);
 }
 
 /** 🎤 말하기 확인이 시작됨 — 음악을 멈춘다 (마이크에 음악이 들어가지 않게) */
@@ -332,6 +385,9 @@ function onMicEnd() {
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('shincoach:micstart', onMicStart);
   window.addEventListener('shincoach:micend', onMicEnd);
+  // 낱말 읽기를 누름 — 앞 낱말이 안 끝난 채여도 이 낱말부터 새로 잰다 (끊고 바로 읽으면 0.1초 보기가 그 틈을 못 본다 — Codex 366)
+  window.addEventListener('shincoach:ttsstart', () => { ttsFrom = null; onVoiceStart(); });
+  document.addEventListener('play', () => { if (deps.voice().video) onVoiceStart(); }, true); // 영상이 돌기 시작 (이 신호는 위로 안 올라와 capture로)
   // 화면이 꺼지거나 다른 앱으로 가면 소리를 멈추고, 돌아왔을 때 창이 아직 열려 있으면 이어서
   document.addEventListener('visibilitychange', () => { if (document.hidden) halt(0); else back(); });
   window.addEventListener('pagehide', () => halt(0));

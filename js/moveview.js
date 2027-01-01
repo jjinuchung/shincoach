@@ -412,6 +412,7 @@ function choiceRow(choices, onPick) {
 function say(word) {
   try {
     if (!('speechSynthesis' in window)) return;
+    window.dispatchEvent(new CustomEvent('shincoach:ttsstart')); // 🎵 음악이 먼저 빠지게 (v488)
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(word);
     u.lang = 'en-US';

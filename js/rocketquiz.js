@@ -31,6 +31,7 @@ export function wordQuestion(records, rng = Math.random, recent = []) {
 function sayWord(word) {
   try {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.dispatchEvent(new CustomEvent('shincoach:ttsstart')); // 🎵 앞 창에서 빠지던 음악이 더 빨리 (v488 — 이 창엔 음악이 없다)
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(word);
     u.lang = 'en-US';

@@ -152,7 +152,7 @@ test('⚙ 끄면 멈추고 안 나옴 · 받는 사이 닫히면 안 나옴 · �
   alone.setBgmDeps({ audio: () => { throw new Error('틀면 안 됨'); }, caches: () => null, fetch: async (u) => { tried.push(u); throw new Error('없음'); } });
   alone.play(); await settle(); assert.deepEqual([tried.length, alone.bgmState().playing], [1, false], '인터넷이 없으면 한 번만 해 보고 조용'); alone.stop();
   alone.setBgmDeps({ fetch: async (u) => { tried.push(u); return new Response(new Uint8Array(9)); } });
-  alone.play(); await settle(); assert.deepEqual([tried.length, alone.bgmState().playing], [2, false], '반쯤 온 파일은 안 틂');
+  alone.play(); await settle(); assert.deepEqual([tried.length, alone.bgmState().playing], [2, false], '반쯤 온 파일은 안 틂'); alone.stop();
   online = true; setBgmDeps({ caches: () => ({ open: async () => box }) });
   for (const u of store.keys()) store.set(u, new Blob(['반']));
   net.length = 0; pass(5000); play(); await settle();
@@ -199,7 +199,7 @@ test('앱을 새로 켠 뒤 인터넷이 없어도 받아 둔 곡 하나로 · �
   }
 });
 
-test('🔌 잇기 — 합성음 없음 · sw는 곡 파일을 안 건드림 · 새 판이 와도 안 지워지는 이름 · ⚙ 글 · 판 v487', () => {
+test('🔌 잇기 — 합성음 없음 · sw는 곡 파일을 안 건드림 · 새 판이 와도 안 지워지는 이름 · ⚙ 글', () => {
   const src = rd('js/bgm.js');
   assert.ok(!/createOscillator|audioContext/.test(src));
   const sw = rd('sw.js');
@@ -209,6 +209,5 @@ test('🔌 잇기 — 합성음 없음 · sw는 곡 파일을 안 건드림 · �
   assert.ok(sw.includes("url.pathname.includes('/audio/')) return;"));
   assert.ok(!EV_CACHE.startsWith('shincoach-'));
   assert.match(rd('index.html'), /id="set-bgm">[\s\S]{0,160}창이 열릴 때마다 열 곡 가운데 다른 곡/);
-  assert.match(rd('js/version.js'), /APP_VERSION = 'v487'/); assert.match(sw, /CACHE_VERSION = 'v487'/);
   for (const f of ['match', 'puzzle', 'battle', 'catch']) { const t = rd(`js/${f}.js`); assert.ok(t.includes('bgm.play();') && t.includes('bgm.stop();'), f); }
 });
