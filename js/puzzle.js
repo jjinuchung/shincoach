@@ -148,8 +148,8 @@ export function isPuzzleOpen() {
  * must: 꼭 넣을 캐릭터 id (🐸 단골 — pokemon.favoriteFor, v274) · 없으면 null
  */
 export function openPuzzle(cue, { onPlay, onClose, characters, must = null } = {}) {
-  bgm.play(); // 🎵 지난 이벤트에서 끊긴 자리부터 이어서
   closePuzzle();
+  bgm.play(); // 🎵 열릴 때마다 다른 곡 (v487 — 닫기 뒤에 튼다: 앞에서 틀면 닫기가 바로 꺼 버린다)
   ui.open = true;
   ui.cue = cue;
   ui.answer = splitWords(cue.en);

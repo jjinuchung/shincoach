@@ -1,7 +1,7 @@
 // 서비스워커: 앱 셸(HTML/CSS/JS/아이콘)을 버전별로 통째로 캐시 → 오프라인 실행 + 홈 화면 설치
 // ★ 코드를 수정해 배포할 때마다 CACHE_VERSION을 올릴 것 (안 올리면 기기에 예전 코드가 남음)
 // 전략: 앱 셸은 cache-first (한 버전의 파일이 항상 함께 제공되어 새 HTML + 옛 JS 섞임 방지)
-const CACHE_VERSION = 'v486';
+const CACHE_VERSION = 'v487';
 const CACHE_PREFIX = 'shincoach-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const APP_SHELL = [
@@ -442,6 +442,7 @@ const APP_SHELL = [
   './js/cloudbackup.js', // ☁️ 태블릿 자동 백업 — 하루 한 번 비공개 저장소 backup/ · 📊 되살리기 (v361)
   './js/ghosts.js', // 👻 되살린 백업의 영상 자리 — 같은 파일을 다시 넣으면 옛 id로 (v361)
   './js/bgm.js',
+  './js/evsongs.js', // 🎵 이벤트 음악 열 곡 목록 (v487 — 곡 파일 audio/ev/는 셸에 안 넣는다: bgm.js가 따로 받아 새 판이 와도 그대로 둔다)
   './js/calmsong.js', // 🌿 합성 곡 (v317 — v340부터 앱은 안 틂 · 시험 듣기·되돌릴 때를 위해 남김)
   './js/calmfiles.js', // 🌿 국어·논술 배경음 = 고른 곡 파일 늘 무작위 (v340)
   './js/aquarium.js', // 🐠 진우 아쿠아리움 — 규칙 · 그림 · 화면 (v399)
@@ -557,6 +558,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;           // 외부 요청은 관여 안 함
   if (!url.protocol.startsWith('http')) return;         // blob: 등 (영상)은 관여 안 함
+  if (url.pathname.includes('/audio/')) return;         // 🎵 곡 파일은 bgm.js가 제 저장소에 둔다 — 판마다 또 담지 않게 (v487)
 
   // ★ 이 판(CACHE_NAME) 캐시에서만 꺼낸다 — 모든 캐시를 뒤지면 새 판이 기다리는 동안 옛 판에 없는 파일을 새 판 캐시에서 꺼내
   //   옛 코드와 새 조각이 섞일 수 있었다 (v425 Codex 228차 P2-3)

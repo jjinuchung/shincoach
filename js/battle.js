@@ -487,8 +487,8 @@ export function isBattleOpen() {
  * @param {(result:{outcome:'win'|'lose'|'declined'|'quit', my?:object, opponent:object, turns:number}) => void} o.onDone
  */
 export function openBattle(o) {
-  bgm.play(); // 🎵 이어서
   closeBattle();
+  bgm.play(); // 🎵 열릴 때마다 다른 곡 (v487 — 닫기 뒤에 튼다: 앞에서 틀면 닫기가 바로 꺼 버린다)
   ui.open = true;
   ui.run++;
   ui.o = o;
@@ -524,8 +524,8 @@ export function openBattle(o) {
 }
 
 export function closeBattle() {
+  if (!ui.open) return; // 열려 있지 않으면 다른 창의 음악도 건드리지 않는다 (v487)
   bgm.stop();
-  if (!ui.open) return;
   ui.open = false;
   ui.run++;
   if (ui.speakStop) { try { ui.speakStop('cancel'); } catch (e) { /* 무시 */ } ui.speakStop = null; }

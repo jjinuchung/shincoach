@@ -299,7 +299,7 @@ const KINDS = {
 export function openMatch({ items, mons = [], reward = null, onDone = null, onClose = null, kind = 'en' } = {}) {
   closeMatch();
   ui.onClose = typeof onClose === 'function' ? onClose : null;
-  bgm.play(); // 🎵 지난 이벤트에서 끊긴 자리부터 이어서
+  bgm.play(); // 🎵 열릴 때마다 다른 곡 (v487)
   ui.open = true;
   ui.items = (items || []).map((it) => ({ ...it, _ok: false }));
   ui.picked = null;

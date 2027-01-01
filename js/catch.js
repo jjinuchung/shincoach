@@ -64,8 +64,8 @@ export function josa(word, withBatchim, without) {
  * @param {() => number} [o.goldRng] 🌕 진짜 황금 몬스터볼 뽑기의 난수 (헤드리스 확인용 — 보통은 Math.random)
  */
 export function openCatch(o) {
-  bgm.play(); // 🎵 이어서
   closeCatch();
+  bgm.play(); // 🎵 열릴 때마다 다른 곡 (v487 — 닫기 뒤에 튼다: 앞에서 틀면 닫기가 바로 꺼 버린다)
   ui.open = true;
   ui.run++;
   ui.onDone = o.onDone || null;
@@ -325,8 +325,8 @@ function openBallShop() {
 }
 
 export function closeCatch() {
+  if (!ui.open) return; // 열려 있지 않으면 다른 창의 음악도 건드리지 않는다 (v487)
   bgm.stop();
-  if (!ui.open) return;
   ui.open = false;
   ui.run++;
   // 🛒 이 잡기 화면이 연 볼 상점이 아직 떠 있으면 같이 닫는다 (영상을 닫는 등) — 잡기가 없는데 "사면 돌아가요"가 남지 않게

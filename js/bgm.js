@@ -1,195 +1,314 @@
-// 🎵 이벤트 배경음악 — 🧩 퍼즐 · ⚔️ 배틀 · 🎯 잡기가 열릴 때 깔린다.
+// 🎵 이벤트 음악 — 🧩 퍼즐 · ⚔️ 배틀 · 🎯 잡기 · 🔤 짝 맞추기 창이 열릴 때 깔린다.
 //
-// 왜 파일이 아니라 합성인가: 진짜 포켓몬 음악은 닌텐도 저작물이라 **공개 저장소에 둘 수 없다**
-// (GitHub Pages 무료는 Public. 포켓몬 그림도 그래서 PokeAPI에서 받아 기기에만 둔다).
-// 효과음(sfx.js)과 같은 방식으로 Web Audio에서 직접 만들면 파일이 0개라 저작권도, 용량도, 오프라인도 문제가 없다.
+// v487 (2026-12-31): 네모파 합성 곡 하나(「비프음 같고 늘 똑같다」)를 **새로 쓴 열 곡**으로 — 실제 악기 소리로 연주한 파일(evsongs.js · audio/ev/).
+//   진짜 포켓몬 음악은 저작물이라 공개 저장소에 둘 수 없어, 곡은 모두 이 앱을 위해 새로 썼다.
 //
-// ★ 핵심: **매번 같은 도입부가 나오지 않는다.** 이벤트가 끝난 자리를 기억했다가
-//   다음 이벤트에서 그다음 마디부터 이어서 낸다 (아버님 요청). 위치는 앱을 껐다 켜도 남는다.
+// · 창이 열릴 때마다 **다른 곡** — 열 곡을 섞어 한 번씩 다 틀고 다시 섞는다(바뀌는 곳에서도 같은 곡이 연달아 안 나옴) · 앱을 껐다 켜도 차례가 이어진다
+// · 다시 그 곡 차례가 오면 지난번에 끊긴 곳의 **다음 구간**부터 — 늘 같은 도입부만 듣지 않게 (예전 「이어서」 약속 그대로)
+// · 곡이 끝나면 다음 곡
+// · 파일은 앱을 켠 뒤 뒤에서 하나씩 받아 이 기기에 둔다(EV_CACHE — 새 판이 와도 다시 받지 않음 · sw.js는 audio/를 건드리지 않음).
+//   아직 하나도 못 받았으면 그 자리에서 받아 튼다 · 인터넷이 없으면 소리 없이 지나간다(옛 합성음을 대신 틀지 않는다)
 //
 // 🎤 말하기 확인(음성 인식)이 도는 동안에는 멈춘다 — 음악이 마이크로 들어가면 인식률이 떨어진다.
 //   speak.js가 'shincoach:micstart' / 'shincoach:micend'를 쏘고 여기서 받는다.
 //   끝 신호를 놓쳐도 스스로 다시 시작하도록 지킴이를 둔다 (v70·v80에서 배운 것 —
 //   전역 상태는 꼬여도 혼자 풀려야 한다. 안 그러면 아이가 앱을 껐다 켜야 한다).
 
-import { audioContext, unlock } from './sfx.js';
+import { EV_SONGS, EV_DIR } from './evsongs.js';
 
-const POS_KEY = 'shincoach.bgmPos';
-const BPM = 138;
-const BEAT = 60 / BPM;        // 4분음표 길이(초)
-const LOOKAHEAD_MS = 25;      // 스케줄러가 도는 주기
-const AHEAD_SEC = 0.3;        // 이만큼 앞의 음표까지 미리 예약
-const MIC_RESUME_MS = 25000;  // 말하기 끝 신호를 놓쳤을 때 스스로 다시 시작하는 시간
+/** 정해 둔 값 — volume: 파일이 -19 LUFS라 0.25면 섬·게임기 음악과 같은 크기(영상 소리·목소리를 덮지 않게) */
+export const EV = {
+  volume: 0.25,
+  fadeIn: 500,          // 가운데서 시작할 때 (ms)
+  fadeOut: 450,         // 창이 닫힐 때
+  micFade: 120,         // 🎤 마이크가 켜질 때는 빨리
+  step: 40,             // 음량을 바꾸는 간격
+  tries: 3,             // 못 읽는 곡이 이만큼 이어지면 이번 창은 조용히
+  tail: 15,             // 이만큼(초)도 안 남은 곳에서 끊겼으면 다음엔 처음부터
+  micResume: 25000,     // 말하기 끝 신호를 놓쳤을 때 스스로 다시 시작하는 시간
+  warmAfter: 20000,     // 앱을 켜고 이만큼 뒤에 곡을 받기 시작 (켜는 동안 느려지지 않게)
+};
+export const EV_CACHE = 'shinmusic-ev'; // ★ 'shincoach-'로 시작하면 새 판이 올 때 sw.js가 지운다
+const KEY = 'shincoach.evMusic';
 
-// ── 곡 ──
-// 음이름 → 주파수. 8비트 느낌을 위해 멜로디는 square, 베이스는 triangle.
-const A4 = 440;
-const STEPS = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
-function freq(name) {
-  if (!name) return 0; // 쉼표
-  const m = /^([A-G])(#?)(\d)$/.exec(name);
-  if (!m) return 0;
-  const semis = STEPS[m[1]] + (m[2] ? 1 : 0) + (Number(m[3]) - 4) * 12;
-  return A4 * Math.pow(2, semis / 12);
+const byKey = (k) => EV_SONGS.find((s) => s.key === k) || null;
+
+// ── 순수 ──
+
+/** 저장한 차례 고쳐 읽기 → { bag: [남은 곡], last: 마지막에 튼 곡, at: { 곡: 다음에 시작할 초 } } */
+export function evState(raw) {
+  const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const at = {};
+  for (const s of EV_SONGS) {
+    const v = o.at && Object.prototype.hasOwnProperty.call(o.at, s.key) ? o.at[s.key] : 0;
+    if (s.marks.includes(v) && v > 0) at[s.key] = v;
+  }
+  return { bag: [...new Set(Array.isArray(o.bag) ? o.bag : [])].filter(byKey), last: byKey(o.last) ? o.last : '', at };
+}
+
+/** 열 곡 섞기 — last가 맨 앞에 오지 않게 */
+export function evShuffle(last, rng = Math.random) {
+  const a = EV_SONGS.map((s) => s.key);
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(rng() * (i + 1)));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  if (a.length > 1 && a[0] === last) a.push(a.shift());
+  return a;
 }
 
 /**
- * 마디 = [멜로디 음이름들(8분음표 8개), 베이스 근음].
- * 솔 장조 I–V–vi–IV(G–D–Em–C) 진행 — 어떤 자리에서 시작해도 어울리게 (이어서 재생이라 중간부터 나온다).
- * null은 쉼표, 같은 음을 이어 내려면 그냥 다시 적는다.
+ * 다음 곡 고르기 → { key, state } · have = 이 기기에 받아 둔 곡(없으면 아무 곡이나 — 그 자리에서 받는다)
+ * 받아 둔 곡이 남은 차례에 없으면 새로 섞어 받아 둔 곡으로 (방금 튼 곡은 다른 곡이 있으면 피한다)
  */
-const BARS = [
-  // A 구간 — 모험을 떠나는 느낌
-  [['G4', 'A4', 'B4', null, 'D5', null, 'B4', null], 'G2'],
-  [['A4', 'B4', 'A4', 'G4', 'E4', null, null, null], 'D2'],
-  [['E4', 'G4', 'A4', null, 'B4', null, 'A4', null], 'E2'],
-  [['G4', 'A4', 'G4', 'E4', 'D4', null, null, null], 'C3'],
-  [['G4', 'A4', 'B4', 'D5', 'E5', null, 'D5', null], 'G2'],
-  [['B4', 'D5', 'B4', 'A4', 'G4', null, null, null], 'D2'],
-  [['E5', 'D5', 'B4', 'A4', 'G4', null, 'E4', null], 'E2'],
-  [['D4', 'E4', 'G4', 'A4', 'G4', null, null, null], 'C3'],
-  // B 구간 — 조금 씩씩하게 (배틀 분위기)
-  [['B4', 'B4', 'D5', 'D5', 'E5', null, 'D5', null], 'G2'],
-  [['B4', 'A4', 'B4', 'A4', 'G4', null, null, null], 'D2'],
-  [['A4', 'A4', 'B4', 'D5', 'B4', null, 'A4', null], 'E2'],
-  [['G4', 'E4', 'G4', 'A4', 'B4', null, null, null], 'C3'],
-  [['D5', 'E5', 'G5', null, 'E5', null, 'D5', null], 'G2'],
-  [['B4', 'D5', 'E5', 'D5', 'B4', null, null, null], 'D2'],
-  [['A4', 'B4', 'D5', 'B4', 'A4', null, 'G4', null], 'E2'],
-  [['E4', 'G4', 'A4', 'B4', 'G4', null, null, null], 'C3'],
-  // C 구간 — 잔잔하게 쉬어 가기
-  [['D5', null, 'B4', null, 'G4', null, 'A4', null], 'G2'],
-  [['B4', null, 'A4', null, 'G4', null, null, null], 'D2'],
-  [['E4', null, 'G4', null, 'B4', null, 'A4', null], 'E2'],
-  [['G4', null, 'E4', null, 'D4', null, null, null], 'C3'],
-  [['G4', 'B4', 'D5', null, 'B4', 'D5', 'E5', null], 'G2'],
-  [['D5', 'B4', 'A4', null, 'G4', null, null, null], 'D2'],
-  [['E5', null, 'D5', null, 'B4', 'A4', 'G4', null], 'E2'],
-  [['A4', 'G4', 'E4', 'D4', 'G4', null, null, null], 'C3'],
-];
-
-/** 곡 전체를 8분음표 한 줄로 편다: { m: 멜로디 주파수, b: 베이스 주파수(마디 첫 박만) } */
-const NOTES = [];
-for (const [mel, bass] of BARS) {
-  for (let i = 0; i < mel.length; i++) {
-    NOTES.push({ m: freq(mel[i]), b: i === 0 ? freq(bass) : (i === 4 ? freq(bass) : 0) });
+export function evNext(state, have, rng = Math.random) {
+  const ok = (k) => !have.size || have.has(k);
+  let bag = state.bag.slice();
+  let key = bag.find((k) => ok(k) && k !== state.last);
+  if (!key) {
+    bag = evShuffle(state.last, rng);
+    key = bag.find((k) => ok(k) && k !== state.last) || bag.find(ok) || bag[0];
   }
+  return { key, state: { ...state, bag: bag.filter((k) => k !== key), last: key } };
 }
 
-// ── 상태 ──
+/** 끊긴 곳(초) → 다음에 시작할 초: 그다음 구간의 첫 박 · 얼마 안 남았으면 처음부터(0) */
+export function evResume(song, sec) {
+  const m = song.marks.find((x) => x > sec + 0.5);
+  return m && song.sec - m > EV.tail ? m : 0;
+}
+
+// ── 브라우저 ──
+
+const deps = {
+  audio: () => new Audio(),
+  fetch: (u) => fetch(u),
+  caches: () => (typeof caches === 'undefined' ? null : caches),
+  url: (b) => URL.createObjectURL(b),
+  revoke: (u) => URL.revokeObjectURL(u),
+  now: () => performance.now(),
+  rng: () => Math.random(),
+  every: (f, ms) => setInterval(f, ms),
+  unevery: (t) => clearInterval(t),
+};
+/** 시험용 — 가짜 <audio>·저장소·시계 */
+export function setBgmDeps(d) { Object.assign(deps, d); }
+
 let enabled = true;
-let pos = loadPos();      // 다음에 낼 음표 자리 (이어서 재생의 핵심)
-let timer = null;         // 스케줄러
-let nextTime = 0;         // 다음 음표를 낼 시각 (AudioContext 기준)
-let master = null;        // 전체 음량
-let live = [];            // 예약해 둔 오실레이터 (멈출 때 같이 끈다)
+let wanted = false;       // 이벤트가 "틀어 달라"고 한 상태인가
 let micHold = false;      // 🎤 말하기 때문에 멈춘 상태인가
-let micTimer = null;      // 끝 신호를 놓쳤을 때를 대비한 지킴이
-let wanted = false;       // 이벤트가 "틀어 달라"고 한 상태인가 (마이크가 끝나면 다시 시작)
+let micTimer = null;
+let el = null;            // <audio> 하나
+let src = '';             // 지금 걸린 곡의 blob 주소
+let cur = '';             // 지금 걸린 곡
+let turn = 0;             // 부를 때마다 오르는 번호 — 늦게 온 받기·재생이 새 일을 덮지 않게
+let fade = null;
+let broken = 0;           // 이번 창에서 이어서 못 읽은 곡 수
+let scanned = null;       // 받아 둔 곡을 한 번 훑는 일
+let warming = null;
+let warmTimer = null;
+const have = new Set();   // 이 기기에 받아 둔 곡
 
-function loadPos() {
-  try {
-    const n = Number(localStorage.getItem(POS_KEY));
-    return Number.isFinite(n) && n >= 0 ? Math.floor(n) % NOTES.length : 0;
-  } catch {
-    return 0;
-  }
+function load() {
+  try { return evState(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return evState(null); }
+}
+function save(s) {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 저장 못 해도 음악은 나온다 */ }
 }
 
-function savePos() {
-  try { localStorage.setItem(POS_KEY, String(pos)); } catch { /* 저장 못 해도 음악은 나온다 */ }
+/** 지금 상태 (시험·진단용) */
+export function bgmState() {
+  return { playing: !!(el && !el.paused && cur), cur, at: el ? el.currentTime : 0, volume: el ? el.volume : 0, have: [...have], micHold, wanted, enabled };
 }
 
 export function setBgmEnabled(on) {
   enabled = !!on;
-  if (!enabled) stop();
+  if (!enabled) { stop(); return; }
+  if (warmTimer === null && deps.caches()) warmTimer = setTimeout(() => { warmBgm(); }, EV.warmAfter);
 }
 
-/** 지금 나오고 있는지 (테스트·진단용) */
-export function bgmState() {
-  return { playing: !!timer, pos, notes: NOTES.length, micHold, wanted, enabled };
-}
+const hidden = () => typeof document !== 'undefined' && !!document.hidden;
 
-function ensureMaster(ctx) {
-  if (master && master.context === ctx) return master;
-  master = ctx.createGain();
-  master.gain.value = 0.05; // 영상 소리·목소리를 덮지 않도록 작게
-  master.connect(ctx.destination);
-  return master;
-}
-
-/** 음표 하나 예약 */
-function scheduleNote(ctx, note, at) {
-  const out = ensureMaster(ctx);
-  if (note.m) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = 'square';
-    o.frequency.setValueAtTime(note.m, at);
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(0.35, at + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + BEAT * 0.45);
-    o.connect(g).connect(out);
-    o.start(at);
-    o.stop(at + BEAT * 0.5);
-    live.push(o);
+/** 앱을 켜고 처음 한 번 — 받아 둔 곡이 무엇인지 훑는다 (인터넷이 없을 때 받아 둔 곡을 고르게) */
+function scan() {
+  if (!scanned) {
+    scanned = (async () => {
+      try {
+        const c = deps.caches();
+        if (!c) return;
+        const names = new Set((await (await c.open(EV_CACHE)).keys()).map((r) => String(r.url).split('/').pop()));
+        for (const s of EV_SONGS) if (names.has(s.file)) have.add(s.key);
+      } catch { /* 저장소를 못 쓰는 창 — 그 자리에서 받는다 */ }
+    })();
   }
-  if (note.b) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(note.b, at);
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(0.5, at + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + BEAT * 0.9);
-    o.connect(g).connect(out);
-    o.start(at);
-    o.stop(at + BEAT);
-    live.push(o);
-  }
-  if (live.length > 64) live = live.slice(-64);
+  return scanned;
 }
 
-function tick() {
-  const ctx = audioContext();
-  if (!ctx) { stop(); return; }
-  while (nextTime < ctx.currentTime + AHEAD_SEC) {
-    scheduleNote(ctx, NOTES[pos], Math.max(nextTime, ctx.currentTime + 0.01));
-    nextTime += BEAT / 2; // 8분음표
-    pos = (pos + 1) % NOTES.length;
+/** 곡 하나 꺼내기 — 받아 둔 것이 있으면 그것 · 없으면 받아서 둔다 → Blob 또는 null */
+async function blobOf(song) {
+  const u = EV_DIR + song.file;
+  let box = null;
+  try { const c = deps.caches(); box = c ? await c.open(EV_CACHE) : null; } catch { box = null; }
+  if (box) {
+    try {
+      const hit = await box.match(u);
+      if (hit) { const b = await hit.blob(); if (b.size === song.bytes) { have.add(song.key); return b; } await box.delete(u); have.delete(song.key); } // 반쯤 받은 파일은 버리고 다시
+    } catch { /* 아래에서 받는다 */ }
   }
-  savePos();
+  try {
+    const res = await deps.fetch(u);
+    if (!res || !res.ok) return null;
+    const b = await res.blob();
+    if (b.size !== song.bytes) return null;
+    if (box) { try { await box.put(u, new Response(b, { headers: { 'Content-Type': 'audio/mp4' } })); have.add(song.key); } catch { /* 저장 공간이 없으면 이번만 */ } }
+    return b;
+  } catch { return null; }
+}
+
+/** 열 곡을 뒤에서 하나씩 받아 둔다 · 목록에 없는 옛 파일은 지운다 — 못 받은 곡은 다음에 창이 열리거나 앱을 켤 때 다시 */
+export function warmBgm() {
+  if (warming || !enabled || !deps.caches()) return warming || Promise.resolve();
+  warming = (async () => {
+    try {
+      await scan();
+      const box = await deps.caches().open(EV_CACHE);
+      const names = new Set(EV_SONGS.map((s) => s.file));
+      for (const r of await box.keys()) if (!names.has(String(r.url).split('/').pop())) await box.delete(r);
+      for (const s of EV_SONGS) {
+        if (!enabled) break;
+        if (!have.has(s.key) && !(await blobOf(s))) break; // 인터넷이 없으면 그만 (다음에 다시)
+      }
+    } catch { /* 저장소를 못 쓰는 창 */ }
+    warming = null;
+  })();
+  return warming;
+}
+
+function endFade() {
+  if (fade !== null) { deps.unevery(fade); fade = null; }
+}
+/** 음량을 ms 동안 옮긴다 — 횟수가 아니라 흐른 시간으로 (늦은 타이머에도 제때 끝나게 — v340에서 배운 것) */
+function fadeTo(to, ms, done) {
+  endFade();
+  const from = el.volume;
+  const t0 = deps.now();
+  const step = () => {
+    const k = ms > 0 ? Math.min(1, (deps.now() - t0) / ms) : 1;
+    el.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+    if (k < 1) return;
+    endFade();
+    if (done) done();
+  };
+  fade = deps.every(step, EV.step);
+  step();
+}
+
+function ensureEl() {
+  if (el) return el;
+  el = deps.audio();
+  el.preload = 'auto';
+  el.addEventListener('ended', () => {
+    if (!cur) return;
+    const s = load();
+    delete s.at[cur];
+    save(s);
+    cur = '';
+    if (wanted && enabled && !micHold) startNext();
+  });
+  el.addEventListener('playing', () => { broken = 0; }); // 제대로 나오면 「이어서 못 읽은 수」는 새로
+  // 못 읽는 파일이면 받아 둔 것을 버리고 넘어간다 (다음에 다시 받게)
+  el.addEventListener('error', () => {
+    if (!cur) return;
+    const song = byKey(cur);
+    cur = '';
+    have.delete(song.key);
+    broken += 1;
+    const id = turn; // 지우는 사이 창이 닫혔다 다시 열렸으면 그 창의 곡을 건드리지 않는다
+    const next = () => { if (id === turn && wanted && enabled && !micHold) startNext(); };
+    const c = deps.caches();
+    if (!c) { next(); return; }
+    c.open(EV_CACHE).then((b) => b.delete(EV_DIR + song.file)).catch(() => {}).then(next);
+  });
+  return el;
+}
+
+function run(from) {
+  const id = turn;
+  endFade();
+  el.volume = from > 0 ? 0 : EV.volume;
+  let p;
+  try { p = el.play(); } catch { return; }
+  if (from > 0) fadeTo(EV.volume, EV.fadeIn);
+  // 아직 화면을 안 만져 막혔으면 조용히 — 다음 창에서 다시
+  if (p && p.catch) p.catch(() => { if (id === turn) endFade(); });
+}
+
+/** 다음 곡을 걸고 튼다 */
+async function startNext() {
+  if (broken >= EV.tries) return;
+  const id = ++turn;
+  await scan();
+  const live = () => id === turn && wanted && enabled && !micHold && !hidden(); // 받는 사이 창이 닫히거나 화면이 꺼지면 그만
+  let pick = null; let song = null; let b = null;
+  // 못 꺼낸 곡은 have에서 빠진다 → 받아 둔 다른 곡으로 · 받아 둔 곡이 없는데 받기도 안 되면(인터넷 없음) 그만
+  for (let i = 0; i < EV_SONGS.length && !b && live(); i++) {
+    pick = evNext(load(), have, deps.rng);
+    song = byKey(pick.key);
+    b = await blobOf(song);
+    if (!b) { have.delete(song.key); if (!have.size) break; }
+  }
+  if (!b || !live()) return;
+  save(pick.state); // 정말 트는 곡만 차례에서 뺀다
+  const a = ensureEl();
+  endFade();
+  a.pause();
+  if (src) deps.revoke(src);
+  src = deps.url(b);
+  cur = song.key;
+  a.src = src;
+  const from = pick.state.at[song.key] || 0;
+  if (from) { try { a.currentTime = from; } catch { /* 처음부터 */ } }
+  run(from);
+  warmBgm(); // 나머지도 (다 받았으면 아무 일도 안 한다)
 }
 
 /**
- * 이벤트가 열릴 때 부른다. **이어서** 나온다 — 지난번에 끊긴 자리부터.
- * 사용자 터치 안에서 불려야 소리가 난다(모바일 정책) → 이벤트를 여는 탭이 그 역할을 한다.
+ * 이벤트가 열릴 때 부른다 — 부를 때마다 다른 곡.
+ * 사용자 터치 안에서(또는 한 번이라도 만진 뒤에) 불려야 소리가 난다(모바일 정책)
  */
 export function play() {
+  const was = wanted;
   wanted = true;
-  if (!enabled || timer || micHold) return;
-  unlock(); // 효과음과 같은 컨텍스트를 깨운다
-  const ctx = audioContext();
-  if (!ctx) return;
-  nextTime = ctx.currentTime + 0.06;
-  timer = setInterval(tick, LOOKAHEAD_MS);
-  tick();
+  if (!was) broken = 0;
+  if (!enabled || micHold || hidden()) return; // 풀리면 back()이 튼다
+  if (was && cur && el && !el.paused) return; // 이미 나오는 중
+  startNext();
 }
 
-/** 이벤트가 끝날 때. 자리를 기억해 두고 멈춘다 */
+/** 이벤트가 끝날 때 — 끊긴 곳을 기억해 두고 빠진다 */
 export function stop() {
+  if (!wanted && !(el && !el.paused)) return;
   wanted = false;
-  halt();
+  halt(EV.fadeOut);
+  cur = ''; // 다음 창은 (🎤·화면 꺼짐 중에 열려도) 새 곡으로
 }
 
-function halt() {
-  if (timer) { clearInterval(timer); timer = null; }
-  const ctx = audioContext();
-  for (const o of live) {
-    try { o.stop(ctx ? ctx.currentTime + 0.02 : 0); } catch { /* 이미 끝난 것 */ }
+function halt(ms) {
+  turn += 1;
+  if (!el || el.paused) return;
+  if (cur) { // 창이 닫혀 빠지는 중(cur 없음)이면 자리는 이미 적었다 — 소리만 더 빨리 뺀다 (🎤·화면 꺼짐)
+    const s = load();
+    const at = evResume(byKey(cur), el.currentTime);
+    if (at) s.at[cur] = at; else delete s.at[cur];
+    save(s);
   }
-  live = [];
-  savePos();
+  fadeTo(0, ms, () => el.pause());
+}
+
+/** 멈춘 까닭(🎤 · 화면 꺼짐)이 풀림 — 창이 아직 열려 있으면 그 곡 그 자리에서 이어서 */
+function back() {
+  if (!wanted || !enabled || micHold || hidden()) return;
+  if (cur && el) { turn += 1; run(el.currentTime || 0.01); } else startNext();
 }
 
 /** 🎤 말하기 확인이 시작됨 — 음악을 멈춘다 (마이크에 음악이 들어가지 않게) */
@@ -197,22 +316,23 @@ function onMicStart() {
   micHold = true;
   clearTimeout(micTimer);
   // 끝 신호를 못 받아도 혼자 풀린다 (그렇지 않으면 음악이 영영 안 나온다)
-  micTimer = setTimeout(onMicEnd, MIC_RESUME_MS);
-  halt();
+  micTimer = setTimeout(onMicEnd, EV.micResume);
+  halt(EV.micFade);
 }
 
-/** 🎤 말하기 확인이 끝남 — 틀어 달라던 이벤트가 아직 열려 있으면 이어서 다시 */
+/** 🎤 말하기 확인이 끝남 */
 function onMicEnd() {
   clearTimeout(micTimer);
   micTimer = null;
+  if (!micHold) return;
   micHold = false;
-  if (wanted) play();
+  back();
 }
 
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('shincoach:micstart', onMicStart);
   window.addEventListener('shincoach:micend', onMicEnd);
-  // 화면이 꺼지거나 다른 앱으로 가면 소리를 멈춘다 (돌아오면 이벤트가 다시 틀어 준다)
-  document.addEventListener('visibilitychange', () => { if (document.hidden) halt(); });
-  window.addEventListener('pagehide', halt);
+  // 화면이 꺼지거나 다른 앱으로 가면 소리를 멈추고, 돌아왔을 때 창이 아직 열려 있으면 이어서
+  document.addEventListener('visibilitychange', () => { if (document.hidden) halt(0); else back(); });
+  window.addEventListener('pagehide', () => halt(0));
 }
