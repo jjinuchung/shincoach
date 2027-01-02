@@ -206,7 +206,7 @@ test('🔍·🎯 화면 배선: 연 때 받을 별 한 번 · 물음마다 옆 �
   // 세로 화면에선 기다림 상자가 글 아래 — [문제 보기] 단추 바로 위에도 (헤드리스 390)
   const go = body('function askGoEl(card) {');
   assert.ok(go.includes('const rule = catchRuleLine(ui.read ? ui.read.starNow : 0);') && go.includes("if (rule) box.appendChild(el('p', 'kor-askgo-note kor-catch-rule', rule));"));
-  assert.ok(go.indexOf('kor-catch-rule') < go.indexOf("el('button'"), '단추보다 먼저');
+  assert.ok(go.indexOf('kor-catch-rule') < go.indexOf("waitBtn("), '단추보다 먼저');
   const css = read('css/style.css');
   assert.ok(css.includes('.kor-ev-row.is-pair {') && css.includes('.kor-ev-row.is-far { opacity: 0.35; }') && css.includes('.kor-tnote.kor-catch-rule {') && css.includes('.kor-askgo-note.kor-catch-rule {'));
   assert.ok(Number((/const CACHE_VERSION = 'v(\d+)';/.exec(read('sw.js')) || [])[1]) >= 300, 'sw v300 이상');

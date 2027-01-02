@@ -13,6 +13,7 @@
 //  · v428 📰 신문 칸: 이 기기에 받아 둔 신문 기사(news.js — 열쇠가 있는 기기만)를 공개 글 뒤에 붙여 같은 읽기 화면으로 · 탭 「📰 신문」은 기사가 있을 때만(newsview.js) ·
 //    📚 도감은 공개 글만 · 하루 두 편(kordrip bnews) · 기사 아래 📷·🗂️ 회색 칸(번호 없음 · 근거 아님) · 줄이 많은 글(⑳ 넘음)은 근거 줄 단추를 촘촘히 · 범위를 알려 준 뒤엔 그 줄을 테두리로
 import { TYPES, KINDS, PRE, KOR_COINS, LISTEN_KIND, isListen, rowsLayout, circled, lineCount, lineText, unitOf, validCards, starsOf, nextStar, evFirstNow, hint2Now, evRange, EV_RANGE_AT, evPair, EV_PAIR_AT, gateAtOf, CATCH_FIRST_STAR, EV_WAIT_MS, evWaitLeft, pairDue, NEWS_KIND, isNews, isNewsId } from './korean.js';
+import { STEP, readSteps, stepMs, thinkMs, backMs, stepsOf, optsShut } from './korstep.js'; // 📖 천천히 넘겨 읽기 규칙 (v494)
 import { loadNews, syncNews, newsNow } from './news.js'; // 📰 신문 기사 — 받기·사본 (v428 · 화면 없음)
 import { NEWS_TAB, splitNews, newsByline, decoEl, renderNewsTab } from './newsview.js'; // 📰 탭·기사 조각 (v428) — 이 파일을 import하지 않는다(ctx로 건넴)
 import { IDLE_SEC } from './timelimit.js'; // ⏱️ 읽는 시계는 ⏳ 시계와 같은 쉼 규칙(2분 넘게 손을 안 대면 안 센다)
@@ -420,7 +421,9 @@ function openCard(id) {
     // gate = 근거부터 물음 · from = 그 물음이 처음 보인 때의 읽은 초 · evAt = 근거 줄을 찾은 때의 읽은 초 (v273 📤 찾기까지)
     // wrongAtEv = 맞히기 전에 근거를 찾을 때까지 틀린 보기 수 (그 뒤에 새로 틀리면 "찾았어요!" 대신 힌트, Codex 82차 #1)
     // sayOn = 찾은 근거를 🔊 읽는 중(보기 잠금) · said = 그 첫 읽기가 끝까지 들렸나(1) · 아니었나(0) · 안 읽었나(-1) (v363 📤 u)
-    qs: card.qs.map((q, i) => ({ order: shuffled(q.opts.length), wrong: [], answered: false, evDone: false, evWrong: [], evFirst: false, hint2: false, pairSide: Math.random() < 0.5 ? 0 : 1, pair: null, sayOn: false, said: -1, gate: i === gateAt, from: -1, evAt: -1, wrongAtEv: -1, evFrom: -1, waitTo: 0 })),
+    // open = 「생각했어요」를 눌렀다 · openTo 그 단추가 켜지는 때(openMs 걸리는 시간) · seenAt = 보기를 고를 수 있게 된 때 ·
+    // look = 틀린 뒤 밝힌 대목(조각 번호) · lookTo 그 대목을 읽을 만큼 지나는 때(lookMs 걸리는 시간) (v494 — 때는 모두 waitClock)
+    qs: card.qs.map((q, i) => ({ order: shuffled(q.opts.length), wrong: [], answered: false, evDone: false, evWrong: [], evFirst: false, hint2: false, open: false, openTo: -1, openMs: 0, seenAt: -1, look: [], lookTo: 0, lookMs: 0, pairSide: Math.random() < 0.5 ? 0 : 1, pair: null, sayOn: false, said: -1, gate: i === gateAt, from: -1, evAt: -1, wrongAtEv: -1, evFrom: -1, waitTo: 0 })),
     misses: {},
     evMiss: 0, // 근거를 잘못 누른 수 — 잘못 읽기로는 안 세고 🟩 "한 번에 다 맞힘"에만
     result: null,
@@ -430,7 +433,17 @@ function openCard(id) {
     t0: Date.now(), // ⏱️ 연 시각 — 📤 읽은 기록의 열쇠 (v258)
     sec: 0, // 읽은 초 (쉼 빼고 — tickRead)
     firstSec: -1, // 첫 답을 고를 때의 읽은 초
-    askAt: -1, // 📖 [문제 보기]를 누를 때의 읽은 초 — 그 전에는 물음을 숨긴다(readFirst, v260)
+    askAt: -1, // 📖 [물음 보기]를 누를 때의 읽은 초 — 그 전에는 물음을 숨긴다(readFirst, v260)
+    // 📖 천천히 넘겨 읽기 (v494) — steps 조각(줄 번호) · at 지금 나온 마지막 조각 · slow 기다림이 있나(아직 별이 없는 글만) ·
+    //   goAt 그 조각이 나온 때 · goTo 단추가 켜지는 때 · laps 기다림을 지나 넘긴 조각 · rush 그 가운데 켜지자마자 누른 것(📤 l·r)
+    steps: readSteps(card),
+    at: 0,
+    slow: starNow === 1,
+    goAt: -1,
+    goTo: 0,
+    goMs: 0,
+    laps: 0,
+    rush: 0,
   };
   lastAct = Date.now();
   stopListening(); // 앞 카드에서 읽던 소리
@@ -626,7 +639,11 @@ function renderRead() {
   else {
     const p = passageEl(r.card);
     if (r.ls) p.insertBefore(el('p', 'kor-listen-textnote', '📄 글로 읽고 풀어요 — 🟩 국어스톤은 듣고 풀어서 한 번에 다 맞혔을 때 받아요'), p.firstChild);
-    if (readFirst(r)) p.appendChild(askGoEl(r.card)); // 📖 글 끝에 [문제 보기] (v260)
+    if (readFirst(r)) { // 📖 두세 문장씩 — 글 아래 [다음], 마지막 조각에서는 상자 맨 끝에 [물음 보기] (v260 · v494)
+      if (r.goAt < 0) startStep(r);
+      p.appendChild(askGoEl(r.card));
+      paintSteps(p, r);
+    }
     body.appendChild(p);
   }
   const col = el('div', 'kor-qcol');
@@ -644,27 +661,118 @@ function renderRead() {
   renderQ();
 }
 
-/** 📖 글 먼저 (v260, 아버님 "이대로 진행") — 읽기 글은 [문제 보기]를 누르기 전에는 물음·보기를 숨긴다(보기부터 읽고 고르지 않게) ·
- *   🎧 듣기 글은 따로("다 들은 뒤") · 다시 읽는 글도 같다 · 시간 제한은 없다(일부러 기다리게 하지 않는다) · 누른 때는 📤 읽은 기록에 */
+/** 📖 글 먼저 (v260, 아버님 "이대로 진행") — 읽기 글은 [물음 보기]를 누르기 전에는 물음·보기를 숨긴다(보기부터 읽고 고르지 않게) ·
+ *   🎧 듣기 글은 따로("다 들은 뒤") — 듣기 전에 「글로 읽고 풀기」를 누르면 읽기 글과 같다(v494 · 다 듣고 물음이 이미 나왔으면 그대로) · 누른 때는 📤 읽은 기록에 */
 export function readFirst(r) {
-  return !!r && !r.ls && !(r.askAt >= 0);
+  return !!r && (!r.ls || (r.ls.text && !r.ls.heard)) && !(r.askAt >= 0);
 }
 
-/** 글 상자 맨 끝의 [문제 보기] — 글을 끝까지 지나야 닿는다 */
+// ── 📖 천천히 넘겨 읽기 (v494, 2027-01-01 아버님 「지문을 천천히 보여 주면서 넘겨 읽게 하고 문제는 나중에」 → 「추천대로 진행해」) ──
+// 글은 두세 문장씩(korstep.readSteps) — [다음]을 누르면 이어지는 문장이 아래에 붙고 앞 글은 그대로 · 끝나면 물음만 → 「생각했어요」 → 보기
+// ★ v260에서는 「일부러 기다리게 하지 않는다」였다. 위 말씀으로 바꿔, 아직 별이 없는 글(r.slow)에서만 읽을 만큼 지나야 단추가 켜진다
+//   — 남은 초는 숫자로 보이지 않고 단추 색이 차오른다 · 다시 읽는 글은 넘기기만
+
+/** 지금 조각이 나온 때와 단추가 켜지는 때 — 마지막 조각은 함께 나오는 📰 사진 설명·상자도 읽을 만큼 */
+function startStep(r) {
+  const last = r.at >= r.steps.length - 1;
+  r.goAt = waitClock();
+  r.goMs = r.slow ? stepMs(r.card, r.steps[r.at], last && r.card.deco ? JSON.stringify(r.card.deco) : '') : 0;
+  r.goTo = r.goAt + r.goMs;
+}
+
+/** 지금 조각까지만 보인다 — 줄은 지우지 않고 가린다(🔍 근거 칠·🔊 테두리가 모든 줄을 찾는다) · 사진 설명·작품 정보·바탕 글은 마지막 조각과 함께 · 📖 낱말은 늘 */
+function paintSteps(box, r) {
+  const last = !readFirst(r) || r.at >= r.steps.length - 1;
+  const end = last ? Infinity : r.steps[r.at][r.steps[r.at].length - 1];
+  for (const t of box.querySelectorAll('.kor-sent, .kor-line')) t.classList.toggle('is-later', Number(t.dataset.n) > end);
+  for (const t of box.querySelectorAll('.kor-stanza')) t.classList.toggle('is-later', !t.querySelector('.kor-line:not(.is-later)'));
+  for (const t of box.querySelectorAll('.kor-deco, .kor-facts, .kor-source')) t.classList.toggle('is-later', !last);
+  const go = box.querySelector('.kor-askgo');
+  const text = box.querySelector('.kor-prose, .kor-poem');
+  if (go && text && !last && go.previousElementSibling !== text) text.after(go); // 글 바로 아래 · 마지막 조각에서는 상자 맨 끝(사진 설명·낱말을 지나)
+  if (go && last && box.lastElementChild !== go) box.appendChild(go);
+}
+
+/** 글 상자의 [다음] · [물음 보기] */
 function askGoEl(card) {
   const box = el('div', 'kor-askgo');
-  box.appendChild(el('p', 'kor-askgo-note', '끝까지 읽었으면 물음을 열어요'));
-  // 🎯 다시 읽기 안내(v300) — 세로 화면에선 기다림 상자가 글 아래라 누르기 전에 안 보였다(헤드리스 390) → 단추 바로 위에도
+  // 🎯 다시 읽기 안내(v300) — 세로 화면에선 기다림 상자가 글 아래라 누르기 전에 안 보였다(헤드리스 390) → 단추 바로 위에도(마지막 조각에서만, css)
   const rule = catchRuleLine(ui.read ? ui.read.starNow : 0);
   if (rule) box.appendChild(el('p', 'kor-askgo-note kor-catch-rule', rule));
-  const b = el('button', 'btn btn-primary btn-big-wide kor-askgo-btn', `📝 문제 보기 (물음 ${card.qs.length}개)`);
-  b.type = 'button';
-  b.addEventListener('click', showAsks);
-  box.appendChild(b);
+  box.appendChild(waitBtn('btn btn-primary btn-big-wide kor-askgo-btn', goNext));
+  syncGo(box, card);
   return box;
 }
 
-/** [문제 보기]를 눌렀다 — 누른 때를 적고 단추를 거둔 뒤 첫 물음으로 (글 상자는 다시 그리지 않는다 — 읽던 자리 그대로) */
+/** 단추 글과 차오름을 지금 조각에 맞춘다 (단추는 그대로 — 초점이 안 사라지게) */
+function syncGo(box, card) {
+  const r = ui.read;
+  const last = r.at >= r.steps.length - 1;
+  box.classList.toggle('is-last', last);
+  const b = box.querySelector('.kor-askgo-btn');
+  b.querySelector('.kor-wait-label').textContent = last ? `📝 다 읽었어요 · 물음 보기 (${card.qs.length}개)` : '다음 ▼';
+  armBtn(b, r.goTo, r.goMs);
+}
+
+/** ⏳ 읽을 만큼 지나야 켜지는 단추 — 못 누르게 막는 것은 누를 때의 시계(goNext·openOpts) · 여기는 모양만 */
+function waitBtn(cls, onGo) {
+  const b = el('button', `${cls} kor-wait-btn`);
+  b.type = 'button';
+  const fill = el('i', 'kor-wait-fill');
+  fill.setAttribute('aria-hidden', 'true');
+  b.appendChild(fill);
+  b.appendChild(el('span', 'kor-wait-label'));
+  b.addEventListener('click', onGo);
+  return b;
+}
+/** 차오름을 to(waitClock)에 끝나게 — 다시 그려도 이어서 · 남은 때가 없으면 바로 켠다 */
+function armBtn(b, to, ms) {
+  const left = Math.ceil(to - waitClock());
+  const fill = b.querySelector('.kor-wait-fill');
+  b.dataset.to = String(to);
+  fill.classList.remove('is-run');
+  if (left <= 0) { b.removeAttribute('aria-disabled'); return; }
+  b.setAttribute('aria-disabled', 'true');
+  fill.style.animationDuration = `${ms}ms`;
+  fill.style.animationDelay = `${left - ms}ms`;
+  void fill.offsetWidth; // 같은 단추로 다음 조각 — 애니메이션을 처음부터
+  fill.classList.add('is-run');
+  setTimeout(() => { if (b.isConnected && b.dataset.to === String(to)) armBtn(b, to, ms); }, left + 30);
+}
+
+/** [다음]·[물음 보기]를 눌렀다 — 아직이면 아무 일 없음 · 두 번 톡톡은 한 번으로 */
+function goNext() {
+  const r = ui.read;
+  if (!readFirst(r)) return;
+  const now = waitClock();
+  if (now < r.goTo || now < r.goAt + STEP.tap) return;
+  if (r.slow) { r.laps += 1; if (now - r.goTo < STEP.quick) r.rush += 1; }
+  if (r.at >= r.steps.length - 1) { showAsks(); return; }
+  r.at += 1;
+  startStep(r);
+  const box = document.querySelector('#korean-main .kor-askgo');
+  const pass = box && box.closest('.kor-passage, .kor-classic');
+  if (!pass) return;
+  const had = box.contains(document.activeElement);
+  paintSteps(pass, r);
+  syncGo(box, r.card);
+  if (had) { try { box.querySelector('button').focus({ preventScroll: true }); } catch { /* 초점은 없어도 */ } }
+  for (const t of pass.querySelectorAll('.is-new')) t.classList.remove('is-new');
+  for (const n of r.steps[r.at]) { const t = lineElOf(n); if (t) t.classList.add('is-new'); } // 이어진 문장이 어디부터인지 잠깐 밝게
+  // 단추까지 보이게 — 그러느라 새 문장의 첫 줄이 위로 가려졌으면(사진 설명이 긴 기사) 첫 줄이 먼저
+  box.scrollIntoView({ block: 'nearest' });
+  const first = lineElOf(r.steps[r.at][0]);
+  const bar = document.querySelector('#view-korean .topbar');
+  if (first && first.getBoundingClientRect().top < Math.max(bar ? bar.getBoundingClientRect().bottom : 0, pass.getBoundingClientRect().top)) first.scrollIntoView({ block: 'nearest' });
+  sayLive('이어지는 글이 나왔어요');
+}
+
+/** 글 상자의 그 줄 (🔍 근거 줄 단추도 data-n이라 글 줄만) */
+function lineElOf(n) {
+  return document.querySelector(`#korean-main .kor-sent[data-n="${n}"], #korean-main .kor-line[data-n="${n}"]`);
+}
+
+/** [물음 보기]를 눌렀다 — 누른 때를 적고 단추를 거둔 뒤 첫 물음으로 (글 상자는 다시 그리지 않는다 — 읽던 자리 그대로) */
 function showAsks() {
   const r = ui.read;
   if (!readFirst(r)) return;
@@ -676,10 +784,88 @@ function showAsks() {
   bringQ();
 }
 
-/** 화면에 다시 그린 뒤 다음에 누를 곳으로 초점(키보드) — 'opt' 남은 보기 · 'ev' 근거 줄 · 'next' 다음 단추 · 'head' 새 물음 · 'done' 끝 카드 */
+/** 💭 물음만 먼저 (v494) — 보기를 열기 전에 답을 떠올린다 · 단추는 물음을 읽을 만큼 지나면 켜진다(다시 읽는 글은 바로) */
+function thinkEl(r, q, st) {
+  if (st.openTo < 0) { st.openMs = r.slow ? thinkMs(q.q) : 0; st.openTo = waitClock() + st.openMs; }
+  const box = el('div', 'kor-think');
+  box.appendChild(el('p', 'kor-think-note', '💭 보기를 열기 전에 먼저 답을 떠올려 봐요.'));
+  const b = waitBtn('btn btn-primary kor-think-btn', openOpts);
+  b.querySelector('.kor-wait-label').textContent = '생각했어요 · 보기 열기';
+  armBtn(b, st.openTo, st.openMs);
+  box.appendChild(b);
+  return box;
+}
+function openOpts() {
+  const r = ui.read;
+  if (!r || r.qi >= r.card.qs.length) return;
+  const q = r.card.qs[r.qi];
+  const st = r.qs[r.qi];
+  if (!optsShut(r, q, st) || st.gate || waitClock() < st.openTo) return;
+  st.open = true;
+  r.focus = 'opt';
+  renderQ();
+  sayLive(`보기 ${q.opts.length}개가 나왔어요`);
+}
+
+/** 📖 틀렸다 — 답이 든 대목을 밝게 · 새 글이면 그 대목을 읽을 만큼 지난 뒤 다시 고른다(벌·셈 없음) · 🔍 근거 먼저로 바뀌었으면 그쪽이 막으니 쉬지 않는다 */
+function lookBack(r, q, st) {
+  if (r.ls && !r.ls.text) return; // 🎧 듣고 푸는 중 — 글이 없다
+  st.look = st.evDone ? [] : stepsOf(r.steps, q.ev);
+  if (!r.slow || evFirstNow(q, st)) return;
+  st.lookMs = backMs(r.card, r.steps, q, st);
+  st.lookTo = waitClock() + st.lookMs;
+  setTimeout(() => {
+    if (ui.read !== r || r.qs[r.qi] !== st || st.answered) return;
+    const a = document.activeElement; // 그사이 다른 곳을 만지고 있으면 초점을 뺏지 않는다
+    if (!a || a === document.body || a.closest('.kor-qcol')) r.focus = 'answer';
+    renderQ();
+  }, st.lookMs + 30);
+}
+const lookLeft = (st) => Math.max(0, st.lookTo - waitClock());
+
+/** 틀린 뒤의 말 — 볼 곳 · 남은 때는 숫자 없이 줄어드는 막대 · 좁은 세로 화면은 글이 위로 지나가 있어 그 대목을 여기에도(css) */
+function lookEl(r, q, st, unit) {
+  const left = lookLeft(st);
+  const box = el('div', 'kor-look');
+  const where = st.look.length ? '밝은 대목을' : st.evDone ? `칠한 ${unit}을` : '글을';
+  box.appendChild(el('p', 'kor-look-say', `📖 ${where} 다시 읽고 골라 봐요.`));
+  if (left > 0) {
+    const bar = el('span', 'kor-ev-wait is-look');
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = el('i');
+    fill.style.animationDuration = `${left}ms`;
+    bar.appendChild(fill);
+    box.appendChild(bar);
+  }
+  const lines = st.look.length ? st.look.flatMap((i) => r.steps[i]) : st.evDone ? q.ev : [];
+  if (lines.length) {
+    const copy = el('div', 'kor-look-copy');
+    for (const n of lines) { const p = el('p', 'kor-look-line'); p.appendChild(el('span', 'kor-num', circled(n))); p.appendChild(document.createTextNode(lineText(r.card, n))); copy.appendChild(p); }
+    box.appendChild(copy);
+  }
+  return box;
+}
+
+/** 밝힌 대목이 글 상자(가로 화면 — 상자 안에서 따로 움직인다) 밖이면 상자만 움직여 데려온다 · 「다시 읽고 골라 봐요」 칸(세로 화면은 그 대목도)이 화면 아래면 보일 만큼만 */
+function bringLook(r, st) {
+  const say = document.querySelector('#korean-main .kor-look');
+  if (say) say.scrollIntoView({ block: 'nearest' });
+  if (!st.look.length) return;
+  const a = lineElOf(r.steps[st.look[0]][0]);
+  const lastStep = r.steps[st.look[st.look.length - 1]];
+  const z = lineElOf(lastStep[lastStep.length - 1]);
+  const box = a && a.closest('.kor-passage, .kor-classic');
+  if (!box || !z || box.scrollHeight <= box.clientHeight + 4) return;
+  const rc = box.getBoundingClientRect();
+  const top = a.getBoundingClientRect().top;
+  if (top < rc.top + 4 || z.getBoundingClientRect().bottom > rc.bottom - 4) box.scrollTop += top - rc.top - 24;
+}
+
+/** 화면에 다시 그린 뒤 다음에 누를 곳으로 초점(키보드) — 'opt' 남은 보기 · 'think' 생각했어요 · 'ev' 근거 줄 · 'next' 다음 단추 · 'head' 새 물음 · 'done' 끝 카드 */
 function moveFocus(col, where) {
   const pickEl = {
     opt: () => col.querySelector('.kor-opt:not(:disabled)'),
+    think: () => col.querySelector('.kor-think-btn'),
     ev: () => col.querySelector('.kor-ev-row:not(:disabled)'),
     next: () => col.querySelector('.kor-next'),
     head: () => col.querySelector('.kor-q-text'),
@@ -699,6 +885,7 @@ function renderQ() {
   if (!r || !col) return;
   col.textContent = '';
   for (const m of main.querySelectorAll('.kor-sent.is-mark, .kor-line.is-mark')) m.classList.remove('is-mark');
+  for (const m of main.querySelectorAll('.kor-sent.is-look, .kor-line.is-look')) m.classList.remove('is-look'); // 📖 밝힌 대목 (v494)
   const live = main.querySelector('.kor-live');
   const focusTo = r.focus;
   r.focus = '';
@@ -722,9 +909,10 @@ function renderQ() {
     return;
   }
   if (readFirst(r)) {
-    // 📖 글 먼저 (v260) — 물음은 글 끝의 [문제 보기]를 누른 뒤 (🎧 "다 들은 뒤"와 같은 꼴)
+    // 📖 글 먼저 (v260 · v494 두세 문장씩) — 물음은 글을 다 넘긴 뒤 (🎧 "다 들은 뒤"와 같은 꼴)
     const wait = el('div', 'kor-q kor-listen-wait kor-read-wait');
-    wait.appendChild(el('p', 'kor-q-text', `📖 글을 끝까지 읽고, 글 상자 맨 아래 [문제 보기]를 눌러요 — 물음 ${r.card.qs.length}개`));
+    wait.appendChild(el('p', 'kor-q-text', `📖 글을 천천히 넘겨 읽어요 — 다 읽으면 물음 ${r.card.qs.length}개가 나와요`));
+    wait.appendChild(el('p', 'kor-tnote', r.steps.length > 1 ? '글 아래 [다음]을 누르면 이어지는 글이 나와요. 앞에 읽은 글은 그대로 있어요.' : '다 읽으면 글 맨 아래 단추를 눌러요.'));
     const rule = catchRuleLine(r.starNow); // 🎯 다시 읽기 (v300)
     if (rule) wait.appendChild(el('p', 'kor-tnote kor-catch-rule', rule));
     col.appendChild(wait);
@@ -749,7 +937,10 @@ function renderQ() {
   // 🔍 근거부터 안내는 잠긴 보기 위에 — 좁은 세로 화면에서 눌리지 않는 보기만 먼저 보였다 (Codex 82차 #2) · 🔊 듣는 중 안내도 (v363)
   const above = said.cls === 'is-gate' || said.cls === 'is-say';
   if (above) card.appendChild(fb);
-  const locked = evFirst || st.sayOn; // 🔍 근거 먼저 · 🔊 찾은 근거를 읽는 동안(v363) 남은 보기는 흐리게(잠김)
+  const resting = !st.answered && lookLeft(st) > 0; // 📖 틀린 뒤 그 대목을 읽는 동안 (v494)
+  const locked = evFirst || st.sayOn || resting; // 🔍 근거 먼저 · 🔊 찾은 근거를 읽는 동안(v363) 남은 보기는 흐리게(잠김)
+  const shut = optsShut(r, q, st); // 💭 물음만 먼저 (v494) — 보기는 아직 그리지 않는다
+  if (!shut && !locked && st.seenAt < 0) st.seenAt = waitClock();
   const opts = el('div', `kor-opts${locked ? ' is-locked' : ''}`);
   st.order.forEach((k, pos) => {
     const o = q.opts[k];
@@ -764,11 +955,19 @@ function renderQ() {
     b.addEventListener('click', () => pick(k));
     opts.appendChild(b);
   });
-  card.appendChild(opts);
+  if (!shut) card.appendChild(opts);
+  else if (!st.gate) card.appendChild(thinkEl(r, q, st));
   if (!above) card.appendChild(fb);
   // 🔊 다시 듣기 (v363) — 답을 고르기 전에 근거를 찾았고 첫 읽기가 끝났다 · 읽기가 없는 기기엔 단추도 없다
   if (q.ev && st.evFirst && !st.answered && !st.sayOn && sayReady()) card.appendChild(sayAgainEl(r));
   let say = fb.textContent;
+  // 📖 틀린 뒤 — 밝힌 대목 · 다시 읽을 곳 (v494 · 🎧 듣고 푸는 중에는 글이 없어 지금처럼)
+  if (!st.answered && st.look.length) for (const n of st.look.flatMap((i) => r.steps[i])) { const m = lineElOf(n); if (m && !st.evDone) m.classList.add('is-look'); }
+  if (!st.answered && !evFirst && !st.sayOn && st.wrong.length > Math.max(0, st.wrongAtEv) && !(r.ls && !r.ls.text)) {
+    const lk = lookEl(r, q, st, unit);
+    card.appendChild(lk);
+    say = `${say} ${lk.querySelector('.kor-look-say').textContent}`;
+  }
   if (hint2Now(q, st)) {
     // 💡 근거가 없는 물음 — 두 번 틀리면 볼 곳을 짚는 둘째 힌트 (v258)
     const h2 = el('p', 'kor-fb kor-hint2', `💡 ${q.hint2}`);
@@ -817,7 +1016,7 @@ function renderQ() {
   }
   col.appendChild(card);
   if (live) live.textContent = say;
-  if (focusTo) moveFocus(col, focusTo === 'answer' ? (qDone ? 'next' : (st.answered || evFirst) ? 'ev' : 'opt') : focusTo);
+  if (focusTo) moveFocus(col, focusTo === 'answer' ? (qDone ? 'next' : (st.answered || evFirst) ? 'ev' : (locked || shut) ? 'head' : 'opt') : focusTo);
 }
 
 /**
@@ -950,6 +1149,7 @@ function pick(k) {
   const q = r.card.qs[r.qi];
   const st = r.qs[r.qi];
   if (st.answered || st.wrong.includes(k) || evFirstNow(q, st) || st.sayOn) return; // 🔍 근거 먼저 · 🔊 찾은 근거를 읽는 동안(v363)은 보기가 잠겼다
+  if (optsShut(r, q, st) || lookLeft(st) > 0 || waitClock() < st.seenAt + STEP.tap) return; // 💭 아직 안 열림 · 📖 그 대목을 읽는 동안 · 두 번 톡톡 (v494)
   stopEvSay(); // 🔊 다시 듣던 소리는 고르는 순간 그만 (v363 — 띵·힌트와 겹치지 않게)
   const o = q.opts[k];
   if (r.firstSec < 0) r.firstSec = r.sec; // ⏱️ 첫 답까지 (📤)
@@ -962,11 +1162,13 @@ function pick(k) {
     st.wrong.push(k);
     r.misses[o.type] = (r.misses[o.type] || 0) + 1; // 잘못 읽기 종류를 센다 — 다 읽을 때 한 번에 저장
     if (hint2Now(q, st)) st.hint2 = true; // 💡 둘째 힌트가 나왔다
+    lookBack(r, q, st); // 📖 (v494)
     try { sfx.wrong(); } catch { /* 소리는 없어도 */ }
   }
   korCheer(!o.ok, { subject: 'korean', visible: () => ui.read === r && koreanVisible(), busy: () => !!ui.catching || overlayOpen() || korRocketPending('korean') }); // 📣 (v327)
   r.focus = 'answer';
   renderQ();
+  if (!o.ok) bringLook(r, st);
   if (evFirstNow(q, st)) bringEvFirst(); // 🔍 방금 근거 먼저로 바뀌었다 — 초점이 간 근거 줄이 화면 밖일 수 있다 (Codex 69차 #2)
 }
 
@@ -1132,7 +1334,8 @@ export function readLog(r) {
     e: cnt((st) => st.evFirst && !st.gate), h: cnt((st) => st.hint2), // 🔍 근거 먼저 = 두 번 틀려서만(근거부터 물음은 v·w·k)
     p: cnt((st) => !!st.pair), // 🔍 두 줄로 좁힌 물음 (v300 — 근거부터·두 번 틀려 근거 먼저 모두 · 0도 적는다, Codex 106차)
     m: r.ls ? (r.ls.text ? 'text' : 'listen') : '',
-    ...(r.askAt >= 0 ? { q: r.askAt } : {}), // 📖 문제 보기까지 초 (v260 — 🎧는 없음)
+    ...(r.askAt >= 0 ? { q: r.askAt } : {}), // 📖 물음 보기까지 초 (v260 — 🎧는 글로 읽을 때만 v494)
+    ...(r.laps > 0 ? { l: r.laps, r: r.rush } : {}), // 📖 기다림을 지나 넘긴 조각 · 그 가운데 켜지자마자 누른 것 (v494 — 아직 별이 없는 글만)
     // 🔍 근거부터 (v273) — v 그 물음이 나온 뒤 근거 줄을 찾기까지 초 · w 그 전에 잘못 누른 줄 · k 찾은 뒤 첫 번에 맞혔나 ·
     // u 찾은 뒤 🔊 첫 읽기가 끝까지 들렸나(1) · 아니었나(0) — 읽기가 없는 기기는 적지 않는다 (v363)
     ...(gs ? { v: Math.max(0, gs.evAt - Math.max(0, gs.from)), w: gs.evWrong.length, k: gs.wrong.length ? 0 : 1, ...(gs.said === 0 || gs.said === 1 ? { u: gs.said } : {}) } : {}),

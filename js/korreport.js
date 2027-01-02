@@ -7,6 +7,7 @@
 // 📰 신문 기사(v428): 이 기기에 받아 둔 기사(news.js 사본)를 따로 받아 「📰 신문 기사」 절로 갈라 싣는다(별·처음 날·틀린 물음 —
 //   요약은 비공개 저장소로만 가니 기사 제목이 들어가도 된다) · 읽은 글·자주 틀린 물음 줄에는 📰 · 🖊️ 논술 절에 신문 주제 한 줄(nonsulNewsDay)
 import { TYPES, starsOf, missOf, qMissOf, readsOf, READS_MAX, validCards, EV_WAIT_MS, EV_PAIR_SEC, isNewsId, validNewsCards } from './korean.js';
+import { STEP, hurried, hurryRun } from './korstep.js'; // 📖 천천히 넘겨 읽기 (v494)
 import { deckStats, DECKS, DECK_ORDER, allWords, korPrizeReport, wordsOf } from './korwords.js';
 import { puzzleStats, KINDS as PUZZLE_KINDS, allPuzzles, puzzleSessions, oneSessions } from './korpuzzle.js';
 import { writesOf, cardWriteState } from './korwrite.js';
@@ -47,6 +48,7 @@ export function secText(sec) {
 /**
  * 📤 최근 7일 읽은 글 (순수, v258) — profile.korReads(korean.readsOf)에서 today를 넣은 7일 · 연 차례
  * cards = 제목을 찾을 카드(공개 + 📰 신문 — 신문 기사 줄은 앞에 📰, v428) ·
+ * 📖 넘겨 읽기(v494 — 적은 줄이 있을 때만 한 줄, 서두른 글이 STEP.run편 이어지면 한 줄 더) ·
  * 맨 위 한 줄은 모은 수(글 몇 번 · 한 편 평균 · 📖 문제 보기까지 평균(v260, 누른 줄만) · 첫 번에 맞힌 물음 · 오답 보기를 모두 고른 물음 · 근거 먼저 · 둘째 힌트 ·
  * 📍 근거부터(v273, 있는 줄만 — 찾기까지 평균 · 잘못 누른 줄 · 찾은 뒤 첫 번에)), 그 아래 READ_LINES줄까지(최근 것)
  * 기기에 저장된 최근 READS_MAX줄 안에서 센다 — 그보다 많이 읽은 주에는 앞의 것이 빠진다 (Codex 69차 #5)
@@ -55,7 +57,7 @@ export function readLines(reads, cards, today) {
   const title = new Map((Array.isArray(cards) ? cards : []).map((c) => [c.id, c.title]));
   const to = dayNumOf(today);
   const list = readsOf(reads).filter((x) => x.d <= to && x.d > to - 7);
-  const L = ['', `## 최근 7일 읽은 글 (v258부터 셈 — 끝까지 읽을 때마다 한 줄 · 기기에 저장된 최근 ${READS_MAX}줄 안에서 · 시간은 화면이 보이고 2분 안에 손을 댄 동안만 셈 — 오래 조용히 읽은 시간은 일부 빠질 수 있음 · 첫 답까지 = 글을 연 뒤 처음 보기를 고를 때까지 · 문제 보기까지 = 글을 연 뒤 📖 [문제 보기]를 누를 때까지(v260부터, 🎧 빼고) · 🔍 근거 먼저 = 틀린 보기를 두 번 고른 뒤 근거 줄부터 찾은 물음 · 📍 근거부터 = 별을 받을 수 있는 읽기(v273은 ★ 전의 글만 · v274부터 ★·★★·★★★ 받는 날, 🎧 빼고)에서 근거가 있는 첫 물음 하나는 보기를 고르기 전에 근거 줄부터 — 그 물음이 나온 뒤 찾기까지 · 잘못 누른 줄 · 찾은 뒤 첫 번에 맞혔나(그 물음도 "첫 번에 맞힌 물음"·"첫 답까지"에 든다) · 🔊 v363부터 답을 고르기 전에 근거를 찾으면(📍 근거부터·🔍 근거 먼저) 칠한 근거와 물음을 소리로 한 번 읽은 뒤 보기가 열림 — 🔊 들음 = 그 읽기가 끝까지 · 🔊 못 들음 = 소리가 안 났거나 중간에 멈춰 바로 열림 · 끝 알림이 없어 끝까지 읽었는지 확인하지 못한 기기도 못 들음(📍 근거부터 줄만 적음) · 그만큼 첫 답까지가 길어짐(찾기까지는 누른 때라 그대로) · 🔍 두 줄로 좁히기(v300) = 답을 고르기 전 근거 찾기(📍 근거부터·🔍 근거 먼저)에서 줄을 세 번 잘못 누르면 근거 줄과 그 옆 줄 둘만 남김(남길 옆 줄이 없으면 안 좁힘 · v406부터는 근거 찾기가 시작된 지 ${EV_PAIR_SEC}초가 지난 뒤에만 · 잘못 누르면 ${EV_WAIT_MS / 1000}초 동안 줄을 못 누름 · 한 번에 찾으면 🎯 칭찬 말 — 잘못 누른 줄·찾기까지를 v406 전후로 견주기) · 두 줄 = 그렇게 좁힌 물음 수(v300부터 적음 — 그 전 줄에는 없음) · 🎯 v300부터 ★★·★★★를 새로 받은 읽기는 첫 번에 맞힌 물음이 반 이상일 때만 🎯(별·💰는 그대로))`];
+  const L = ['', `## 최근 7일 읽은 글 (v258부터 셈 — 끝까지 읽을 때마다 한 줄 · 기기에 저장된 최근 ${READS_MAX}줄 안에서 · 시간은 화면이 보이고 2분 안에 손을 댄 동안만 셈 — 오래 조용히 읽은 시간은 일부 빠질 수 있음 · 첫 답까지 = 글을 연 뒤 처음 보기를 고를 때까지 · 문제 보기까지 = 글을 연 뒤 📖 [문제 보기]를 누를 때까지(v260부터, 🎧 빼고 — v494부터 단추 이름은 [물음 보기] · 🎧를 글로 읽은 줄에도 적음) · 📖 넘겨 읽기(v494부터) = 글이 두세 문장씩 나오고, 아직 별이 없는 글은 읽을 만큼(한글 1초 ${STEP.cps}자 — 한 조각 길어야 ${STEP.waitMax / 1000}초) 지나야 [다음]이 켜짐 · 다 읽으면 물음만 먼저 보이고 [생각했어요]를 눌러야 보기가 나옴 · 틀리면 답이 든 대목을 밝혀 주고 그만큼 읽은 뒤 다시 고름 — 그만큼 문제 보기까지·한 번 평균이 길어졌으니 v494 전과 시간을 견줄 때 생각하기 · 켜지자마자 = 단추가 켜지고 ${STEP.quick / 1000}초 안에 누른 조각(별이 없던 글만 적음) · 🔍 근거 먼저 = 틀린 보기를 두 번 고른 뒤 근거 줄부터 찾은 물음 · 📍 근거부터 = 별을 받을 수 있는 읽기(v273은 ★ 전의 글만 · v274부터 ★·★★·★★★ 받는 날, 🎧 빼고)에서 근거가 있는 첫 물음 하나는 보기를 고르기 전에 근거 줄부터 — 그 물음이 나온 뒤 찾기까지 · 잘못 누른 줄 · 찾은 뒤 첫 번에 맞혔나(그 물음도 "첫 번에 맞힌 물음"·"첫 답까지"에 든다) · 🔊 v363부터 답을 고르기 전에 근거를 찾으면(📍 근거부터·🔍 근거 먼저) 칠한 근거와 물음을 소리로 한 번 읽은 뒤 보기가 열림 — 🔊 들음 = 그 읽기가 끝까지 · 🔊 못 들음 = 소리가 안 났거나 중간에 멈춰 바로 열림 · 끝 알림이 없어 끝까지 읽었는지 확인하지 못한 기기도 못 들음(📍 근거부터 줄만 적음) · 그만큼 첫 답까지가 길어짐(찾기까지는 누른 때라 그대로) · 🔍 두 줄로 좁히기(v300) = 답을 고르기 전 근거 찾기(📍 근거부터·🔍 근거 먼저)에서 줄을 세 번 잘못 누르면 근거 줄과 그 옆 줄 둘만 남김(남길 옆 줄이 없으면 안 좁힘 · v406부터는 근거 찾기가 시작된 지 ${EV_PAIR_SEC}초가 지난 뒤에만 · 잘못 누르면 ${EV_WAIT_MS / 1000}초 동안 줄을 못 누름 · 한 번에 찾으면 🎯 칭찬 말 — 잘못 누른 줄·찾기까지를 v406 전후로 견주기) · 두 줄 = 그렇게 좁힌 물음 수(v300부터 적음 — 그 전 줄에는 없음) · 🎯 v300부터 ★★·★★★를 새로 받은 읽기는 첫 번에 맞힌 물음이 반 이상일 때만 🎯(별·💰는 그대로))`];
   if (!list.length) { L.push('(아직 기록 없음)'); return L; }
   const sum = (k) => list.reduce((n, x) => n + x[k], 0);
   const qs = sum('n');
@@ -71,13 +73,21 @@ export function readLines(reads, cards, today) {
     ` · 오답 보기를 모두 고른 물음 ${sum('x')} · 🔍 근거 먼저 ${sum('e')} · 💡 둘째 힌트 ${sum('h')}` +
     `${gated.length ? ` · 📍 근거부터 ${gated.length}번(찾기까지 평균 ${secText(gsum('v') / gated.length)} · 잘못 누른 줄 ${gsum('w')} · 찾은 뒤 첫 번에 ${gsum('k')}/${gated.length}${heard.length ? ` · 🔊 끝까지 들음 ${heard.reduce((n, x) => n + x.u, 0)}/${heard.length}` : ''})` : ''}` +
     `${paired.length ? ` · 🔍 두 줄로 좁힌 물음 ${paired.reduce((n, x) => n + x.p, 0)}(v300부터 읽은 ${paired.length}번에서)` : ''}`);
+  // 📖 넘겨 읽기 (v494) — 단추가 켜지자마자 누른 글이 이어졌으면 한 줄: 아이 화면에는 아무것도 없고, 아버님이 말로 물어보시게
+  const waited = list.filter((x) => x.l !== undefined);
+  if (waited.length) {
+    const lsum = (k) => waited.reduce((n, x) => n + x[k], 0);
+    L.push(`- 📖 넘겨 읽은 새 글 ${waited.length}번 · 켜지자마자 누른 조각 ${lsum('r')}/${lsum('l')} · 서두른 글(조각의 반보다 많이 켜지자마자) ${waited.filter(hurried).length}번`);
+    const run = hurryRun(waited);
+    if (run.length) L.push(`- ⚠️ 서두른 글이 ${run.length}편 이어졌어요 — ${run.map((x) => `${x.c}「${title.get(x.c) || '?'}」`).join(' · ')} · 아버님이 「이 글 무슨 얘기였어?」 하고 물어봐 주시면 좋아요`);
+  }
   const shown = list.slice(-READ_LINES);
   if (shown.length < list.length) L.push(`- (앞의 ${list.length - shown.length}줄은 줄였어요)`);
   for (const x of shown) {
     const how = x.m === 'listen' ? ' 🎧 들음' : x.m === 'text' ? ' 🎧→📄 글로 읽음' : '';
     const star = x.g ? `${'★'.repeat(x.g)} 새로` : '별 없이 다시';
     const gate = x.v !== undefined ? `📍 근거부터 찾기까지 ${secText(x.v)}${x.w ? `(잘못 누른 줄 ${x.w})` : ''}${x.u === 1 ? ' · 🔊 들음' : x.u === 0 ? ' · 🔊 못 들음' : ''}${x.k ? '' : ' · 찾은 뒤에도 틀림'}` : '';
-    const more = [x.x ? `오답 보기를 모두 고른 물음 ${x.x}` : '', x.e ? `🔍 근거 먼저 ${x.e}` : '', x.h ? `💡 둘째 힌트 ${x.h}` : '', gate, x.p ? `🔍 두 줄 ${x.p}` : ''].filter(Boolean);
+    const more = [x.x ? `오답 보기를 모두 고른 물음 ${x.x}` : '', x.e ? `🔍 근거 먼저 ${x.e}` : '', x.h ? `💡 둘째 힌트 ${x.h}` : '', gate, x.p ? `🔍 두 줄 ${x.p}` : '', x.l ? `📖 켜지자마자 ${x.r}/${x.l}` : ''].filter(Boolean);
     // 📰 받아 둔 기사에 없는 신문 카드는 「?」 대신 까닭을 (v428 — 사본을 못 읽은 기기 · 아직 못 받았거나 원고에서 빠진 기사)
     const name = title.get(x.c) || !isNewsId(x.c) ? `「${title.get(x.c) || '?'}」` : '(이 기기에 받아 둔 기사에 없어 제목 모름)';
     L.push(`- ${dayLabel(x.d)} ${isNewsId(x.c) ? '📰 ' : ''}${x.c} ${name}${how} ${star} · ${secText(x.s)} (${x.q !== undefined ? `문제 보기까지 ${secText(x.q)} · ` : ''}첫 답까지 ${secText(x.a)}) · 첫 번에 ${x.f}/${x.n}${more.length ? ` · ${more.join(' · ')}` : ''}`);

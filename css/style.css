@@ -4676,6 +4676,12 @@ span.bd-mart, span.bd-fart { display: flex; align-items: center; justify-content
 .kor-sent { border-radius: 4px; transition: background-color 0.25s; }
 .kor-num { color: var(--primary); font-weight: 800; margin-right: 3px; font-size: 0.95em; }
 .kor-sent.is-mark, .kor-line.is-mark { background: var(--kor-mark); }
+/* 📖 천천히 넘겨 읽기 (v494) — 아직 안 나온 줄 · 막 이어진 줄(어디부터인지) · 틀린 뒤 밝힌 대목 */
+.kor-passage .is-later, .kor-classic .is-later { display: none !important; } /* 줄마다 나뉘는 글(is-rows)의 display: block보다 세게 */
+.kor-sent, .kor-line { scroll-margin-top: var(--kor-top, 72px); }
+.kor-sent.is-new, .kor-line.is-new { animation: korNew 1.6s ease-out; }
+@keyframes korNew { from { background: #dcefff; } to { background: transparent; } }
+.kor-sent.is-look, .kor-line.is-look { background: #cfe8ff; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 /* 📍 지금 소리로 읽는 근거 줄 (v363) — 줄이 꺾여도 조각마다 테두리 */
 .kor-sent.is-say, .kor-line.is-say { box-shadow: 0 0 0 2px var(--primary); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .kor-classic { background: var(--kor-gold-bg); border: 2px solid var(--kor-gold-line); border-radius: 20px; padding: 16px 20px; display: grid; gap: 10px; }
@@ -5007,8 +5013,32 @@ button.kor-pline:focus-visible, .kor-pline-chip:focus-visible { outline: 3px sol
 .kor-listen-textnote { margin: 0 0 8px; font-size: 0.85rem; color: #1d4ed8; font-weight: 700; line-height: 1.5; word-break: keep-all; }
 .kor-listen-wait { border-style: dashed; }
 /* 📖 글 먼저 (v260) — 읽기 글은 글 상자 맨 끝 [문제 보기]를 누르면 물음이 나온다 */
-.kor-askgo { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border); display: grid; gap: 6px; }
+.kor-askgo { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border); display: grid; gap: 6px; scroll-margin-bottom: 14px; }
 .kor-askgo-note { margin: 0; font-size: 0.88rem; color: var(--muted); }
+.kor-askgo:not(.is-last) .kor-catch-rule { display: none; } /* 🎯 안내는 물음을 열기 바로 전에만 (v494) */
+/* ⏳ 읽을 만큼 지나야 켜지는 단추 (v494) — 남은 때는 숫자 없이 색이 차오른다 */
+.kor-wait-btn { position: relative; overflow: hidden; }
+.kor-wait-label { position: relative; }
+.kor-wait-fill { position: absolute; inset: 0; background: #c3cbfa; transform: scaleX(0); transform-origin: left; }
+.kor-wait-btn[aria-disabled="true"] { background: #e9ecfb; color: #3d4160; cursor: default; }
+.kor-wait-btn[aria-disabled="true"]:active { transform: none; }
+.kor-wait-fill.is-run { animation: korFill linear both; }
+@keyframes korFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* 💭 물음만 먼저 (v494) */
+.kor-think { display: grid; gap: 10px; }
+.kor-think-note { margin: 0; color: var(--primary-dark); font-weight: 700; line-height: 1.5; word-break: keep-all; }
+.kor-think-btn { min-height: 52px; font-size: 1.05rem; }
+.kor-think + .kor-fb:empty { display: none; } /* 물음만 있을 땐 빈 줄 없이 */
+/* 📖 틀린 뒤 다시 읽을 곳 (v494) — 글이 위로 지나간 좁은 화면에서만 그 대목을 물음 아래에도 */
+.kor-look { display: grid; gap: 8px; scroll-margin-bottom: 14px; background: #eaf5ff; border-radius: 10px; padding: 10px 12px; }
+.kor-look-say { margin: 0; font-weight: 700; color: #1e4e79; line-height: 1.5; word-break: keep-all; }
+.kor-ev-wait.is-look { margin-top: 0; }
+.kor-ev-wait.is-look i { background: #3b82c4; }
+.kor-look-copy { display: grid; gap: 4px; }
+.kor-look-line { margin: 0; line-height: 1.7; word-break: keep-all; }
+@media (min-width: 900px) { .kor-look-copy { display: none; } }
+@media (prefers-reduced-motion: reduce) { .kor-sent.is-new, .kor-line.is-new { animation: none; } }
+@media print { .kor-passage .is-later, .kor-classic .is-later { display: revert !important; } .kor-askgo, .kor-think { display: none; } }
 .kor-askgo-note.kor-catch-rule { color: var(--primary-dark); font-weight: 700; } /* 🎯 다시 읽기 안내 (v300) */
 .kor-slot.is-listen .kor-slot-kind { color: #1d4ed8; font-weight: 700; }
 .kor-script { margin-top: 10px; text-align: left; background: var(--kor-paper); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; }

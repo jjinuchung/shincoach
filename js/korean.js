@@ -22,7 +22,7 @@ export const TYPES = {
   //  · "글에서 알 수 있는/쓰여 있는/나와 있는/글에 따르면" 물음에만(KNOW_ASK), 한 편에 하나까지(KNOW_MAX) — checkCard
   know: { name: '아는 것으로 답하기', what: '사실로는 맞지만 글에 없는 것을 고름 — 글이 아니라 알고 있던 것으로 답함', hint: '알고 있는 게 맞아요! 그런데 이 글에 그 말이 있나요? 이 물음의 답은 글에서 찾아요.', hintL: '알고 있는 게 맞아요! 그런데 방금 들은 말에 그 내용이 있었나요? 들은 것에서 답을 찾아요.' },
   flip: { name: '거꾸로 읽기', what: '글과 반대로 읽음', hint: '글을 다시 읽어 보세요. 반대로 쓰여 있어요.', hintL: '다시 들어 보세요. 반대로 말했어요.' },
-  time: { name: '때 헷갈리기', what: '다른 때에 일어난 일을 끌어옴', hint: '그건 다른 때에 일어난 일이에요. 언제 일어났는지 보세요.', hintL: '그건 다른 때의 일이에요. 언제라고 했는지 다시 들어 보세요.' },
+  time: { name: '때 헷갈리기', what: '다른 때에 일어난 일을 끌어옴', hint: '그건 다른 때의 일이에요. 언제라고 쓰여 있는지 다시 보세요.', hintL: '그건 다른 때의 일이에요. 언제라고 했는지 다시 들어 보세요.' },
   link: { name: '엉뚱한 연결', what: '묻는 것과 상관없는 내용을 이어 붙임', hint: '그 내용은 이 물음과 이어지지 않아요.', hintL: '들은 내용이지만 이 물음과는 이어지지 않아요.' },
   literal: { name: '글자만 보기', what: '쓰인 낱말·문장만 보고 묻는 것에 답하지 않음', hint: '글에 쓰인 걸 그대로 골랐어요. 묻는 것에 대한 답이 되나요?', hintL: '들은 말을 그대로 골랐어요. 묻는 것에 대한 답이 되나요?' },
   detail: { name: '세부만 보기', what: '글 전체가 아니라 한 부분을 고름', hint: '글의 한 부분만 말하고 있어요. 글 전체가 하는 말은 무엇일까요?', hintL: '들은 내용의 한 부분만 말하고 있어요. 전체가 하는 말은 무엇일까요?' },
@@ -274,7 +274,7 @@ export function evFirstNow(q, st) {
 }
 
 // ── 🔍 별을 받는 읽기는 근거부터 (v273 처음 읽는 글 → v274 별을 받을 수 있는 읽기마다, 2026-10-16 아버님 "니 추천대로") ──
-// 📖 글 먼저(v260)는 물음을 [문제 보기] 뒤로 미룰 뿐이라, 보기를 읽고 고르는 길이 글에서 답을 찾는 길보다 빠르면 그쪽으로 기운다
+// 📖 글 먼저(v260 — v494부터 두세 문장씩 넘긴 뒤 [물음 보기])는 물음을 뒤로 미룰 뿐이라, 보기를 읽고 고르는 길이 글에서 답을 찾는 길보다 빠르면 그쪽으로 기운다
 // (읽기 문제의 흔한 함정) — 글을 읽고 답이 든 곳을 찾는 길을 한 번은 밟게:
 // 이번에 별(★·★★·★★★)을 받을 수 있는 읽기 글(🎧 듣기 글 · 별 없이 다시 읽는 날은 그대로)에서 근거가 있는 **첫 물음 하나만**
 // 보기를 고르기 전에 답이 든 줄을 먼저 누른다. v273은 ★ 전의 글만이었는데, 그러면 첫 별 뒤의 읽기(★★·★★★)가 모두 빠져 넓혔다.
@@ -347,7 +347,8 @@ export function evRange(ev, n, pad = EV_RANGE_PAD) {
 // 근거 먼저 · 둘째 힌트를 쓴 수 — 막히면 어떻게 하는지 아빠·Claude가 본다. 별과 같은 트랜잭션(korFinishRule)에서 적는다.
 // 저장 = profile.korReads [{ c 카드, t 연 시각(ms — 열쇠는 c@t), d 다 읽은 날 번호, s 읽은 초, a 첫 답까지 초, n 물음 수, f 첫 번에 맞힘,
 //   x 오답 보기를 모두 고른 물음(요약 말 — "끝까지 고른"은 끝까지 푼 물음으로 읽혔다, Codex 69차 #4), e 근거 먼저, h 둘째 힌트, g 이번에 받은 별(0 = 별 없이 다시 읽음), m '' 글 · 'listen' 🎧 들음 · 'text' 🎧 글로 읽음,
-//   q 📖 [문제 보기]를 누를 때까지 초(v260 글 먼저 — 그 전 줄과 🎧에는 없다),
+//   q 📖 [물음 보기]를 누를 때까지 초(v260 글 먼저 — 그 전 줄과 🎧에는 없다 · v494부터 🎧를 글로 읽은 줄에는 있다),
+//   l·r 📖 천천히 넘겨 읽기(v494 — 아직 별이 없는 글을 넘겨 읽은 줄에만): l 읽을 만큼 기다려 넘긴 조각 수 · r 그 가운데 단추가 켜지자마자(STEP.quick) 누른 수,
 //   v·w·k 🔍 근거부터 물음(v273 — 근거부터가 걸린 줄에만 있다 · v273은 ★ 전의 글만, v274부터 별을 받을 수 있는 읽기마다): v 그 물음이 나온 뒤 근거 줄을 찾을 때까지 초 · w 그 전에 잘못 누른 줄 수 ·
 //   k 찾은 뒤 첫 번에 맞혔나(1/0 — f에도 그 물음이 든다) · e는 "두 번 틀려 근거 먼저"만,
 //   y 🧠 아는 것으로 답하기(사실이지만 글에 없는 보기)를 고른 수(v287 📈 주간 흐름 — 그 전 줄에는 없다 · korMiss는 날짜 없는 합계뿐이라),
@@ -361,8 +362,10 @@ export const READS_MAX = 120;
 export const READ_SEC_MAX = 6 * 3600;
 /** 근거부터에서 잘못 누른 줄 수 상한 (글 줄 수보다 넉넉히, v273) */
 export const READ_W_MAX = 99;
-/** 뒤에 더한 칸 — 옛 앱을 거친 사본에는 없을 수 있다 (q v260 · v·w·k v273 · y v287 · p v300 · u v363) */
-const READ_OPT = ['q', 'v', 'w', 'k', 'y', 'p', 'u'];
+/** 넘긴 조각 수 상한 (korstep.STEP.max보다 넉넉히, v494) */
+export const READ_L_MAX = 20;
+/** 뒤에 더한 칸 — 옛 앱을 거친 사본에는 없을 수 있다 (q v260 · v·w·k v273 · y v287 · p v300 · u v363 · l·r v494) */
+const READ_OPT = ['q', 'v', 'w', 'k', 'y', 'p', 'u', 'l', 'r'];
 const READ_MODES = ['', 'listen', 'text'];
 const int = (v) => { const n = Math.floor(Number(v)); return Number.isSafeInteger(n) ? n : NaN; };
 const clampInt = (v, lo, hi) => { const n = int(v); return Number.isNaN(n) ? lo : Math.min(hi, Math.max(lo, n)); };
@@ -380,6 +383,7 @@ export function readOf(x) {
   const v = typeof x.v === 'number' ? int(x.v) : NaN;
   const y = typeof x.y === 'number' ? int(x.y) : NaN;
   const p = typeof x.p === 'number' ? int(x.p) : NaN;
+  const l = typeof x.l === 'number' ? Math.min(int(x.l), READ_L_MAX) : NaN;
   return {
     c: x.c, t, d, s, a: clampInt(x.a, 0, s), n,
     f: clampInt(x.f, 0, n), x: clampInt(x.x, 0, n), e: clampInt(x.e, 0, n), h: clampInt(x.h, 0, n),
@@ -391,6 +395,8 @@ export function readOf(x) {
     ...(y >= 0 ? { y: Math.min(y, READ_W_MAX) } : {}),
     // 🔍 두 줄로 좁힌 물음 수(v300) — 없거나 깨졌으면 뺀다(옛 줄과 같게) · 물음 수까지
     ...(p >= 0 ? { p: Math.min(p, n) } : {}),
+    // 📖 넘겨 읽기(v494) — 넘긴 조각이 있을 때만 둘 다 · 없거나 깨졌으면 뺀다(옛 줄과 같게) · 켜지자마자는 넘긴 수까지
+    ...(l > 0 ? { l, r: clampInt(x.r, 0, l) } : {}),
   };
 }
 /**
@@ -444,7 +450,7 @@ export function catchFirstOk(star, f, n) {
  * evMiss = 근거를 잘못 누른 수(잘못 읽기로는 안 세지만 🟩 "한 번에 다 맞힘"에는 든다) ·
  * opts.noStone = 🟩를 주지 않는다 — 🎧 듣기 카드를 글로 읽고 풀었다(별·💰·🎯는 같다, v245 아버님 "이대로 진행") ·
  * opts.qMiss = { 물음 id: 이번에 고른 틀린 보기 수 } — 이 카드의 물음만 korQMiss에 더한다(📤 국어 요약, v254) ·
- * opts.read = { t 연 시각, s 읽은 초, a 첫 답까지 초, n, f, x, e, h, m, q? 문제 보기까지 초, v·w·k? 근거부터, p 두 줄로 좁힌 물음 } — 읽은 기록 한 줄(📤, v258 · q v260 · v·w·k v273 · p v300). 카드·날·별은 여기서 채운다(트랜잭션 안의 now) ·
+ * opts.read = { t 연 시각, s 읽은 초, a 첫 답까지 초, n, f, x, e, h, m, q? 물음 보기까지 초, v·w·k? 근거부터, p 두 줄로 좁힌 물음, l·r? 넘긴 조각 } — 읽은 기록 한 줄(📤, v258 · q v260 · v·w·k v273 · p v300). 카드·날·별은 여기서 채운다(트랜잭션 안의 now) ·
  *   같은 열쇠(카드·연 시각)가 이미 있으면 더 적지 않는다 — [다시 저장하기]가 두 줄을 만들지 않게
  * why: 'unknown' 모르는 카드
  * @returns {{ok:boolean, why?:string, star?:number, coins?:number, stars?:number, wait?:string, next?:number, days?:number}}
