@@ -13,7 +13,7 @@ const voice = { video: false, tts: false, muted: false };
 globalThis.document.querySelectorAll = (q) => (q === 'video' ? [{ paused: !voice.video, ended: false, muted: voice.muted, volume: 1 }] : []);
 globalThis.window.speechSynthesis = { get speaking() { return voice.tts; }, pending: false };
 
-const { EV_SONGS } = await import('../js/evsongs.js');
+const { EV_SONGS, ROCKET_SONGS } = await import('../js/evsongs.js');
 const { EV, voiceNow, setBgmDeps, play, stop, bgmState, setBgmEnabled } = await import('../js/bgm.js');
 const rd = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r)); };
@@ -29,7 +29,7 @@ class FakeAudio {
 }
 setBgmDeps({
   audio: () => new FakeAudio(), caches: () => null, now: () => clock, rng: () => 0.4, url: () => 'blob:x', revoke: () => {},
-  fetch: async (u) => new Response(new Uint8Array(EV_SONGS.find((s) => u.endsWith(s.file)).bytes)),
+  fetch: async (u) => new Response(new Uint8Array([...EV_SONGS, ...ROCKET_SONGS].find((s) => u.endsWith(s.file)).bytes)),
   every: (f, ms) => { const t = { f, ms, at: clock + ms }; timers.add(t); return t; }, unevery: (t) => timers.delete(t),
 });
 const pass = (ms) => { for (let i = 0; i < ms; i += 20) { clock += 20; if (a && !a.paused) a.currentTime += 0.02; for (const t of [...timers]) if (timers.has(t) && clock >= t.at) { t.at = clock + t.ms; t.f(); } } };

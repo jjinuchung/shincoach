@@ -62,8 +62,9 @@ test('📘 아홉째·열째 묶음 스물넷 (v411): 연습 열여덟 + ✨ 명
   assert.deepEqual(at, [18, 18, 18, 18], '정답 자리 고르게');
   // Codex 215차 — 근거는 답을 직접 말하는 줄만(줄 하나만 눌러도 통과) · 물음을 좁힘 · 틀린 개념 풀이 뺌
   const ev = (qid) => card(qid.split('-')[0]).qs.find((x) => x.id === qid).ev;
-  assert.deepEqual(['K210-1', 'K211-1', 'K219-1', 'K223-1', 'K225-1', 'K214-3'].map(ev), [[6], [5], [5], [3], [8], [5, 9]]);
-  assert.match(card('K222').qs[2].q, /붕어빵을 만드는 일에 대해 깨달은 것/, 'K222-3 — 「새로 알게 된 것」이면 ④ 틀이 무겁다도 맞음');
+  assert.deepEqual(['K210-1', 'K211-1', 'K219-1', 'K223-1', 'K225-1', 'K214-3'].map(ev), [[4, 5], [5], [5], [3], [7, 8], [9]]);
+  assert.match(card('K222').qs[2].q, /체험을 마치며 「알게 되었다」고 쓴 것/, 'K222-3 — 「새로 알게 된 것」이면 ④ 틀이 무겁다도 맞음 (v493: 글에 그렇게 쓴 말은 ⑧뿐)');
+  assert.equal(card('K222').lines.filter((l) => /알게 되었다/.test(l)).length, 1);
   assert.ok(!JSON.stringify(card('K216').qs).includes('감각 표현'), 'K216-2 — 감각 표현을 「본 것을 그대로」로 풀지 않음');
   assert.ok(!/조용한 산울림/.test(JSON.stringify(card('K204').qs)), 'K204-3 — 아무도 못 들은 것 ≠ 조용함');
 });

@@ -1,6 +1,7 @@
 // 🎬 영화 감상문·내 영화관 화면 (v485) — 규칙은 film.js · 창 하나(#film)가 화면을 다 덮는다
 //   openFilm   — 영상을 연 채(player.js) : 초대 → 장면 고르기(그 영상 그대로) → 한 문장씩 쓰기 → 포스터 완성
 //   openCinema — 영상 목록(library.js)에서 : 다 쓴 포스터 모음 → 한 장 크게 · 고친 글 읽기
+// v493 (2027-01-01 아버님 「선택은 하지 않고 아이가 영상을 보고만 있어. 이건 막아야」): 장면 고르기에 재생이 없다 — 멈춘 그림만 넘긴다(소리도 없음)
 // 쓰던 글은 다음·뒤로·닫기·화면 꺼짐 때마다 저장(hooks.draft) — 언제 닫아도 쓴 데까지 남는다
 // 아이 글은 textContent로만 넣는다 · 남은 수·밀린 셈은 보이지 않는다
 import { FILM_QS, FILM_N, FILM_REWARD, lineWhy, posterOf, postersOf } from './film.js';
@@ -256,7 +257,7 @@ function wordBox(head, words) {
   return box;
 }
 
-// ───────────── 장면 고르기 — 열려 있는 그 영상을 넘기며 캔버스에 비춘다 ─────────────
+// ───────────── 장면 고르기 — 열려 있는 그 영상을 넘기며 멈춘 그림을 캔버스에 비춘다 (재생은 안 된다 · v493) ─────────────
 
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
@@ -265,7 +266,7 @@ function startPick(v, note) {
   const cv = v.cv;
   const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 0;
   const box = el('div', 'flm-pick');
-  let raf = 0; let want = null; let moving = 0; let again = 0; let ok = false;
+  let want = null; let moving = 0; let again = 0; let ok = false;
   const ready = () => vid.videoWidth > 0 && vid.readyState >= 2;
   const paint = () => {
     if (!ready()) return;
@@ -295,20 +296,15 @@ function startPick(v, note) {
     moving = setTimeout(land, 1500);
     vid.currentTime = v.time;
   };
-  const loop = () => { raf = requestAnimationFrame(loop); paint(); v.time = vid.currentTime; show(); };
   const pause = () => { if (!vid.paused) vid.pause(); };
-  const onPlay = () => { cancelAnimationFrame(raf); loop(); play.textContent = '⏸ 멈추기'; };
-  const onPause = () => { cancelAnimationFrame(raf); raf = 0; play.textContent = '▶ 보기'; paint(); };
   const step = (d) => () => { pause(); seek((want === null ? v.time : want) + d); };
-  const play = btn('', '▶ 보기', () => { if (vid.paused) Promise.resolve(vid.play()).catch(() => {}); else pause(); });
   bar.addEventListener('input', () => { pause(); seek(Number(bar.value)); });
   vid.addEventListener('seeked', land);
   vid.addEventListener('loadeddata', paint);
-  vid.addEventListener('play', onPlay);
-  vid.addEventListener('pause', onPause);
+  vid.addEventListener('play', pause); // 이어폰 단추·알림 줄의 ▶로 틀어도 바로 멈춘다
   const line = el('div', 'flm-bar');
   line.append(bar, lab);
-  box.append(line, row(btn('', '◀ 10초', step(-10)), btn('', '◀ 1초', step(-1)), play, btn('', '1초 ▶', step(1)), btn('', '10초 ▶', step(10))));
+  box.append(line, row(btn('', '◀ 10초', step(-10)), btn('', '◀ 1초', step(-1)), btn('', '1초 ▶', step(1)), btn('', '10초 ▶', step(10))));
   if (!dur) note.textContent = '장면을 못 불러왔어요. 영상 표지로 포스터를 만들어요.';
   v.pick = {
     box,
@@ -323,15 +319,14 @@ function startPick(v, note) {
     },
     stop: () => {
       pause();
-      cancelAnimationFrame(raf);
       clearTimeout(moving);
       clearTimeout(again);
       vid.removeEventListener('seeked', land);
       vid.removeEventListener('loadeddata', paint);
-      vid.removeEventListener('play', onPlay);
-      vid.removeEventListener('pause', onPause);
+      vid.removeEventListener('play', pause);
     },
   };
+  pause(); // 돌던 채로 들어와도 멈춘 그림부터
   if (dur) seek(v.time);
   return v.pick;
 }

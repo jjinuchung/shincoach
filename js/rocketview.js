@@ -9,12 +9,15 @@
 // ★ 구호·날아갈 때 대사는 한국판 표현을 진우·아버님께 확인받을 것 (MOTTO·BLAST — 틀리면 여기만 고치면 된다)
 // v379 (2026-11-01 진우 「처음 등장 대사가 너무 길어 늘 기다려야 해」 → 아버님 「skip 기능」): 등장하는 동안 「⏭ 건너뛰기」 단추 —
 //   누르면(하늘을 눌러도) 경보·구호·노리는 포켓몬 대사의 남은 기다림이 모두 바로 끝나고 문제로 · 노리는 포켓몬은 아래 글줄에 그대로 남는다
+// v493 (2027-01-01 아버님 「로켓단이 나타났을 때는 어떠한 배경음악도 나오지 않던데」): 🎵 경보부터 승패가 날 때까지 전투곡 — 네 과목이 이 화면을 함께 쓴다 ·
+//   승패가 나면 빠져 💥·✨ 소리가 들린다 · 국어·논술의 🌿 배경음은 이 창이 떠 있는 동안 쉰다(usage.OVERLAYS)
 import { sfx, vibrate as buzz, unlock } from './sfx.js';
 import { josa } from './catch.js';
 import { movesOf } from './battle.js';
 import { animUrl, ensureAnim } from './sprite.js';
 import { playFx, syncFx } from './battlefx.js'; // 🐸 기술 그림 (v306)
 import { ROCKET } from './rocket.js';
+import * as bgm from './bgm.js'; // 🎵 전투곡 (v493)
 
 /** 🎤 구호 — [누가, 말] (한국판, 확인 필요) */
 export const MOTTO = [
@@ -92,6 +95,7 @@ function build() {
       </div>
     </div>`;
   document.body.appendChild(root);
+  root.addEventListener('click', () => bgm.kick()); // 앱을 열자마자 이어 가는 배틀은 첫 탭까지 소리가 막혀 있다
   // 등장 장면은 하늘을 눌러도 건너뛴다 (아이가 매번 다 들을 필요는 없다 · v379부터 ⏭ 단추와 같은 일)
   root.querySelector('.rocket-sky').addEventListener('click', () => { unlock(); skipIntro(); });
 }
@@ -315,6 +319,7 @@ export async function openRocket(o) {
   let st = { asked: 0, right: 0, wrong: 0, outcome: null, ...(o.cur.st || {}) };
   paintScore(st);
   try {
+    bgm.play('rocket');
     // ① 경보 → ② 열기구가 내려옴 → ③ 구호 — 이 동안 「⏭ 건너뛰기」(v379 · 문제가 시작되면 clearPanel이 치운다)
     ui.intro = makeIntro();
     button('⏭ 건너뛰기', false, () => { unlock(); skipIntro(); }).classList.add('rocket-skip');
@@ -354,6 +359,7 @@ export async function openRocket(o) {
       if (correct) await attack(o.partner); else await armDown();
     }
     clearPanel();
+    bgm.stop(); // 승패가 났다 — 💥 쫓아냄·🕸 그물 소리가 들리게
     if (st.outcome === 'win') {
       await blastOff();
       msg(`🎉 로켓단을 쫓아냈어요! ⚡+${ROCKET.winXp} 💰+${ROCKET.winCoins}`);
@@ -396,6 +402,7 @@ export async function openRocket(o) {
   } finally {
     ui.open = false;
     ui.intro = null;
+    bgm.stop(); // 도중에 닫혀도(⏳ 잠금·나중에) 음악이 남지 않게
     if (ui.closeQuiz) { const f = ui.closeQuiz; ui.closeQuiz = null; f(); }
     root.hidden = true;
   }

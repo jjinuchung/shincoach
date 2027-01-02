@@ -194,6 +194,9 @@ test('🧷 잇기 — 창·목록·오프라인 파일 · 장면 찾는 동안 �
   assert.ok(pl.includes('state.filmAsked = filmReady();'), '열 때 이미 다 공부한 영상은 안 묻는다');
   assert.equal(pl.split('startFilm(true,').length, 4, '넘어갈 때 · 문장 끝 · 마지막 문장(lastFilm)');
   const view = src('js/filmview.js');
+  // v493 — 장면 고르기가 영화 보는 창이 되지 않게: 트는 길이 없고, 밖에서 틀어도 멈춘다 · 창이 닫히면 그 지킴이도 거둔다
+  assert.ok(!/\.play\(|▶ 보기|requestAnimationFrame/.test(view), '재생 없음');
+  assert.ok(view.includes("vid.addEventListener('play', pause);") && view.includes("vid.removeEventListener('play', pause);"));
   assert.ok(!/innerHTML/.test(view), '아이 글은 textContent로만');
   assert.ok(!/남은|밀린|아직 안 쓴/.test(view.replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')));
 });

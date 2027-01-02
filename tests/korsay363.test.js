@@ -62,7 +62,7 @@ test('🔊 읽을 차례 (evSayPlan, 순수): K1 근거부터 — 칠한 근거 
   assert.deepEqual(evSayPlan(k1, { ...q, q: '' }).map((p) => p.i), [2, 4], '물음 글이 비면 근거만');
 });
 
-test('🔊 원고 전체: 근거가 있는 물음마다 근거 줄(하나 이상)과 물음이 비지 않고 · 읽는 글에 번호 기호·낫표·화살표가 남지 않는다 · 근거부터 물음 거의 넷 중 셋은 근거가 둘 이상', () => {
+test('🔊 원고 전체: 근거가 있는 물음마다 근거 줄(하나 이상)과 물음이 비지 않고 · 읽는 글에 번호 기호·낫표·화살표가 남지 않는다 · 근거부터 물음 절반 넘게 근거가 둘 이상', () => {
   let all = 0;
   let gated = 0;
   let multi = 0;
@@ -83,7 +83,8 @@ test('🔊 원고 전체: 근거가 있는 물음마다 근거 줄(하나 이상
   }
   assert.ok(all >= 400, `근거 물음 ${all}`);
   assert.ok(gated >= 140, `근거부터 물음 ${gated}`);
-  assert.ok(multi / gated > 0.6, `근거가 둘 이상 ${multi}/${gated}`);
+  // v493 — 답의 조각도 없는 줄을 근거에서 빼서 조금 줄었다 (그런 줄을 눌러도 맞다고 하던 것)
+  assert.ok(multi / gated > 0.55, `근거가 둘 이상 ${multi}/${gated}`);
 });
 
 // 가짜 브라우저 음성 (korlisten.test.js와 같은 꼴) — 말마다 시작 → ms 뒤 끝 · cancel이면 지금 말에 interrupted · 'error' 시작 전 오류 · 'none' 음성 합성 없음 ·

@@ -9,10 +9,11 @@ const winL = {}; const docL = {}; // 신호는 처음 불러온 bgm.js 하나에
 globalThis.window = { addEventListener: (t, f) => { winL[t] = winL[t] || f; } };
 globalThis.document = { hidden: false, addEventListener: (t, f) => { docL[t] = docL[t] || f; } };
 
-const { EV_SONGS, EV_DIR, HALL_SONG } = await import('../js/evsongs.js');
+const { EV_SONGS, EV_DIR, HALL_SONG, ROCKET_SONGS } = await import('../js/evsongs.js');
 const bgm = await import('../js/bgm.js');
 const { EV, EV_CACHE, evState, evShuffle, evNext, evResume, setBgmDeps, play, stop, bgmState, setBgmEnabled, warmBgm } = bgm;
 const root = new URL('../', import.meta.url);
+const EVERY = [...EV_SONGS, ...ROCKET_SONGS]; // 뒤에서 받아 두는 곡 — 🚀 로켓단 전투곡도 (v493)
 const rd = (f) => readFileSync(new URL(f, root), 'utf8');
 const seeded = (a) => () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; };
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r)); };
@@ -28,7 +29,7 @@ test('목록 — 열 곡 · 파일이 적힌 크기 그대로 · 이름이 다 �
     s.marks.forEach((m, i) => assert.ok(i === 0 || m > s.marks[i - 1] + 2, s.key));
     assert.ok(s.marks.at(-1) < s.sec - 10, s.key);
   }
-  assert.deepEqual(readdirSync(new URL('audio/ev/', root)).filter((f) => f.endsWith('.m4a')).sort(), [...EV_SONGS, HALL_SONG].map((s) => s.file).sort());
+  assert.deepEqual(readdirSync(new URL('audio/ev/', root)).filter((f) => f.endsWith('.m4a')).sort(), [...EVERY, HALL_SONG].map((s) => s.file).sort());
   assert.equal(statSync(new URL(EV_DIR.slice(2) + HALL_SONG.file, root)).size, HALL_SONG.bytes, '🏆 명예의 전당 곡 (v490)');
   assert.ok(!EV_SONGS.some((s) => s.key === HALL_SONG.key), '섞어 트는 차례에는 안 든다');
   const lic = rd('audio/ev/LICENSE.md');
@@ -80,7 +81,7 @@ const opened = [];
 let urls = 0;
 setBgmDeps({
   audio: () => new FakeAudio(), caches: () => ({ open: async (n) => { opened.push(n); return box; } }), now: () => clock, rng: seeded(77),
-  fetch: async (u) => { net.push(u); if (!online) throw new Error('없음'); return new Response(new Uint8Array(EV_SONGS.find((s) => u.endsWith(s.file)).bytes)); },
+  fetch: async (u) => { net.push(u); if (!online) throw new Error('없음'); return new Response(new Uint8Array(EVERY.find((s) => u.endsWith(s.file)).bytes)); },
   url: () => `blob:${++urls}`, revoke: (u) => revoked.push(u), every: (f) => { const t = { f }; timers.add(t); return t; }, unevery: (t) => timers.delete(t),
 });
 const pass = (ms) => { for (let i = 0; i < ms; i += 40) { clock += 40; for (const t of [...timers]) t.f(); } };
@@ -93,8 +94,8 @@ test('창이 열리면 받아서 틀고 나머지도 받아 둠 · 닫으면 부
   const first = bgmState().cur;
   assert.equal(bgmState().playing, true);
   assert.equal(a().volume, EV.volume);
-  assert.equal(store.size, 10);
-  assert.equal(net.length, 10, '곡마다 한 번만 받음');
+  assert.equal(store.size, EVERY.length);
+  assert.equal(net.length, EVERY.length, '곡마다 한 번만 받음');
   assert.ok(opened.every((n) => n === EV_CACHE));
   a().currentTime = 10;
   stop();
@@ -104,7 +105,7 @@ test('창이 열리면 받아서 틀고 나머지도 받아 둠 · 닫으면 부
   const seen = [first];
   for (let i = 1; i < 10; i++) { pass(5000); play(); await settle(); seen.push(bgmState().cur); a().currentTime = 10; stop(); pass(600); }
   assert.equal(new Set(seen).size, 10);
-  assert.equal(net.length, 10, '받아 둔 것으로');
+  assert.equal(net.length, EVERY.length, '받아 둔 것으로');
   assert.equal(revoked.length, 9, '지난 곡은 메모리에서 뺌');
   pass(5000); play(); await settle();
   const again = EV_SONGS.find((s) => s.key === bgmState().cur);

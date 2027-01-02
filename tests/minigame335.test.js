@@ -563,7 +563,7 @@ test('🔗 잇기 — 게임 카드를 누른 손길 안에서 깨움 · 판이 
   assert.ok(pl.includes("import { setGameBgmEnabled } from './gamebgm.js';"));
   assert.equal((pl.match(/setGameBgmEnabled\(settings\.bgm\);/g) || []).length, 2, '설정을 읽을 때·저장할 때');
   assert.equal((pl.match(/setBgmEnabled\(settings\.bgm\);/g) || []).length, 2, '이벤트 음악도 저장하면 바로');
-  assert.match(read('index.html'), /🎵 이벤트 배경음악 <small>— 🧩 퍼즐·⚔️ 배틀·🎯 잡기·🎮 미니 게임에 깔려요/);
+  assert.match(read('index.html'), /🎵 이벤트 배경음악 <small>— 🧩 퍼즐·⚔️ 배틀·🎯 잡기·🚀 로켓단·🎮 미니 게임에 깔려요/);
   const sw = read('sw.js');
   assert.ok(sw.includes("'./js/gamesong.js',") && sw.includes("'./js/gamebgm.js',"));
   const ver = Number((/const CACHE_VERSION = 'v(\d+)';/.exec(sw) || [])[1]);

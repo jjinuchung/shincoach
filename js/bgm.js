@@ -1,4 +1,7 @@
-// 🎵 이벤트 음악 — 🧩 퍼즐 · ⚔️ 배틀 · 🎯 잡기 · 🔤 짝 맞추기 창이 열릴 때 깔린다.
+// 🎵 이벤트 음악 — 🧩 퍼즐 · ⚔️ 배틀 · 🎯 잡기 · 🔤 짝 맞추기 · 🚀 로켓단 창이 열릴 때 깔린다.
+//
+// v493 (2027-01-01 아버님 「로켓단이 나타났을 때는 어떠한 배경음악도 나오지 않던데 … 긴박한 전투의 음악 같은」): 🚀 로켓단 화면은 처음부터 음악이 없었다 →
+//   전투곡을 따로 묶어(ROCKET_SONGS) play('rocket') — 차례·이어 듣기도 따로 기억 · 못 받았으면(인터넷 없음) 받아 둔 열 곡에서
 //
 // v487 (2026-12-31): 네모파 합성 곡 하나(「비프음 같고 늘 똑같다」)를 **새로 쓴 열 곡**으로 — 실제 악기 소리로 연주한 파일(evsongs.js · audio/ev/).
 //   진짜 포켓몬 음악은 저작물이라 공개 저장소에 둘 수 없어, 곡은 모두 이 앱을 위해 새로 썼다.
@@ -18,7 +21,7 @@
 //   끝 신호를 놓쳐도 스스로 다시 시작하도록 지킴이를 둔다 (v70·v80에서 배운 것 —
 //   전역 상태는 꼬여도 혼자 풀려야 한다. 안 그러면 아이가 앱을 껐다 켜야 한다).
 
-import { EV_SONGS, EV_DIR, HALL_SONG } from './evsongs.js';
+import { EV_SONGS, EV_DIR, HALL_SONG, ROCKET_SONGS } from './evsongs.js';
 import { VOICE, voiceNow } from './voicehold.js'; // 🔊 섬·주방 음악과 같은 규칙 (v491)
 export { voiceNow };
 
@@ -39,26 +42,30 @@ export const EV = {
   warmAfter: 20000,     // 앱을 켜고 이만큼 뒤에 곡을 받기 시작 (켜는 동안 느려지지 않게)
 };
 export const EV_CACHE = 'shinmusic-ev'; // ★ 'shincoach-'로 시작하면 새 판이 올 때 sw.js가 지운다
-const KEY = 'shincoach.evMusic';
+/** 창마다 쓰는 곡 묶음 — ev 섞어 트는 열 곡 · rocket 🚀 로켓단 전투곡 (v493) · key = 차례를 적어 두는 이름 · 곡 이름표(key)는 두 묶음을 통틀어 겹치지 않게 */
+const POOLS = { ev: { songs: EV_SONGS, key: 'shincoach.evMusic' }, rocket: { songs: ROCKET_SONGS, key: 'shincoach.rocketMusic' } };
+const ALL = [...ROCKET_SONGS, ...EV_SONGS]; // 받아 두는 차례 — 열 곡을 이미 받은 기기는 로켓단 곡부터
 
-const byKey = (k) => EV_SONGS.find((s) => s.key === k) || null;
+const byKey = (k) => ALL.find((s) => s.key === k) || null;
+const poolOf = (k) => (POOLS.rocket.songs.some((s) => s.key === k) ? POOLS.rocket : POOLS.ev);
 
 // ── 순수 ──
 
-/** 저장한 차례 고쳐 읽기 → { bag: [남은 곡], last: 마지막에 튼 곡, at: { 곡: 다음에 시작할 초 } } */
-export function evState(raw) {
+/** 저장한 차례 고쳐 읽기 → { bag: [남은 곡], last: 마지막에 튼 곡, at: { 곡: 다음에 시작할 초 } } · songs = 그 묶음의 곡(v493) */
+export function evState(raw, songs = EV_SONGS) {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const at = {};
-  for (const s of EV_SONGS) {
+  const mine = (k) => songs.some((s) => s.key === k);
+  for (const s of songs) {
     const v = o.at && Object.prototype.hasOwnProperty.call(o.at, s.key) ? o.at[s.key] : 0;
     if (s.marks.includes(v) && v > 0) at[s.key] = v;
   }
-  return { bag: [...new Set(Array.isArray(o.bag) ? o.bag : [])].filter(byKey), last: byKey(o.last) ? o.last : '', at };
+  return { bag: [...new Set(Array.isArray(o.bag) ? o.bag : [])].filter(mine), last: mine(o.last) ? o.last : '', at };
 }
 
-/** 열 곡 섞기 — last가 맨 앞에 오지 않게 */
-export function evShuffle(last, rng = Math.random) {
-  const a = EV_SONGS.map((s) => s.key);
+/** 묶음의 곡 섞기 — last가 맨 앞에 오지 않게 */
+export function evShuffle(last, rng = Math.random, songs = EV_SONGS) {
+  const a = songs.map((s) => s.key);
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.min(i, Math.floor(rng() * (i + 1)));
     [a[i], a[j]] = [a[j], a[i]];
@@ -71,12 +78,13 @@ export function evShuffle(last, rng = Math.random) {
  * 다음 곡 고르기 → { key, state } · have = 이 기기에 받아 둔 곡(없으면 아무 곡이나 — 그 자리에서 받는다)
  * 받아 둔 곡이 남은 차례에 없으면 새로 섞어 받아 둔 곡으로 (방금 튼 곡은 다른 곡이 있으면 피한다)
  */
-export function evNext(state, have, rng = Math.random) {
-  const ok = (k) => !have.size || have.has(k);
+export function evNext(state, have, rng = Math.random, songs = EV_SONGS) {
+  const some = songs.some((s) => have.has(s.key));
+  const ok = (k) => !some || have.has(k);
   let bag = state.bag.slice();
   let key = bag.find((k) => ok(k) && k !== state.last);
   if (!key) {
-    bag = evShuffle(state.last, rng);
+    bag = evShuffle(state.last, rng, songs);
     key = bag.find((k) => ok(k) && k !== state.last) || bag.find(ok) || bag[0];
   }
   return { key, state: { ...state, bag: bag.filter((k) => k !== key), last: key } };
@@ -116,6 +124,7 @@ let watch = null;         // 창이 열린 동안 말소리를 보는 타이머
 let el = null;            // <audio> 하나
 let src = '';             // 지금 걸린 곡의 blob 주소
 let cur = '';             // 지금 걸린 곡
+let pool = POOLS.ev;      // 지금 창이 쓰는 곡 묶음 (v493)
 let turn = 0;             // 부를 때마다 오르는 번호 — 늦게 온 받기·재생이 새 일을 덮지 않게
 let fade = null;
 let broken = 0;           // 이번 창에서 이어서 못 읽은 곡 수
@@ -124,11 +133,11 @@ let warming = null;
 let warmTimer = null;
 const have = new Set();   // 이 기기에 받아 둔 곡
 
-function load() {
-  try { return evState(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return evState(null); }
+function load(p = poolOf(cur)) {
+  try { return evState(JSON.parse(localStorage.getItem(p.key) || 'null'), p.songs); } catch { return evState(null, p.songs); }
 }
-function save(s) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 저장 못 해도 음악은 나온다 */ }
+function save(s, p = poolOf(cur)) {
+  try { localStorage.setItem(p.key, JSON.stringify(s)); } catch { /* 저장 못 해도 음악은 나온다 */ }
 }
 
 /** 지금 상태 (시험·진단용) */
@@ -152,18 +161,18 @@ function scan() {
         const c = deps.caches();
         if (!c) return;
         const names = new Set((await (await c.open(EV_CACHE)).keys()).map((r) => String(r.url).split('/').pop()));
-        for (const s of EV_SONGS) if (names.has(s.file)) have.add(s.key);
+        for (const s of ALL) if (names.has(s.file)) have.add(s.key);
       } catch { /* 저장소를 못 쓰는 창 — 그 자리에서 받는다 */ }
     })();
   }
   return scanned;
 }
 
-/** 받아 둔 곡으로 적기 — 섞어 트는 열 곡만 (🏆 명예의 전당 곡이 차례에 끼지 않게 · v490) */
+/** 받아 둔 곡으로 적기 — 두 묶음의 곡만 (🏆 명예의 전당 곡이 차례에 끼지 않게 · v490) */
 const mark = (song) => { if (byKey(song.key)) have.add(song.key); };
 
-/** 곡 하나 꺼내기 — 받아 둔 것이 있으면 그것 · 없으면 받아서 둔다 → Blob 또는 null */
-async function blobOf(song) {
+/** 곡 하나 꺼내기 — 받아 둔 것이 있으면 그것 · 없으면 받아서 둔다(net = false면 안 받는다) → Blob 또는 null */
+async function blobOf(song, net = true) {
   const u = EV_DIR + song.file;
   let box = null;
   try { const c = deps.caches(); box = c ? await c.open(EV_CACHE) : null; } catch { box = null; }
@@ -173,6 +182,7 @@ async function blobOf(song) {
       if (hit) { const b = await hit.blob(); if (b.size === song.bytes) { mark(song); return b; } await box.delete(u); have.delete(song.key); } // 반쯤 받은 파일은 버리고 다시
     } catch { /* 아래에서 받는다 */ }
   }
+  if (!net) return null;
   try {
     const res = await deps.fetch(u);
     if (!res || !res.ok) return null;
@@ -188,16 +198,16 @@ export function hallBlob() {
   return enabled ? blobOf(HALL_SONG) : Promise.resolve(null);
 }
 
-/** 열 곡을 뒤에서 하나씩 받아 둔다 · 목록에 없는 옛 파일은 지운다 — 못 받은 곡은 다음에 창이 열리거나 앱을 켤 때 다시 */
+/** 두 묶음의 곡을 뒤에서 하나씩 받아 둔다 · 목록에 없는 옛 파일은 지운다 — 못 받은 곡은 다음에 창이 열리거나 앱을 켤 때 다시 */
 export function warmBgm() {
   if (warming || !enabled || !deps.caches()) return warming || Promise.resolve();
   warming = (async () => {
     try {
       await scan();
       const box = await deps.caches().open(EV_CACHE);
-      const names = new Set([...EV_SONGS, HALL_SONG].map((s) => s.file));
+      const names = new Set([...ALL, HALL_SONG].map((s) => s.file));
       for (const r of await box.keys()) if (!names.has(String(r.url).split('/').pop())) await box.delete(r);
-      for (const s of EV_SONGS) {
+      for (const s of ALL) {
         if (!enabled) break;
         if (!have.has(s.key) && !(await blobOf(s))) break; // 인터넷이 없으면 그만 (다음에 다시)
       }
@@ -272,16 +282,23 @@ async function startNext() {
   const id = ++turn;
   await scan();
   const live = () => id === turn && wanted && enabled && !micHold && !voiceHold && !hidden(); // 받는 사이 창이 닫히거나 화면이 꺼지면 그만
-  let pick = null; let song = null; let b = null;
-  // 못 꺼낸 곡은 have에서 빠진다 → 받아 둔 다른 곡으로 · 받아 둔 곡이 없는데 받기도 안 되면(인터넷 없음) 그만
-  for (let i = 0; i < EV_SONGS.length && !b && live(); i++) {
-    pick = evNext(load(), have, deps.rng);
-    song = byKey(pick.key);
-    b = await blobOf(song);
-    if (!b) { have.delete(song.key); if (!have.size) break; }
-  }
+  let pick = null; let song = null; let b = null; let p = pool;
+  // 받아 둔 곡이 먼저다: 이 묶음 → (🚀 전투곡이 없으면) 열 곡 → 그것도 없을 때만 받아서 튼다 — 느린 인터넷에서 받기를 기다리느라 내내 조용하지 않게(Codex 379·380)
+  // 깨진 파일은 have에서 빠진다 → 받아 둔 다른 곡으로 · 못 받은 곡은 아래 warmBgm이 뒤에서 · 받기도 안 되면(인터넷 없음) 그만
+  const tries = async (net) => {
+    for (let i = 0; i < p.songs.length && !b && live(); i++) {
+      pick = evNext(load(p), have, deps.rng, p.songs);
+      song = byKey(pick.key);
+      b = await blobOf(song, net);
+      if (!b) { have.delete(song.key); if (!p.songs.some((s) => have.has(s.key))) break; }
+    }
+  };
+  const got = (o) => o.songs.some((s) => have.has(s.key));
+  if (got(p)) await tries(false);
+  if (!b && p !== POOLS.ev && got(POOLS.ev)) { p = POOLS.ev; await tries(false); }
+  if (!b) { p = pool; await tries(true); }
   if (!b || !live()) return;
-  save(pick.state); // 정말 트는 곡만 차례에서 뺀다
+  save(pick.state, p); // 정말 트는 곡만 차례에서 뺀다
   const a = ensureEl();
   endFade();
   a.pause();
@@ -296,11 +313,16 @@ async function startNext() {
 }
 
 /**
- * 이벤트가 열릴 때 부른다 — 부를 때마다 다른 곡.
+ * 이벤트가 열릴 때 부른다 — 부를 때마다 다른 곡 · name = 곡 묶음(없으면 열 곡 · 'rocket' 🚀 로켓단 전투곡)
  * 사용자 터치 안에서(또는 한 번이라도 만진 뒤에) 불려야 소리가 난다(모바일 정책)
  */
-export function play() {
+export function play(name = 'ev') {
   const was = wanted;
+  const p = POOLS[name] || POOLS.ev;
+  if (p !== pool) {
+    if (was) { halt(0); cur = ''; } // 다른 창의 음악이 나오던 중이면 그 자리를 적고 바꾼다
+    pool = p;
+  }
   wanted = true;
   if (!was) broken = 0;
   if (watch === null) watch = deps.every(look, EV.voiceLook);
@@ -308,6 +330,11 @@ export function play() {
   if (!enabled || micHold || voiceHold || hidden()) return; // 풀리면 back()이 튼다
   if (was && cur && el && !el.paused) return; // 이미 나오는 중
   startNext();
+}
+
+/** 아직 화면을 안 만져 막혔던 곡을 다시 (v493 — 앱을 열자마자 이어 가는 🚀 로켓단 배틀: 첫 탭에서) · 나오는 중이면 아무 일도 안 한다 */
+export function kick() {
+  if (wanted && cur && el && el.paused) back();
 }
 
 /** 이벤트가 끝날 때 — 끊긴 곳을 기억해 두고 빠진다 */

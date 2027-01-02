@@ -23,6 +23,10 @@ export const PRIVATE_FILES = ['essay/fixes.json', 'math/replies.json', 'korean/r
 export function isNewsPath(p) {
   return /(^|\/)news\//.test(String(p).replace(/\\/g, '/'));
 }
+/** 📰 나중에 뺀 글 (v493) — 차례(NEWS_ORDER)에는 남아 있고 앱은 건너뛴다 → 네 파일에 없어도 된다 · 차례에서 지우면 뒤 글이 하루씩 당겨져 그대로 둔다 */
+export const NEWS_GONE = ['K756'];
+/** 📰 하루 두 편 차례 밖의 글 (v493) — 문제집 글 · 묶음에 없는 글은 앱이 늘 보여 준다(kordrip lockedIds) */
+export const NEWS_FREE = ['K901', 'K902', 'K903', 'K904', 'K905'];
 /** 📰 기사 원고를 둘 만한 공개 저장소 폴더 자리 — 빈 폴더는 git 목록에 안 나오니 따로 본다 */
 export const PUBLIC_NEWS_DIRS = ['news', 'coach/news', 'coach/korean/news'];
 /**
@@ -38,8 +42,8 @@ export function publicNewsHits(files, exists = existsSync) {
 /**
  * 📰 신문 기사 원고 검사 (v428) — { 경로: 원고 배열 } (NEWS_PATHS 중 받은 것만) → 틀린 곳 글 목록
  *   줄마다 카드 checkNewsCard · 주제 checkNewsTopic(앱 news.newsOf와 같은 검사 — 앱은 깨진 줄·주제를 조용히 빼고 📥에 ⚠️만) ·
- *   앞 파일과 겹친 id(NEWS_PATHS 차례 — 앱은 앞 파일 것을 쓴다) · NEWS_ORDER에 없는 카드(앱이 열지 않는다) ·
- *   넷이 다 있으면 NEWS_ORDER의 기사가 모두 있는지 (한 파일만 고쳐 올릴 때는 빠진 것을 묻지 않는다)
+ *   앞 파일과 겹친 id(NEWS_PATHS 차례 — 앱은 앞 파일 것을 쓴다) · NEWS_ORDER에도 NEWS_FREE에도 없는 카드(하루 두 편 차례를 안 지키고 처음부터 늘 보인다) ·
+ *   넷이 다 있으면 NEWS_ORDER의 기사가 NEWS_GONE 말고 모두 있는지 (한 파일만 고쳐 올릴 때는 빠진 것을 묻지 않는다)
  * @param {Object<string, Array>} files @param {(rel:string) => string} [nameOf] 글에 쓸 파일 이름
  */
 export function newsProblems(files, nameOf = (rel) => rel) {
@@ -55,7 +59,7 @@ export function newsProblems(files, nameOf = (rel) => rel) {
       const errs = checkNewsCard(row.card, ids);
       for (const m of errs) errors.push(`내용 오류: ${at}: ${m}`);
       if (errs.length) return;
-      if (!order.has(row.card.id)) errors.push(`내용 오류: ${at}: ${row.card.id}는 kordrip NEWS_ORDER에 없어 앱이 열지 않아요`);
+      if (!order.has(row.card.id) && !NEWS_FREE.includes(row.card.id)) errors.push(`내용 오류: ${at}: ${row.card.id}는 kordrip NEWS_ORDER에 없어 처음부터 늘 보여요 — 일부러면 NEWS_FREE에 적기`);
       if (row.topic !== undefined) for (const m of checkNewsTopic(row.topic, row.card)) errors.push(`내용 오류: ${at}: 주제 ${m}`);
     });
   }
@@ -64,7 +68,7 @@ export function newsProblems(files, nameOf = (rel) => rel) {
   for (const [rel, n] of Object.entries(all.bad)) if (n && !errors.some((m) => m.includes(`${nameOf(rel)}[`))) errors.push(`내용 오류: ${nameOf(rel)}: 앱이 받지 않는 줄 ${n}`);
   if (NEWS_PATHS.every((rel) => files && Array.isArray(files[rel]))) {
     const have = new Set(all.cards.map((c) => c.id));
-    const lost = NEWS_ORDER.filter((id) => !have.has(id));
+    const lost = NEWS_ORDER.filter((id) => !have.has(id) && !NEWS_GONE.includes(id));
     if (lost.length) errors.push(`내용 오류: news/: NEWS_ORDER의 기사 ${lost.length}편이 네 파일에 없어요 — ${lost.join(' ')}`);
   }
   return errors;

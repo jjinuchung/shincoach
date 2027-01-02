@@ -16,7 +16,7 @@ import { NEWS_ORDER } from '../js/kordrip.js';
 import { NEWS_PATHS } from '../js/news.js';
 import { PRIVATE_MAX_BYTES } from '../js/upload.js';
 import { korReportText, korReportFromRaw, readLines, newsLines, newsNonsulLines } from '../js/korreport.js';
-import { checkPrivateDir, newsProblems, isNewsPath, publicNewsHits, PUBLIC_NEWS_DIRS } from '../tools/privcheck.mjs';
+import { checkPrivateDir, newsProblems, isNewsPath, publicNewsHits, PUBLIC_NEWS_DIRS, NEWS_GONE, NEWS_FREE } from '../tools/privcheck.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const R = (n) => JSON.parse(read(`coach/korean/${n}.json`));
@@ -209,8 +209,10 @@ test('🔒 privcheck — news/n1~n4.json 중 있는 것을 앱과 같은 검사�
     assert.equal(e.length, 1, e.join('\n'));
     assert.ok(e[0].includes('news/n2.json[0]') && e[0].includes('id가 겹쳐요'), '앞 파일(n1)과 겹친 id — 앱은 앞 파일 것을 쓴다');
     e = errs([row(787)]);
-    assert.ok(e.length === 1 && e[0].includes('K787는 kordrip NEWS_ORDER에 없어'), '아버님이 뺀 기사(K787)는 앱이 열지 않는다');
+    assert.ok(e.length === 1 && e[0].includes('K787는 kordrip NEWS_ORDER에 없어'), '뺀 기사(K787)가 다시 들어오면 알린다');
     assert.ok(errs([row(900)])[0].includes('NEWS_ORDER에 없어'));
+    assert.deepEqual(errs([row(901), row(905)]), [], '차례 밖 문제집 글(NEWS_FREE · v493)은 늘 보이는 글 — 괜찮다');
+    assert.ok(errs([row(906)])[0].includes('NEWS_ORDER에 없어'));
     e = errs([{ card: card(792, { extra: { qs: card(792).qs.slice(0, 4) } }) }, row(793, { topic: { id: 'N794' } }), { card: card(795), topic: topic(795), note: '메모' }, 'x']);
     assert.ok(e.some((m) => m.includes('[0]') && m.includes('물음은 정확히 5개')), e.join('\n'));
     assert.ok(e.some((m) => m.includes('[1]') && m.includes('주제 ')), '깨진 주제(번호가 카드와 다름)');
@@ -237,6 +239,12 @@ test('🔒 privcheck newsProblems — 넷이 다 있으면 NEWS_ORDER의 기사�
   assert.equal(e.length, 1);
   assert.ok(e[0].includes('NEWS_ORDER의 기사 2편이 네 파일에 없어요') && e[0].includes('K748 K761'), e[0]);
   assert.deepEqual(newsProblems({ 'news/n4.json': short['news/n4.json'] }), [], '한 파일만이면 빠진 것은 안 묻는다');
+  // v493 — 나중에 뺀 글은 차례에 남아 있어도 없는 것을 묻지 않는다 · 다른 글이 빠지면 그대로 알린다
+  const cut = (...ids) => Object.fromEntries(Object.entries(files).map(([p, l]) => [p, l.filter((x) => !ids.includes(x.card.id))]));
+  assert.ok(NEWS_GONE.every((id) => NEWS_ORDER.includes(id)) && NEWS_FREE.every((id) => !NEWS_ORDER.includes(id)));
+  assert.deepEqual(newsProblems(cut(...NEWS_GONE)), []);
+  const e2 = newsProblems(cut(...NEWS_GONE, 'K757'));
+  assert.ok(e2.length === 1 && e2[0].includes('기사 1편이 네 파일에 없어요 — K757'), e2.join());
   assert.deepEqual(newsProblems({}), []);
   assert.deepEqual(newsProblems(null), []);
 });
