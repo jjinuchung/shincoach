@@ -23,7 +23,7 @@ test('🛑 꺼짐 기록 — 사용 기록이 아는 창은 모두 이름이 있
   const ids = OVERLAY_KO.map(([id]) => id);
   assert.equal(new Set(ids).size, ids.length);
   for (const o of OVERLAYS) for (const id of o.ids) assert.ok(ids.includes(id), id);
-  for (const [a, b] of [['kitchen', 'house'], ['fridge', 'house'], ['lk-dex', 'lk-lake'], ['lk-gear', 'lk-lake'], ['aq-tank', 'lk-lake']]) assert.ok(ids.indexOf(a) < ids.indexOf(b), `${a} < ${b}`);
+  for (const [a, b] of [['kitchen', 'house'], ['fridge', 'house'], ['lk-dex', 'lk-lake'], ['yd-yard', 'lk-lake'], ['lk-gear', 'lk-lake'], ['aq-tank', 'lk-lake']]) assert.ok(ids.indexOf(a) < ids.indexOf(b), `${a} < ${b}`);
   const all = readdirText();
   for (const id of ids) assert.ok(all.includes(`id="${id}"`) || all.includes(`.id = '${id}'`) || all.includes(`id: '${id}'`) || id === 'pn-arrive', `${id} 진짜 있는 창`);
   const line = (view, over) => crashLine(crashOf({ sid: 'a', at: Date.now(), vis: 1, view, over }));
@@ -43,5 +43,5 @@ test('📊 이번 주 카드는 영어 기록이라고 밝힌다', () => {
   assert.doesNotMatch(st, /'학습 시간'\)/);
 });
 function readdirText() {
-  return ['index.html', 'js/cookview.js', 'js/fridgeview.js', 'js/bdayview.js', 'js/hallview.js', 'js/fishview.js', 'js/aquaview.js', 'js/journeyview.js', 'js/moveview.js', 'js/isleview.js', 'js/gameview.js', 'js/rocketview.js', 'js/pianoview.js'].map(src).join('\n');
+  return ['index.html', 'js/cookview.js', 'js/fridgeview.js', 'js/bdayview.js', 'js/hallview.js', 'js/fishview.js', 'js/yardview.js', 'js/aquaview.js', 'js/journeyview.js', 'js/moveview.js', 'js/isleview.js', 'js/gameview.js', 'js/rocketview.js', 'js/pianoview.js'].map(src).join('\n');
 }

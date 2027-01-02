@@ -77,6 +77,22 @@ export const LOOKS = {
   daemuneo: { form: 'octo', arm: 0.66, c: ['#5e221e', '#9c4438', '#f0d2c6', '#7c2e26'], wrinkle: '#3e1410' },
   gabojing: { form: 'cuttle', c: ['#54463a', '#8e7a66', '#efe6da', '#b8a48a'], stripe: '#2e241c' },
   changkkol: { form: 'squid', c: ['#94503e', '#d29a88', '#f6e6e0', '#e6b4a4'], dots: '#6e2418' },
+  // 🛳️ 섬 둘레 바다 (v498) — 자리돔(등지느러미 끝 밑 흰 점 · 가슴지느러미 뿌리 검푸른 점) · 용치놀래기(몸을 따라 난 짙은 띠) · 쏨뱅이(붉은 갈색에 밝은 얼룩) ·
+  //   벵에돔(검푸른 몸 · 둥근 머리) · 삼치(옆구리 검푸른 점 줄 · 토막지느러미) · 돌돔(굵은 세로줄 일곱 · 부리 입)
+  jaridom: { depth: 0.44, peak: 0.38, head: 'round', tail: 'fork', tk: 0.85, dorsal: [0.26, 0.86, 0.36, 'spiny'], anal: [0.6, 0.84, 0.4, 'soft'], mouth: 'small', eye: [0.13, 0.2, 0.038], c: ['#4f4434', '#8d7b5c', '#c9bb98', '#5e513c'], pat: ['scales', 'dot:#26324a:0.25,-0.18,0.13', 'dot:#f6f3e8:0.86,0.42,0.1'] },
+  yongchi: { depth: 0.24, peak: 0.42, head: 'point', tail: 'round', tk: 0.72, dorsal: [0.24, 0.94, 0.32, 'soft'], anal: [0.5, 0.92, 0.3, 'soft'], mouth: 'small', eye: [0.14, 0.24, 0.024], c: ['#5f7a4a', '#c9b06a', '#f2e6c4', '#c99a5c'], pat: ['lines:#7c3f34:0.55:3', 'stripe:#3d3a2c:0.7', 'speck:#a5542f:22'] },
+  ssombaengi: { depth: 0.33, peak: 0.34, head: 'round', tail: 'round', tk: 0.8, dorsal: [0.22, 0.88, 0.5, 'spiny'], anal: [0.62, 0.8, 0.42, 'soft'], mouth: 'big', eye: [0.13, 0.3, 0.04], c: ['#6e2f24', '#a95a40', '#eccdb6', '#8f4634'], pat: ['mottle:#4a1c16', 'blotch:#5c231a:2', 'pale:#f3dcc2:26'] },
+  bengedom: { depth: 0.42, peak: 0.4, head: 'round', tail: 'notch', tk: 0.9, dorsal: [0.28, 0.88, 0.34, 'spiny'], anal: [0.62, 0.84, 0.4, 'soft'], mouth: 'small', eye: [0.13, 0.22, 0.034], c: ['#232f38', '#4a5b62', '#8c9a9b', '#2c3a42'], pat: ['scales', 'speck:#1a242b:34'] },
+  samchi: { depth: 0.17, peak: 0.42, head: 'point', tail: 'fork', tk: 1.35, finlets: 7, dorsal: [0.24, 0.52, 0.5, 'spiny'], dorsal2: [0.56, 0.68, 0.55, 'soft'], anal: [0.6, 0.72, 0.5, 'soft'], mouth: 'big', eye: [0.1, 0.12, 0.02], c: ['#3d5f78', '#aebfca', '#f1f5f6', '#5c7486'], pat: ['spots:#4a6478:4'] },
+  doldom: { depth: 0.46, peak: 0.36, head: 'round', tail: 'notch', tk: 0.85, beak: true, dorsal: [0.26, 0.88, 0.38, 'spiny'], anal: [0.62, 0.84, 0.42, 'soft'], mouth: 'small', eye: [0.14, 0.24, 0.034], c: ['#7d8a90', '#c3ccce', '#edf0ef', '#3a4248'], pat: ['wbars:#1d2226:0.86:7'] },
+  // 🚢 먼 큰 바다 (v498) — 날치(날개 같은 가슴지느러미 wing · 아래쪽이 긴 꼬리) · 가다랑어(배에 가로로 난 줄) · 만새기(높은 이마 · 머리부터 꼬리까지 등지느러미) ·
+  //   개복치(form mola — 꼬리지느러미 없이 키 같은 끝) · 황새치(칼 주둥이 bill) · 참다랑어(통통한 몸 · 노란 토막지느러미 · 초승달 꼬리)
+  nalchi: { depth: 0.18, peak: 0.4, head: 'round', tail: 'fork', tk: 1.25, wing: 0.52, low: true, dorsal: [0.7, 0.86, 0.5, 'soft'], anal: [0.74, 0.88, 0.42, 'soft'], mouth: 'up', eye: [0.1, 0.18, 0.034], c: ['#1f4a80', '#8fb4cf', '#f4f8fa', '#7fa3c4'], pat: [] },
+  gadarang: { depth: 0.27, peak: 0.42, head: 'point', tail: 'fork', tk: 1.3, finlets: 7, dorsal: [0.3, 0.52, 0.46, 'spiny'], dorsal2: [0.58, 0.68, 0.42, 'soft'], anal: [0.62, 0.72, 0.4, 'soft'], mouth: 'big', eye: [0.1, 0.14, 0.024], c: ['#23345e', '#8e9db6', '#eef1f4', '#3b4c72'], pat: ['belly:#2a3350:5'] },
+  mansaegi: { depth: 0.25, peak: 0.16, head: 'round', tail: 'fork', tk: 1.3, brow: true, dorsal: [0.07, 0.96, 0.6, 'mane'], anal: [0.5, 0.96, 0.26, 'low'], mouth: 'big', eye: [0.1, 0.06, 0.02], c: ['#157a86', '#8cc152', '#f4e27a', '#1d6f9a'], pat: ['speck:#1d5fa0:46'] },
+  gaebokchi: { form: 'mola', c: ['#5d6c78', '#a3b0b8', '#e6ebec', '#4c5a66'] },
+  hwangsaechi: { depth: 0.2, peak: 0.32, head: 'point', tail: 'fork', tk: 1.6, bill: 0.27, dorsal: [0.17, 0.36, 1.9, 'sail'], anal: [0.62, 0.74, 0.6, 'soft'], mouth: 'big', eye: [0.1, 0.1, 0.028], c: ['#2b3442', '#6f7f90', '#e2e7ea', '#36414f'], pat: [] },
+  chamdarang: { depth: 0.31, peak: 0.4, head: 'point', tail: 'fork', tk: 1.35, finlets: 8, finletC: '#f2c230', dorsal: [0.3, 0.5, 0.4, 'spiny'], dorsal2: [0.55, 0.65, 0.5, 'soft'], anal: [0.6, 0.7, 0.48, 'soft'], mouth: 'big', eye: [0.1, 0.12, 0.02], c: ['#14284c', '#6f86a6', '#eef2f5', '#22375c'], pat: ['sheen:#a9c4e4'] },
 };
 
 // ───────────── 물고기 ─────────────
@@ -106,7 +122,8 @@ function body(lk, L) {
   const headK = lk.head === 'point' ? 0.3 : lk.head === 'flat' ? 0.45 : 0.72;
   const p = new Path2D();
   p.moveTo(x0, sy);
-  p.bezierCurveTo(x0 + Lb * 0.03, sy - hd * headK, x0 + Lb * Math.max(0.06, pk - 0.2), -hd, x0 + Lb * pk, -hd);
+  if (lk.brow) p.bezierCurveTo(x0 - Lb * 0.012, sy - hd * 0.75, x0 + Lb * 0.02, -hd, x0 + Lb * pk, -hd); // 만새기 — 곧추선 이마 (v498)
+  else p.bezierCurveTo(x0 + Lb * 0.03, sy - hd * headK, x0 + Lb * Math.max(0.06, pk - 0.2), -hd, x0 + Lb * pk, -hd);
   p.bezierCurveTo(x0 + Lb * (pk + 0.26), -hd, x0 + Lb * 0.86, -ped * 1.35, x0 + Lb, -ped);
   p.lineTo(x0 + Lb, ped);
   const bp = lk.head === 'flat' ? 0.4 : 0.46;
@@ -147,6 +164,15 @@ function finPath(lk, b, spec, top) {
   } else if (kind === 'spine') {
     p.lineTo(xa + (xz - xa) * 0.15, ya + s * H);
     p.quadraticCurveTo(xz, ya + s * H * 0.6, xz, yz);
+  } else if (kind === 'sail') {
+    // 황새치 — 앞이 높이 솟고 뒤로 휜 지느러미 (v498)
+    p.quadraticCurveTo(xa + (xz - xa) * 0.25, ya + s * H * 0.9, xa + (xz - xa) * 0.72, ya + s * H);
+    p.quadraticCurveTo(xa + (xz - xa) * 0.5, ya + s * H * 0.35, xz, yz);
+  } else if (kind === 'mane') {
+    // 만새기 — 이마에서 높고 꼬리로 갈수록 낮아지는 긴 지느러미 (v498)
+    p.quadraticCurveTo(xa + (xz - xa) * 0.05, ya + s * H * 0.9, xa + (xz - xa) * 0.22, ya + s * H * 1.15);
+    p.quadraticCurveTo(xa + (xz - xa) * 0.6, lerp(ya, yz, 0.5) + s * H * 0.95, xz, yz + s * H * 0.3);
+    p.lineTo(xz, yz);
   } else if (kind === 'low') {
     p.quadraticCurveTo(xa + (xz - xa) * 0.1, ya + s * H, xa + (xz - xa) * 0.3, lerp(ya, yz, 0.3) + s * H);
     p.lineTo(xz - (xz - xa) * 0.05, yz + s * H * 0.9);
@@ -170,8 +196,9 @@ function tailPath(lk, b, L) {
     const notch = lk.tail === 'notch' ? 0.82 : 0.5;
     p.quadraticCurveTo(Lt * 0.5, -H * 0.55, Lt, -H);
     p.quadraticCurveTo(Lt * (notch + 0.1), -H * 0.3, Lt * notch, 0);
-    p.quadraticCurveTo(Lt * (notch + 0.1), H * 0.3, Lt, H);
-    p.quadraticCurveTo(Lt * 0.5, H * 0.55, 0, b.ped);
+    const lo = lk.low ? 1.45 : 1; // 날치는 꼬리지느러미 아래쪽이 길다 (v498)
+    p.quadraticCurveTo(Lt * (notch + 0.1), H * 0.3 * lo, Lt * (lk.low ? 1.1 : 1), H * lo);
+    p.quadraticCurveTo(Lt * 0.5, H * 0.55 * lo, 0, b.ped);
   }
   p.closePath();
   return p;
@@ -303,6 +330,51 @@ function patterns(ctx, lk, b, key, detail) {
         const h = hd * (0.06 + 0.05 * f);
         ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x, y - h); ctx.lineTo(x + w, y); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill(); ctx.stroke();
       }
+    } else if (kind === 'dot') {
+      // 정해진 자리의 점 하나 (v498 — 자리돔) — 'dot:색:앞뒤 자리,위쪽 높이,크기'
+      const [f, y, r] = String(a1).split(',').map(Number);
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(x0 + Lb * f, -hd * y, hd * r, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'lines' || kind === 'belly') {
+      // 몸을 따라 난 가는 줄 (v498) — lines 용치놀래기(등 쪽) · belly 가다랑어(배 쪽)
+      const n = Number(kind === 'lines' ? a2 : a1) || 4;
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = kind === 'lines' ? Number(a1) || 0.5 : 0.8;
+      ctx.lineWidth = Math.max(0.7, hd * (kind === 'lines' ? 0.07 : 0.06));
+      for (let i = 0; i < n; i++) {
+        const y = kind === 'lines' ? -hd * (0.72 - i * 0.24) : hd * (0.16 + i * 0.16);
+        const bend = kind === 'lines' ? -hd * 0.14 : hd * 0.1;
+        ctx.beginPath(); ctx.moveTo(x0 + Lb * (kind === 'lines' ? 0.14 : 0.27), y * 0.8); ctx.quadraticCurveTo(x0 + Lb * 0.5, y + bend, x0 + Lb * 0.95, y * 0.28); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    } else if (kind === 'pale') {
+      // 밝은 점 흩뿌림 (v498 — 쏨뱅이)
+      const n = Number(a1) || 20;
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.5;
+      for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.ellipse(lerp(x0 + Lb * 0.1, x0 + Lb * 0.96, rnd()), lerp(-hd * 0.8, hd * 0.5, rnd()), hd * lerp(0.05, 0.11, rnd()), hd * lerp(0.04, 0.08, rnd()), 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    } else if (kind === 'spots') {
+      // 옆구리를 따라 줄지은 점 (v498 — 삼치)
+      const n = Number(a1) || 3;
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.72;
+      for (let row = 0; row < n; row++) for (let i = 0; i < 15; i++) {
+        const f = 0.2 + (i + (row & 1 ? 0.5 : 0)) * 0.052;
+        ctx.beginPath(); ctx.ellipse(x0 + Lb * f, hd * (-0.42 + row * 0.26) * (1 - f * 0.55), hd * 0.1, hd * 0.075, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (kind === 'wbars') {
+      // 등에서 배로 내려오는 굵은 줄 (v498 — 돌돔)
+      const n = Number(a2) || 7;
+      ctx.fillStyle = col;
+      ctx.globalAlpha = Number(a1) || 0.8;
+      for (let i = 0; i < n; i++) {
+        const x = x0 + Lb * (0.13 + i * 0.128);
+        const w = Lb * 0.033;
+        ctx.beginPath(); ctx.moveTo(x - w, -hd); ctx.quadraticCurveTo(x - w * 1.5, 0, x - w * 0.7, hd); ctx.lineTo(x + w * 0.5, hd); ctx.quadraticCurveTo(x + w * 0.8, 0, x + w, -hd); ctx.closePath(); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     } else if (kind === 'mottle') {
       ctx.fillStyle = col;
       ctx.globalAlpha = 0.35;
@@ -695,6 +767,86 @@ function drawSquid(ctx, lk, L, opts) {
   }
   if (detail) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(ex - er * 0.3, ey - er * 0.35, er * 0.2, 0, Math.PI * 2); ctx.fill(); }
 }
+/** 개복치 (v498) — 둥근 몸 · 위아래로 높이 솟은 지느러미 · 꼬리지느러미 대신 물결 모양의 짧은 키 · L = 몸길이 */
+function drawMola(ctx, lk, L, opts) {
+  const x0 = -L / 2;
+  const H = L * 0.33; // 몸 높이 반
+  const wag = Number(opts.wag) || 0;
+  const bodyP = new Path2D();
+  bodyP.moveTo(x0, L * 0.01);
+  bodyP.bezierCurveTo(x0 + L * 0.04, -H * 0.62, x0 + L * 0.28, -H, x0 + L * 0.56, -H * 0.98);
+  bodyP.bezierCurveTo(x0 + L * 0.74, -H * 0.95, x0 + L * 0.84, -H * 0.82, x0 + L * 0.87, -H * 0.66);
+  bodyP.lineTo(x0 + L * 0.87, H * 0.66);
+  bodyP.bezierCurveTo(x0 + L * 0.84, H * 0.84, x0 + L * 0.74, H * 0.97, x0 + L * 0.56, H);
+  bodyP.bezierCurveTo(x0 + L * 0.28, H * 1.02, x0 + L * 0.04, H * 0.66, x0, L * 0.01);
+  bodyP.closePath();
+  const fin = (top) => {
+    const k = top ? -1 : 1;
+    const p = new Path2D();
+    p.moveTo(x0 + L * 0.64, k * H * 0.86);
+    p.quadraticCurveTo(x0 + L * 0.7, k * H * 1.7, x0 + L * (0.82 + wag * 0.12), k * H * 2.02);
+    p.quadraticCurveTo(x0 + L * (0.9 + wag * 0.08), k * H * 1.5, x0 + L * 0.87, k * H * 0.6);
+    p.closePath();
+    return p;
+  };
+  const rud = new Path2D(); // 키 같은 끝
+  rud.moveTo(x0 + L * 0.855, -H * 0.72);
+  for (let i = 0; i <= 6; i++) rud.quadraticCurveTo(x0 + L * (i % 2 ? 0.99 : 1.01) + wag * L * 0.05, -H * 0.72 + H * 1.44 * ((i + 0.5) / 7), x0 + L * 0.965 + wag * L * 0.04, -H * 0.72 + H * 1.44 * ((i + 1) / 7));
+  rud.lineTo(x0 + L * 0.855, H * 0.72);
+  rud.closePath();
+  if (opts.shadow) { ctx.fillStyle = opts.shadow; for (const p of [fin(true), fin(false), rud, bodyP]) ctx.fill(p); return; }
+  const detail = L >= 70 && !opts.lite;
+  ctx.fillStyle = lk.c[3];
+  ctx.fill(fin(true)); ctx.fill(fin(false));
+  ctx.fillStyle = lk.c[0];
+  ctx.fill(rud);
+  const g = ctx.createLinearGradient(0, -H, 0, H);
+  g.addColorStop(0, lk.c[0]); g.addColorStop(0.42, lk.c[1]); g.addColorStop(0.8, lk.c[2]); g.addColorStop(1, lk.c[2]);
+  ctx.fillStyle = g;
+  ctx.fill(bodyP);
+  if (detail) {
+    ctx.save(); ctx.clip(bodyP);
+    const rnd = seeded(77);
+    ctx.fillStyle = 'rgba(240,246,248,.35)';
+    for (let i = 0; i < 34; i++) { ctx.beginPath(); ctx.ellipse(lerp(x0 + L * 0.1, x0 + L * 0.85, rnd()), lerp(-H * 0.9, H * 0.5, rnd()), L * lerp(0.008, 0.026, rnd()), L * lerp(0.006, 0.016, rnd()), rnd() * 3, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  // 가슴지느러미 · 아가미 · 눈 · 작은 입
+  ctx.fillStyle = lk.c[3];
+  ctx.beginPath(); ctx.ellipse(x0 + L * 0.35, L * 0.03, L * 0.05, L * 0.034, 0.3 + wag, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,38,46,.45)'; ctx.lineWidth = Math.max(0.8, L * 0.008);
+  ctx.beginPath(); ctx.arc(x0 + L * 0.24, L * 0.03, L * 0.022, -1.4, 1.4); ctx.stroke();
+  const ex = x0 + L * 0.135; const ey = -L * 0.055; const er = Math.max(1.4, L * 0.026);
+  ctx.fillStyle = '#dfe4e2'; ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#12161a'; ctx.beginPath(); ctx.arc(ex, ey, er * 0.66, 0, Math.PI * 2); ctx.fill();
+  if (detail) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(ex - er * 0.25, ey - er * 0.28, er * 0.22, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = '#3b444c'; ctx.beginPath(); ctx.ellipse(x0 + L * 0.012, L * 0.012, L * 0.012, L * 0.018, 0, 0, Math.PI * 2); ctx.fill();
+}
+/** 토막지느러미 (v498 — 삼치·가다랑어·참다랑어) — 둘째 등지느러미·뒷지느러미 뒤에서 꼬리자루까지 작은 세모 줄 */
+function finlets(ctx, lk, b) {
+  const n = lk.finlets;
+  ctx.fillStyle = lk.finletC || lk.c[3];
+  for (const top of [true, false]) for (let i = 0; i < n; i++) {
+    const f = lerp(top ? 0.7 : 0.74, 0.97, i / (n - 1));
+    const x = b.x0 + b.Lb * f;
+    const y = edgeY(lk, b, f, top) * 0.95;
+    const k = top ? -1 : 1;
+    const w = b.Lb * 0.016;
+    ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x + w * 1.5, y + k * b.hd * 0.15); ctx.lineTo(x + w, y); ctx.closePath(); ctx.fill();
+  }
+}
+/** 날치의 날개 같은 가슴지느러미 (v498) — far = 몸 뒤쪽 날개(옅게) */
+function wingFin(ctx, lk, b, L, wag, far) {
+  const len = L * lk.wing;
+  ctx.save();
+  ctx.translate(b.x0 + b.Lb * 0.24, -b.hd * (far ? 0.35 : 0.05));
+  ctx.rotate((far ? -0.62 : -0.36) + wag * 0.3);
+  ctx.fillStyle = far ? 'rgba(96,136,172,.6)' : 'rgba(150,188,214,.85)';
+  ctx.beginPath(); ctx.moveTo(0, -L * 0.012); ctx.quadraticCurveTo(len * 0.5, -L * 0.07, len, -L * 0.02); ctx.quadraticCurveTo(len * 0.86, L * 0.06, len * 0.55, L * 0.085); ctx.quadraticCurveTo(len * 0.2, L * 0.06, 0, L * 0.02); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,60,100,.4)'; ctx.lineWidth = Math.max(0.6, L * 0.004);
+  for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len * (0.96 - i * 0.12), L * (-0.01 + i * 0.021)); ctx.stroke(); }
+  ctx.restore();
+}
 /** ⚓ 출항 장면의 작은 낚싯배 (v386) — 오른쪽을 보고 · (x, y) = 물에 닿는 뱃머리 아래 · s 배율(1 = 길이 약 150) · 낚싯배 장면(boatBank)과 같은 색 */
 export function drawBoat(ctx, x, y, s = 1) {
   ctx.save();
@@ -764,7 +916,17 @@ export function drawFish(ctx, key, x, y, L, opts = {}) {
   if (lk.tail === 'ribbon') { drawRibbon(ctx, lk, L, opts); ctx.restore(); return; }
   if (lk.form === 'octo') { drawOcto(ctx, lk, L, opts); ctx.restore(); return; }
   if (lk.form === 'cuttle' || lk.form === 'squid') { drawSquid(ctx, lk, L, opts); ctx.restore(); return; }
+  if (lk.form === 'mola') { drawMola(ctx, lk, L, opts); ctx.restore(); return; }
   const detail = L >= 70 && !opts.shadow && !opts.lite; // opts.lite = 느린 기기(무늬를 줄임 · v386 Codex 189차)
+  // 황새치 — 칼 주둥이까지가 전체 길이 (v498): 몸은 그만큼 짧게 그려 뒤로 물린다
+  const bill = Number(lk.bill) || 0;
+  if (bill) {
+    const at = -L / 2;
+    ctx.fillStyle = opts.shadow || lk.c[0];
+    ctx.beginPath(); ctx.moveTo(at, L * 0.004); ctx.lineTo(at + L * (bill + 0.05), -L * 0.016); ctx.lineTo(at + L * (bill + 0.05), L * 0.016); ctx.closePath(); ctx.fill();
+    ctx.translate((L * bill) / 2, 0);
+    L *= 1 - bill;
+  }
   const b = body(lk, L);
   const wag = Number(opts.wag) || 0;
   const tail = tailPath(lk, b, L);
@@ -772,9 +934,12 @@ export function drawFish(ctx, key, x, y, L, opts = {}) {
     ctx.fillStyle = opts.shadow;
     ctx.fill(b.p);
     ctx.save(); ctx.translate(b.x0 + b.Lb - 1, 0); ctx.rotate(wag); ctx.fill(tail); ctx.restore();
+    if (bill && lk.dorsal) ctx.fill(finPath(lk, b, lk.dorsal, true)); // 황새치는 높은 등지느러미까지 그림자에 (v498)
+    if (lk.wing) { ctx.save(); ctx.translate(b.x0 + b.Lb * 0.24, 0); ctx.rotate(-0.4); ctx.beginPath(); ctx.ellipse(L * lk.wing * 0.5, 0, L * lk.wing * 0.5, L * 0.045, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     ctx.restore();
     return;
   }
+  if (lk.wing) wingFin(ctx, lk, b, L, wag, true);
   // 지느러미(몸 뒤) → 꼬리 → 몸 → 무늬 → 가슴지느러미 → 얼굴
   ctx.fillStyle = lk.c[3];
   const fa = ctx.globalAlpha;
@@ -787,8 +952,9 @@ export function drawFish(ctx, key, x, y, L, opts = {}) {
     const ya = edgeY(lk, b, a, true) * 0.9;
     ctx.beginPath(); ctx.moveTo(b.x0 + b.Lb * a, ya); ctx.quadraticCurveTo(b.x0 + b.Lb * (a + z) / 2, ya - b.hd * 0.4, b.x0 + b.Lb * z, edgeY(lk, b, z, true) * 0.9); ctx.fill();
   }
-  // 배지느러미 (가자미 무리는 위에서 본 모습이라 안 그림)
-  if (!lk.flat) {
+  if (lk.finlets) { finlets(ctx, lk, b); ctx.fillStyle = lk.c[3]; }
+  // 배지느러미 (가자미 무리는 위에서 본 모습이라 안 그림 · 황새치는 배지느러미가 없다 v498)
+  if (!lk.flat && !bill) {
     ctx.beginPath();
     const pv = b.x0 + b.Lb * 0.45;
     ctx.moveTo(pv, b.hd * 0.8); ctx.lineTo(pv + b.Lb * 0.09, b.hd * 1.25); ctx.lineTo(pv + b.Lb * 0.1, b.hd * 0.78); ctx.fill();
@@ -819,6 +985,11 @@ export function drawFish(ctx, key, x, y, L, opts = {}) {
   const pk = Number(lk.pec) || 1;
   ctx.beginPath(); ctx.ellipse(b.x0 + b.Lb * (0.24 + 0.075 * (pk - 1)), b.hd * 0.4, b.Lb * 0.075 * pk, b.hd * 0.16, 0.5 + wag * 0.5, 0, Math.PI * 2); ctx.fill();
   ctx.globalAlpha = fa;
+  if (lk.wing) wingFin(ctx, lk, b, L, wag, false); // 날치 (v498)
+  if (lk.beak) { // 돌돔 — 새 부리 같은 이빨 (v498)
+    ctx.fillStyle = '#f4f1e6';
+    ctx.beginPath(); ctx.moveTo(b.x0 + b.Lb * 0.028, b.sy - b.hd * 0.1); ctx.quadraticCurveTo(b.x0 - b.hd * 0.07, b.sy - b.hd * 0.07, b.x0 - b.hd * 0.05, b.sy + b.hd * 0.03); ctx.quadraticCurveTo(b.x0 - b.hd * 0.02, b.sy + b.hd * 0.13, b.x0 + b.Lb * 0.03, b.sy + b.hd * 0.12); ctx.closePath(); ctx.fill();
+  }
   face(ctx, lk, b, L, detail);
   ctx.restore();
 }
@@ -879,7 +1050,9 @@ function landHills(ctx, sky, x0, x1) {
 export function paintStatic(ctx, t, x0 = 0, x1 = SCENE_W, y0 = 0, y1 = SCENE_H, wx = 'sun', place = 'lake') {
   const river = place === 'river';
   const boat = place === 'boat'; // 🚤 배 낚시 (v386 시안) — 바다 그대로 · 방파제 대신 낚싯배 · 먼 섬 하나 · 물속 바위
-  const sea = place === 'sea' || boat; // 🌊 바다 방파제 (v369 시안) — 산 대신 먼 섬 · 잔교 대신 방파제 · 테트라포드 · 등대 · 모래 바닥
+  const islet = place === 'islet'; // 🛳️ 섬 둘레 바다 (v498) — 가까운 큰 섬 · 물 위로 솟은 갯바위 · 유람선 갑판
+  const ocean = place === 'ocean'; // 🚢 먼 큰 바다 (v498) — 섬이 안 보이는 수평선 · 바닥이 안 보이는 깊은 물 · 컨테이너선 갑판
+  const sea = place === 'sea' || boat || islet || ocean; // 🌊 바다 방파제 (v369 시안) — 산 대신 먼 섬 · 잔교 대신 방파제 · 테트라포드 · 등대 · 모래 바닥
   const sky = skyOf(t);
   const sun = sunAt(t);
   const veil = WX_VEIL[wx] || '';
@@ -906,11 +1079,13 @@ export function paintStatic(ctx, t, x0 = 0, x1 = SCENE_W, y0 = 0, y1 = SCENE_H, 
     for (const [cx, cy, s] of MORE_CLOUDS) cloud(ctx, cx, cy, s);
   }
   // 먼 산 · 가까운 산 · 숲 줄 (바다는 먼 섬과 수평선)
-  if (sea) seaHorizon(ctx, sky, x0, x1, boat);
+  if (islet) isletHorizon(ctx, sky, x0, x1);
+  else if (sea) seaHorizon(ctx, sky, x0, x1, boat ? 'boat' : ocean ? 'ocean' : '');
   else landHills(ctx, sky, x0, x1);
   // 물 — 윗면은 하늘을 비추고 아래로 깊어진다
   const w = ctx.createLinearGradient(0, WATER_Y, 0, y1);
-  if (sea) { w.addColorStop(0, mix('#5c9cc4', '#7b7c9a', sky.k * 0.7)); w.addColorStop(0.06, '#2f72a0'); w.addColorStop(0.45, '#1a4c78'); w.addColorStop(1, '#0a2846'); }
+  if (ocean) { w.addColorStop(0, mix('#4f8fc0', '#74769a', sky.k * 0.7)); w.addColorStop(0.06, '#1f66a0'); w.addColorStop(0.4, '#123f74'); w.addColorStop(0.8, '#07203f'); w.addColorStop(1, '#041428'); }
+  else if (sea) { w.addColorStop(0, mix('#5c9cc4', '#7b7c9a', sky.k * 0.7)); w.addColorStop(0.06, '#2f72a0'); w.addColorStop(0.45, '#1a4c78'); w.addColorStop(1, '#0a2846'); }
   else if (river) { w.addColorStop(0, mix('#78bdb6', '#8a8aa0', sky.k * 0.7)); w.addColorStop(0.06, '#4f9d97'); w.addColorStop(0.45, '#2c706b'); w.addColorStop(1, '#10403d'); }
   else { w.addColorStop(0, mix('#5aa5b3', '#7b7c9a', sky.k * 0.7)); w.addColorStop(0.06, '#3d8a98'); w.addColorStop(0.45, '#1f5f6c'); w.addColorStop(1, '#0b3540'); }
   ctx.fillStyle = w;
@@ -919,6 +1094,8 @@ export function paintStatic(ctx, t, x0 = 0, x1 = SCENE_W, y0 = 0, y1 = SCENE_H, 
   ctx.fillStyle = sea ? 'rgba(255,255,255,.08)' : 'rgba(20,60,50,.18)';
   ctx.fillRect(x0, WATER_Y, x1 - x0, 14);
   // 바닥 · 자갈 · 돌 (바다는 모래)
+  // 먼 큰 바다는 바닥이 안 보인다 — 물빛이 아래로 어두워질 뿐 (v498)
+  if (ocean) { cargoBank(ctx, x0, x1); if (veil) { ctx.fillStyle = wx === 'rain' ? 'rgba(70,80,92,.22)' : 'rgba(90,100,112,.14)'; ctx.fillRect(x0, WATER_Y, x1 - x0, y1 - WATER_Y); } return; }
   const bg = ctx.createLinearGradient(0, 505, 0, Math.max(y1, SCENE_H));
   if (sea) { bg.addColorStop(0, '#a89c74'); bg.addColorStop(0.35, '#7c7152'); bg.addColorStop(1, '#2a2a22'); }
   else { bg.addColorStop(0, '#6a6544'); bg.addColorStop(0.35, '#4c4a33'); bg.addColorStop(1, '#1d241c'); }
@@ -929,7 +1106,7 @@ export function paintStatic(ctx, t, x0 = 0, x1 = SCENE_W, y0 = 0, y1 = SCENE_H, 
   const rnd = seeded(7);
   ctx.fillStyle = sea ? 'rgba(232,222,190,.55)' : river ? 'rgba(190,182,150,.6)' : 'rgba(160,150,110,.5)';
   for (let i = 0; i < (river || sea ? 150 : 70); i++) { const x = lerp(x0, x1, rnd()); ctx.beginPath(); ctx.ellipse(x, bottomY(x) + 6 + rnd() * 20, 2 + rnd() * 4, 1.5 + rnd() * 2, 0, 0, Math.PI * 2); ctx.fill(); }
-  if (sea) { (boat ? boatBank : seaBank)(ctx, x0, x1); if (veil) { ctx.fillStyle = wx === 'rain' ? 'rgba(70,80,92,.22)' : 'rgba(90,100,112,.14)'; ctx.fillRect(x0, WATER_Y, x1 - x0, y1 - WATER_Y); } return; }
+  if (sea) { (boat ? boatBank : islet ? tourBank : seaBank)(ctx, x0, x1); if (veil) { ctx.fillStyle = wx === 'rain' ? 'rgba(70,80,92,.22)' : 'rgba(90,100,112,.14)'; ctx.fillRect(x0, WATER_Y, x1 - x0, y1 - WATER_Y); } return; }
   ctx.fillStyle = '#3a3a2c';
   for (const [x, rx, ry] of [[420, 30, 16], [860, 40, 20], [960, 22, 12]]) { ctx.beginPath(); ctx.ellipse(x, bottomY(x) + 4, rx, ry, 0, Math.PI, 0); ctx.fill(); }
   if (river) { riverBank(ctx, x0, x1); if (veil) { ctx.fillStyle = wx === 'rain' ? 'rgba(70,80,92,.22)' : 'rgba(90,100,112,.14)'; ctx.fillRect(x0, WATER_Y, x1 - x0, y1 - WATER_Y); } return; }
@@ -1002,9 +1179,9 @@ function riverBank(ctx, x0, x1) {
 }
 
 /** 🌊 먼 섬 둘 · 수평선 안개 (v369 시안 — 바다엔 산 대신) · 🚤 배 낚시는 더 먼 바다라 낮은 섬 하나 (v386) */
-function seaHorizon(ctx, sky, x0, x1, far = false) {
+function seaHorizon(ctx, sky, x0, x1, far = '') {
   ctx.fillStyle = mix('#8ea4ae', '#6d6f80', sky.k);
-  for (const [a, z, h] of far ? [[560, 700, 9]] : [[300, 540, 26], [760, 920, 16]]) {
+  for (const [a, z, h] of far === 'ocean' ? [] : far ? [[560, 700, 9]] : [[300, 540, 26], [760, 920, 16]]) {
     ctx.beginPath(); ctx.moveTo(a, WATER_Y);
     ctx.bezierCurveTo(a + (z - a) * 0.2, WATER_Y - h, a + (z - a) * 0.6, WATER_Y - h * 1.1, z, WATER_Y);
     ctx.closePath(); ctx.fill();
@@ -1078,6 +1255,109 @@ function seaBank(ctx, x0, x1) {
   ctx.fillRect(lx - 7, 98, 14, 14);
   ctx.fillStyle = '#c23b33';
   ctx.beginPath(); ctx.moveTo(lx - 10, 98); ctx.lineTo(lx, 86); ctx.lineTo(lx + 10, 98); ctx.closePath(); ctx.fill();
+}
+/** 🛳️ 섬 둘레 바다의 가까운 섬 (v498) — 절벽 · 숲 · 물가 바위 */
+function isletHorizon(ctx, sky, x0, x1) {
+  ctx.fillStyle = mix('#8ea4ae', '#6d6f80', sky.k);
+  ctx.beginPath(); ctx.moveTo(330, WATER_Y); ctx.bezierCurveTo(370, WATER_Y - 20, 440, WATER_Y - 24, 500, WATER_Y); ctx.closePath(); ctx.fill();
+  // 절벽
+  const rock = new Path2D();
+  rock.moveTo(606, WATER_Y + 1);
+  for (const [x, y] of [[616, 176], [640, 160], [652, 132], [690, 118], [724, 96], [770, 88], [820, 74], [872, 80], [918, 96], [960, 92], [1010, 112], [1060, 126], [1120, 150], [1180, 190]]) rock.lineTo(x, y);
+  rock.lineTo(1200, WATER_Y + 1);
+  rock.closePath();
+  ctx.fillStyle = mix('#8b8378', '#6b6070', sky.k);
+  ctx.fill(rock);
+  ctx.save();
+  ctx.clip(rock);
+  ctx.strokeStyle = 'rgba(40,36,34,.22)';
+  ctx.lineWidth = 2;
+  for (let x = 612; x < Math.min(1200, x1); x += 17) { ctx.beginPath(); ctx.moveTo(x, WATER_Y); ctx.lineTo(x + 5 - (x % 3) * 4, 120 + (x % 29)); ctx.stroke(); }
+  // 꼭대기 숲
+  ctx.fillStyle = mix('#4c7a4a', '#4a4f5c', sky.k);
+  for (const [x, y, r] of [[700, 112, 20], [734, 96, 24], [776, 86, 26], [824, 76, 28], [872, 80, 26], [914, 94, 24], [958, 92, 24], [1004, 110, 24], [1050, 124, 22], [1096, 140, 20]]) { ctx.beginPath(); ctx.ellipse(x, y, r * 1.2, r, 0, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,.1)';
+  for (const [x, y, r] of [[734, 86, 13], [824, 66, 15], [914, 84, 12], [1004, 100, 12]]) { ctx.beginPath(); ctx.ellipse(x - 6, y, r * 1.3, r * 0.6, 0, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+  const g = ctx.createLinearGradient(0, WATER_Y - 18, 0, WATER_Y);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.28)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x0, WATER_Y - 18, x1 - x0, 18);
+}
+/** 큰 배의 옆 갑판 (v498) — 물속 배 밑 · 뱃전 · 난간 (유람선·컨테이너선이 함께 쓴다) */
+function bigHull(ctx, x0, hull, stripe, keel, rail) {
+  const top = DOCK_Y - 10;
+  const bow = DOCK_X + 44;
+  ctx.fillStyle = keel;
+  ctx.beginPath(); ctx.moveTo(x0, WATER_Y); ctx.lineTo(bow - 10, WATER_Y); ctx.quadraticCurveTo(bow - 2, WATER_Y + 70, bow - 46, WATER_Y + 104); ctx.lineTo(x0, WATER_Y + 110); ctx.closePath(); ctx.fill();
+  const p = new Path2D();
+  p.moveTo(x0, top); p.lineTo(DOCK_X - 20, top); p.quadraticCurveTo(DOCK_X + 16, top - 2, bow + 6, top - 24); p.quadraticCurveTo(bow - 2, WATER_Y - 14, bow - 10, WATER_Y + 1); p.lineTo(x0, WATER_Y + 1); p.closePath();
+  ctx.fillStyle = hull;
+  ctx.fill(p);
+  ctx.save();
+  ctx.clip(p);
+  ctx.fillStyle = stripe;
+  ctx.fillRect(x0, top + 9, bow + 20 - x0, 5);
+  ctx.fillStyle = 'rgba(20,30,40,.2)';
+  ctx.fillRect(x0, WATER_Y - 5, bow + 20 - x0, 6);
+  ctx.restore();
+  ctx.strokeStyle = rail;
+  ctx.lineWidth = 2;
+  for (const up of [10, 20]) { ctx.beginPath(); ctx.moveTo(Math.max(x0, 70), top - up); ctx.lineTo(DOCK_X - 20, top - up); ctx.quadraticCurveTo(DOCK_X + 14, top - up - 2, bow + 4, top - up - 20); ctx.stroke(); }
+  for (const px of [72, 104, 136, 168, 200, 232, 262]) {
+    const y = px < DOCK_X - 20 ? top : top - ((px - (DOCK_X - 20)) / (bow + 6 - (DOCK_X - 20))) * 20;
+    ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y - 21); ctx.stroke();
+  }
+}
+/** 🛳️ 유람선 갑판 (v498) — 흰 배 · 2층 객실 창 · 구명 튜브 + 물속 갯바위(물 위로 솟음) */
+function tourBank(ctx, x0, x1) {
+  // 갯바위 — 바닥에서 물 위까지
+  const by = bottomY(650) + 8;
+  const r = new Path2D();
+  r.moveTo(588, by);
+  for (const [x, y] of [[604, 430], [598, 360], [616, 300], [612, 240], [626, 206], [640, 190], [662, 184], [676, 198], [690, 212], [694, 270], [712, 330], [706, 400], [726, 470], [738, by]]) r.lineTo(x, y);
+  r.closePath();
+  const g = ctx.createLinearGradient(0, 180, 0, by);
+  g.addColorStop(0, '#7d766c'); g.addColorStop(0.1, '#6c6a66'); g.addColorStop(0.12, '#4b5d68'); g.addColorStop(1, '#2b4250');
+  ctx.fillStyle = g;
+  ctx.fill(r);
+  ctx.save();
+  ctx.clip(r);
+  ctx.fillStyle = 'rgba(255,255,255,.07)';
+  for (const [x, y, a, b] of [[640, 250, 16, 34], [664, 340, 18, 44], [640, 430, 20, 40], [690, 440, 14, 30]]) { ctx.beginPath(); ctx.ellipse(x, y, a, b, 0.2, 0, Math.PI * 2); ctx.fill(); }
+  // 따개비·바닷말 자국
+  const rnd = seeded(31);
+  for (let i = 0; i < 46; i++) { ctx.fillStyle = i % 3 ? 'rgba(226,226,210,.42)' : 'rgba(110,128,60,.5)'; ctx.beginPath(); ctx.arc(lerp(600, 726, rnd()), lerp(206, 420, rnd()), 1.5 + rnd() * 2.4, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+  ctx.fillStyle = '#33454e';
+  for (const [x, rx, ry] of [[566, 30, 18], [780, 34, 20], [1000, 46, 30]]) { ctx.beginPath(); ctx.ellipse(x, bottomY(x) + 5, rx, ry, 0, Math.PI, 0); ctx.fill(); }
+  bigHull(ctx, x0, '#f5f7f6', '#1f7fb0', 'rgba(40,92,128,.55)', '#98a4ab');
+  // 2층 객실 — 층마다 창
+  const top = DOCK_Y - 10;
+  const cx = Math.max(x0, -420);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(cx, 122, 64 - cx, top - 122);
+  ctx.fillStyle = '#eef3f5'; ctx.fillRect(cx, 66, 40 - cx, 52);
+  ctx.fillStyle = '#1f7fb0'; ctx.fillRect(cx, 117, 74 - cx, 6); ctx.fillRect(cx, 60, 50 - cx, 7);
+  ctx.fillStyle = '#8fc3dd';
+  for (let x = 42; x > cx - 24; x -= 26) { ctx.fillRect(x - 18, 134, 18, 20); if (x < 40) ctx.fillRect(x - 12, 78, 18, 20); }
+  ctx.lineWidth = 5; ctx.strokeStyle = '#f07a24'; ctx.beginPath(); ctx.arc(52, 168, 7, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; for (const a of [0.4, 2.0, 3.6, 5.2]) { ctx.beginPath(); ctx.arc(52, 168, 7, a, a + 0.35); ctx.stroke(); }
+}
+/** 🚢 컨테이너선 갑판 (v498) — 짙은 뱃전 · 층층이 쌓인 컨테이너 */
+function cargoBank(ctx, x0, x1) {
+  bigHull(ctx, x0, '#26405e', '#d9dee2', 'rgba(126,48,44,.55)', '#c9cfd4');
+  const top = DOCK_Y - 10;
+  const C = ['#c8553d', '#2f7f6d', '#3d6ea8', '#d9a13b', '#7a4f8c', '#5f6e7c'];
+  const cx = Math.max(x0, -420);
+  for (let row = 0; row < 4; row++) for (let i = 0, x = 62 - (row === 3 ? 66 : 0); x > cx - 66; x -= 66, i++) {
+    const y = top - 32 * (row + 1);
+    ctx.fillStyle = C[(i * 2 + row * 3) % C.length];
+    ctx.fillRect(x - 64, y + 1, 64, 30);
+    ctx.fillStyle = 'rgba(0,0,0,.14)';
+    for (let k = 4; k < 62; k += 8) ctx.fillRect(x - 64 + k, y + 4, 3, 24);
+    ctx.fillStyle = 'rgba(255,255,255,.16)';
+    ctx.fillRect(x - 64, y + 1, 64, 3);
+  }
 }
 /**
  * 🚤 낚싯배 (v386 시안) — 캐릭터가 서는 갑판(잔교 자리 · 윗면 = 잔교 윗면) · 흰 뱃전과 파란 띠 · 위로 솟은 뱃머리 · 물속 배 밑(붉은 칠 · 물빛으로 흐리게) ·
@@ -1157,7 +1437,7 @@ function boatBank(ctx, x0, x1) {
 export function drawWaterFx(ctx, now, reduce, lite, x0 = 0, x1 = SCENE_W, wx = 'sun', place = 'lake') {
   const t = reduce ? 0 : now / 1000;
   if (place === 'river') { riverFx(ctx, t, lite, x0, x1, wx); return; }
-  if (place === 'sea' || place === 'boat') { seaFx(ctx, t, lite, x0, x1, wx); return; }
+  if (place !== 'lake') { seaFx(ctx, t, lite, x0, x1, wx, place); return; }
   const wind = wx === 'wind';
   const amp = wind ? 3.4 : 1.2;
   ctx.strokeStyle = wind ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.28)';
@@ -1224,8 +1504,49 @@ function riverFx(ctx, t, lite, x0, x1, wx) {
     ctx.globalAlpha = 1;
   }
 }
+/** 🛳️ 바닷말 숲 (v498 — 14m 언저리) — 바닥에서 물 위 가까이까지 자란 넓은 잎 */
+function kelpFx(ctx, t, wind, lite) {
+  ctx.lineCap = 'round';
+  for (let i = 0; i < (lite ? 6 : 10); i++) {
+    const bx = 742 + i * 15 + ((i * 11) % 7);
+    const by = bottomY(bx) + 3;
+    const h = 190 + ((i * 53) % 90);
+    const sway = Math.sin(t * (wind ? 1.3 : 0.7) + i * 0.7) * (wind ? 26 : 15);
+    ctx.strokeStyle = i % 2 ? '#5c6a2a' : '#6f7230';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.bezierCurveTo(bx + sway * 0.2, by - h * 0.35, bx + sway * 0.5, by - h * 0.7, bx + sway, by - h); ctx.stroke();
+    ctx.fillStyle = i % 2 ? 'rgba(112,126,48,.9)' : 'rgba(134,134,56,.9)';
+    for (let k = 1; k <= 6; k++) {
+      const f = k / 6.6;
+      const x = bx + sway * f * f;
+      const y = by - h * f;
+      const d = k % 2 ? 1 : -1;
+      ctx.beginPath(); ctx.ellipse(x + d * 9, y - 3, 11, 3.6, d * (-0.5 + Math.sin(t + k + i) * 0.1), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.lineCap = 'butt';
+}
+/** 🚢 떠다니는 통나무 (v498 — 14m 자리 바로 옆) — 물결에 까딱이고 밑에는 그늘 */
+function logFx(ctx, t, wind) {
+  const y = WATER_Y + 3 + Math.sin(t * 1.3) * (wind ? 4 : 2);
+  ctx.fillStyle = 'rgba(4,18,36,.28)';
+  ctx.beginPath(); ctx.moveTo(782, WATER_Y + 8); ctx.lineTo(884, WATER_Y + 8); ctx.lineTo(866, WATER_Y + 92); ctx.lineTo(800, WATER_Y + 92); ctx.closePath(); ctx.fill();
+  ctx.save();
+  ctx.translate(833, y);
+  ctx.rotate(Math.sin(t * 1.1) * 0.03);
+  ctx.fillStyle = '#6b4c30';
+  ctx.beginPath(); ctx.moveTo(-50, -8); ctx.lineTo(48, -9); ctx.quadraticCurveTo(56, 0, 48, 8); ctx.lineTo(-50, 8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#c59a68'; ctx.beginPath(); ctx.ellipse(-50, 0, 5, 8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#7a5836'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(-50, 0, 2.5, 4.5, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(40,24,12,.4)'; for (const yy of [-4, 1, 5]) { ctx.beginPath(); ctx.moveTo(-38, yy); ctx.lineTo(44, yy - 1); ctx.stroke(); }
+  ctx.strokeStyle = '#5a3f28'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(18, -8); ctx.lineTo(28, -22); ctx.stroke();
+  ctx.restore();
+  // 그늘에 모인 작은 물고기
+  ctx.fillStyle = 'rgba(190,214,232,.5)';
+  for (let i = 0; i < 7; i++) { const a = t * 0.5 + i * 0.9; ctx.beginPath(); ctx.ellipse(833 + Math.cos(a) * 34, WATER_Y + 46 + Math.sin(a * 1.3 + i) * 20, 6, 2, 0, 0, Math.PI * 2); ctx.fill(); }
+}
 /** 🌊 바닷물 (v369 시안) — 너울 줄이 천천히 오르내림(바람이면 크게) · 방파제 발치 테트라포드에 흰 파도 · 물속 모자반 · 하늘에 갈매기 둘(가벼운 그림이면 없음) */
-function seaFx(ctx, t, lite, x0, x1, wx) {
+function seaFx(ctx, t, lite, x0, x1, wx, place = 'sea') {
   const wind = wx === 'wind';
   const amp = wind ? 4.5 : 2.2;
   ctx.strokeStyle = 'rgba(255,255,255,.3)';
@@ -1255,11 +1576,13 @@ function seaFx(ctx, t, lite, x0, x1, wx) {
     }
     ctx.globalAlpha = 1;
   }
+  if (place === 'islet') kelpFx(ctx, t, wind, lite);
+  if (place === 'ocean') logFx(ctx, t, wind);
   // 모자반 — 테트라포드 무더기 둘레(14m 언저리)
   ctx.strokeStyle = '#6d6a2c';
   ctx.fillStyle = '#7d7a34';
   ctx.lineCap = 'round';
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < (place === 'islet' || place === 'ocean' ? 0 : 7); i++) {
     const bx = 664 + i * 30 + ((i * 17) % 11);
     const by = bottomY(bx) - 2;
     const h = 70 + ((i * 41) % 50);

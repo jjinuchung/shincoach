@@ -51,7 +51,8 @@ export function helpEvents(days, today) {
   for (const d of Array.isArray(days) ? days : []) {
     const day = dayIndex(d && d.date);
     if (!Number.isFinite(day) || !Number.isFinite(t) || day > t || day < t - HELP_SPAN) continue;
-    for (const k of Array.isArray(d.fishMathKeys) ? d.fishMathKeys : []) {
+    // 🚢 조선소에서 푼 배운 칸(yardMathKeys — 같은 꼴 줄 · v498)도 함께 본다
+    for (const k of [d.fishMathKeys, d.yardMathKeys].flatMap((l) => (Array.isArray(l) ? l : []))) {
       const m = /^([A-Za-z0-9_.-]{1,40})\|([01])\|([0-9a-z]{3,})$/.exec(String(k || ''));
       if (m) out.push({ id: m[1], day, at: parseInt(m[3].slice(0, -2), 36) || 0, kind: 'm', ok: m[2] === '1' });
     }

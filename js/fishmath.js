@@ -273,7 +273,7 @@ function drillKg(H, s) {
 /** 📐 다지기 문제 — 그 단계를 만들 물고기가 없으면 다음 단계 · ud = 실제로 낸 단계 */
 function makeDrill(r, pool, stage) {
   for (let s = stage; s <= 3; s++) {
-    const a = pick(r, pool.filter((x) => drillKg(x.H, s)));
+    const a = pick(r, pool.filter((x) => x.H < 10000 && drillKg(x.H, s))); // 🚢 참다랑어처럼 100 kg이 넘는 것은 빼고 (v498)
     const t = a ? drillKg(a.H, s) : 0;
     const c = t ? unitCore(r, t, 'w', a.ko, s) : null;
     if (c) return { kind: 'unit', facts: [`${a.ko} 약 ${tenth(t)} kg`], text: c.ask, tip: c.tip, opts: c.opts, hints: c.hints, solve: c.solve, ud: s };

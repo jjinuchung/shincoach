@@ -40,6 +40,7 @@ import { cookQDayLine } from './cookq.js'; // 📝 요리 중 학습 문제 (v46
 //   새 판 파일을 받아 "지금 도는 코드"를 새 판으로 적었다 (🔍 Codex 120차 #6) · version.js도 아무것도 import하지 않는다
 import { APP_VERSION, cachedVersion, versionLine } from './version.js';
 import { helpDayText, helpNowLine } from './lakehelp.js'; // 🤝 낚시터 수학 같이 풀기 (v486 — 순수)
+import { yardDayLine } from './shipyard.js'; // 🚢 조선소 하루 한 줄 (v498 — 순수)
 import { lakeDayLine } from './fishing.js'; // 🎣 학습 낚시터 하루 한 줄 (v366 — 순수, 아무것도 import하지 않음)
 import { isleDayLine } from './isle.js'; // 🏝️ 섬 탐험 하루 한 줄 (v456 — 순수)
 import { tourDayLine } from './aquatour.js'; // 🎟️ 아쿠아리움 손님 맞이 하루 한 줄 (v401 — 순수)
@@ -333,6 +334,9 @@ export function usageFiles(days, today, places, verLine = '', fireLine = '') {
     // 🤝 낚시터 수학 같이 풀기 (v486) — 같이 푼 칸(막힌 줄) · 바로 혼자 · 사흘 뒤 확인 · 💡 푸는 법 보고
     const help = helpDayText(d);
     if (help) parts.push(help);
+    // 🚢 조선소 (v498) — 머문 시간 · 끝낸 공사 · 과목마다 첫 번에 맞힘/낸 문제 · 배 이야기 · 직접 쓰기 · 한 번 더 · 같이 풀기
+    const yard = yardDayLine(d, fmtMin);
+    if (yard) parts.push(yard);
     // 🏝️ 섬 탐험 (v456) — 탐험 시간 · 수수께끼 과목마다 맞힘/낸 · 푼 동굴 · 주운 조개 · 🔒 부모가 더 준 분
     const isle = isleDayLine(d, fmtMin);
     if (isle) parts.push(isle);

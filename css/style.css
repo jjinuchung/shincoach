@@ -6624,6 +6624,44 @@ button.lt-card:focus-visible { outline: 3px solid #7c3aed; outline-offset: 1px; 
   .aq-panel { max-height: 44vh; }
   .aq-grid { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
 }
+/* ===== 🚢 조선소 (v498 · yardview.js) — 창 id yd-yard · 접두어 yd- · 문제 카드는 낚시터 lk- 양식 · 가로는 그림 왼쪽·카드 오른쪽, 세로는 위아래 ===== */
+.yd { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 68; display: flex; flex-direction: column; background: #e9efee; color: #12343b; }
+.yd-top { flex: none; display: flex; align-items: center; gap: 10px; padding: max(8px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 6px max(14px, env(safe-area-inset-left, 0px)); }
+.yd-title { margin: 0; font-size: 1.25rem; }
+.yd-x { flex: none; margin-left: auto; width: 46px; height: 46px; border-radius: 50%; border: 0; background: #cfdedf; color: #12343b; font-size: 1.2rem; cursor: pointer; }
+.yd-main { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; padding: 4px max(14px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
+.yd-stage { min-width: 0; align-self: center; display: grid; gap: 8px; }
+.yd-cv { display: block; width: 100%; aspect-ratio: 800 / 450; border-radius: 16px; background: #a9cfe2; }
+.yd-sign { margin: 0; padding: 6px 14px; justify-self: center; border-radius: 999px; background: #12343b; color: #fff; font-weight: 700; text-align: center; word-break: keep-all; }
+.yd-side { min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.yd-side > * { margin: auto 0; }
+.lk-card.yd-card { position: static; transform: none; width: 100%; max-height: none; flex: none; }
+.yd-note { display: grid; gap: 10px; justify-items: center; padding: 18px 16px; border-radius: 18px; background: #fffdf8; text-align: center; }
+.yd-big { font-size: 1.35rem; word-break: keep-all; }
+.yd-part { margin: 0; font-size: 1.1rem; font-weight: 700; color: #b8460f; word-break: keep-all; }
+.yd-say { margin: 0; line-height: 1.55; word-break: keep-all; }
+.yd-go { margin: 0; padding: 8px 14px; border-radius: 12px; background: #e3f2f4; font-weight: 700; line-height: 1.5; word-break: keep-all; }
+.yd-small { margin: 0; color: #4f6a6e; font-size: 0.93rem; line-height: 1.5; word-break: keep-all; }
+.lk-place.is-yard { background: #ffe9bf; }
+.lk-res-btn.is-yard { background: #b8741a; }
+.lk-home-aq.is-yard { border-color: #b8741a; background: linear-gradient(#ffe9bf, #f0b95a); color: #4a2f05; }
+.yd-x:focus-visible, .lk-home-aq:focus-visible, .lk-place:focus-visible { outline: 3px solid #1f7f8c; outline-offset: 2px; }
+@media (orientation: portrait), (max-width: 760px) {
+  .yd-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+  .yd-stage { align-self: start; justify-self: center; width: min(100%, 62vh); gap: 6px; }
+  .yd-main:has(.yd-card) .yd-stage { width: min(100%, 46vh); } /* 숫자판·같이 풀기 줄이 길어도 확인 단추가 보이게 */
+  .yd-side > * { margin: 0; }
+}
+@media (orientation: landscape) and (min-width: 1000px) { /* 가로 — 분수 칸에 푸는 법 단추까지 있으면 확인이 38px 잘렸다 → 왼쪽 쓰는 칸·확인, 오른쪽 숫자 (v498 걷기) */
+  .yd-card .math-pad { max-width: 560px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; align-items: center; }
+  .yd-card .math-pad > .math-pad-lead, .yd-card .math-pad > .math-pad-modes, .yd-card .math-pad > .math-pad-show, .yd-card .math-pad > .math-pad-actions { grid-column: 1; }
+  .yd-card .math-pad > .math-pad-keys { grid-column: 2; grid-row: 1 / span 4; width: 100%; max-width: 280px; justify-self: center; }
+  .yd-card .math-pad-mode { min-width: 0; padding: 8px 10px; font-size: 0.98rem; }
+  .yd-card .math-pad-actions { flex-wrap: wrap; }
+  .yd-card .math-pad-lead { word-break: keep-all; }
+}
+body:has(> #yd-yard:not([hidden])) #view-home .season-fall .sf,
+body:has(> #yd-yard:not([hidden])) #view-home .season-lights i { animation-play-state: paused; }
 /* 🎟️ 아쿠아리움 손님 맞이 (v401) — 수조 아래 한 줄 · 손님 줄 · 카드(문제 꼴은 낚시터 lk- 양식을 빌림) · 접두어 aq- */
 .aq-guest { flex: none; display: flex; justify-content: center; padding: 6px max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)); }
 .aq-guest-go { min-height: 48px; padding: 6px 20px; border-radius: 14px; border: 0; background: #f1c869; color: #3a2a00; font: inherit; font-size: 1.05rem; font-weight: 800; cursor: pointer; animation: aq-ring 1.8s ease-in-out infinite; }

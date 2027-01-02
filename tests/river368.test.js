@@ -31,7 +31,7 @@ const RIVER_KEYS = SPECIES.filter((s) => s.home === 'river').map((s) => s.key);
 const dexWith = (keys) => ({ dex: Object.fromEntries(keys.map((k) => [k, { n: 1, best: SPECIES.find((s) => s.key === k).min, d: '2026-10-29' }])), paid: {}, bigDay: '2099-12-31' });
 
 test('🏞️ 강 8종 — 원고 그대로(이름·별·길이) · 저수지 16 뒤 · 고유 키 · 그림 · 📸는 어름치만 · 소개 한 줄 원고 그대로', () => {
-  assert.equal(SPECIES.length, 44, 'v369 바다 9종 · v386 배 11종이 뒤에 붙음');
+  assert.equal(SPECIES.length, 56, 'v369 바다 9종 · v386 배 11종 · v498 섬 둘레·먼 바다 12종이 뒤에 붙음');
   assert.deepEqual(SPECIES.slice(16, 24).map((s) => s.home), Array(8).fill('river'));
   assert.deepEqual(RIVER_KEYS, ['beodeulchi', 'chamgal', 'moraemuji', 'chammaja', 'kkeokji', 'dongsari', 'sancheoneo', 'eoreumchi']);
   const R = SPECIES.filter((s) => s.home === 'river');
@@ -56,8 +56,8 @@ test('🏞️ 강 8종 — 원고 그대로(이름·별·길이) · 저수지 16
   assert.equal(INTRO.chammaja, '누치와 같은 무리(누치속)예요. 맑게 흐르는 강의 모래·자갈 바닥 가까이에 살아요.');
   for (const k of RIVER_KEYS) assert.match(INTRO[k], /요\.$/, k);
   assert.equal(PHOTO_SAY, '우리나라에만 사는 천연기념물이라 놓아줘요.');
-  assert.deepEqual(PLACES, ['lake', 'river', 'sea', 'boat'], 'v369 바다 · v386 배 낚시');
-  assert.deepEqual(PLACE_KO, { lake: '저수지', river: '강', sea: '바다', boat: '배 낚시' });
+  assert.deepEqual(PLACES, ['lake', 'river', 'sea', 'boat', 'islet', 'ocean'], 'v369 바다 · v386 배 낚시 · v498 🛳️🚢');
+  assert.deepEqual(PLACE_KO, { lake: '저수지', river: '강', sea: '바다', boat: '배 낚시', islet: '섬 둘레 바다', ocean: '먼 큰 바다' });
 });
 
 test('🏞️ 강 자리 셋 — 여울 8 · 바위 밑 14 · 깊은 소 20 · 열리는 수·별 몫·밑밥은 저수지와 같음 · 던지기는 그 낚시터 자리', () => {
@@ -106,7 +106,7 @@ test('🎣 강에서 나오는 물고기 — 강 8종 + 저수지의 강 물고�
 
 test('🎒 미끼·날씨 기울임 — 옥수수(붕어·떡붕어·잉어) · 루어(사냥하는 물고기 일곱) ×2 · 곱해도 같은 별 안에서 최대 ×3 · 흐린 날 깊은 소는 강의 큰 물고기', () => {
   assert.deepEqual(baitTilt('g_corn'), { bungeo: 2, ttokbung: 2, ingeo: 2 });
-  assert.deepEqual(baitTilt('g_lure'), { bass: 2, gamulchi: 2, ssogari: 2, kkeuri: 2, gangjun: 2, kkeokji: 2, dongsari: 2, nongeo: 2, jopi: 2, galchi: 2, neopchi: 2, bangeo: 2, busiri: 2 }, 'v369 바다에선 농어·조피볼락도 · v386 배에선 갈치·넙치·방어·부시리도');
+  assert.deepEqual(baitTilt('g_lure'), { bass: 2, gamulchi: 2, ssogari: 2, kkeuri: 2, gangjun: 2, kkeokji: 2, dongsari: 2, nongeo: 2, jopi: 2, galchi: 2, neopchi: 2, bangeo: 2, busiri: 2, samchi: 2, gadarang: 2, mansaegi: 2, hwangsaechi: 2, chamdarang: 2 }, 'v369 바다에선 농어·조피볼락도 · v386 배에선 갈치·넙치·방어·부시리도 · v498 쫓아다니며 먹는 다섯');
   for (const id of ['worm', 'g_glow', 'g_rod_gold', 'a_hat_fish', 'nope', undefined]) assert.equal(baitTilt(id), null, String(id));
   assert.equal(TILT_MAX, 3);
   assert.deepEqual(mixTilt({ megi: 2 }, { megi: 2 }), { megi: 3 }, '2×2는 3에서 멈춤');
@@ -257,8 +257,8 @@ test('💾 낚시 저장값 — 고른 값(pick) 고쳐 읽기 · 없으면 칸 
 
 test('📖 도감 칸 33 — 강 칸은 home river · 힌트는 강 자리 이름(여울 몫과 맞음) · 📸 칸 · 남은 수 없음', () => {
   const rows = dexRows(dexWith(['eoreumchi', 'bungeo']));
-  assert.equal(rows.length, 44);
-  assert.deepEqual(rows.map((r) => r.home), [...Array(16).fill('lake'), ...Array(8).fill('river'), ...Array(9).fill('sea'), ...Array(11).fill('boat')]);
+  assert.equal(rows.length, 56);
+  assert.deepEqual(rows.map((r) => r.home), [...Array(16).fill('lake'), ...Array(8).fill('river'), ...Array(9).fill('sea'), ...Array(11).fill('boat'), ...Array(6).fill('islet'), ...Array(6).fill('ocean')]);
   const e = rows.find((r) => r.key === 'eoreumchi');
   assert.equal(e.caught && e.photo, true);
   const unk = rows.find((r) => r.key === 'sancheoneo');
@@ -361,12 +361,12 @@ test('🔌 잇기 — 🗺️ 물가·🎒 채비·🐛 미끼 칩 · 가게 보
   assert.match(fv, /if \(sp\.photo\) card\.appendChild\(el\('div', 'lk-res-photo', '📸 사진만 찍고 놓아줘요'\)\);/);
   assert.match(fv, /if \(info\.opened\) \{\n\s*ui\.riverOpen = true;/);
   assert.match(fv, /if \(!canMenu\(\) \|\| pl === ui\.place \|\| !PLACES\.includes\(pl\) \|\| !placeOk\(pl\)\) return;/);
-  assert.match(fv, /return pl === 'lake' \|\| \(pl === 'river' && ui\.riverOpen\) \|\| \(pl === 'sea' && ui\.seaOpen\) \|\| \(pl === 'boat' && ui\.boatOpen && !boatRest\(ui\.wx\)\);/); // v386 배(바람 부는 날 쉼)
+  assert.match(fv, /return pl === 'lake' \|\| \(pl === 'river' && ui\.riverOpen\) \|\| \(pl === 'sea' && ui\.seaOpen\) \|\| \(pl === 'boat' && ui\.boatOpen && !boatRest\(ui\.wx\)\) \|\| \(pl === 'islet' && ui\.isletOpen\) \|\| \(pl === 'ocean' && ui\.oceanOpen\);/); // v498 🛳️🚢 · v386 배(바람 부는 날 쉼)
   assert.match(fv, /export function closeLake\(quiet\) \{\n\s*if \(!ui\) return;\n\s*closeDexView\(\);\n\s*closeShop\(\);/);
   assert.match(fv, /closeDexView\(\);[^\n]*\n\s*closeShop\(\);\n\s*if \(ui\) closeLake\(true\);/, '낚시터를 열 때 가게도 닫음');
   const lv = src('js/lakeview.js');
   for (const k of ['place: pk.place,', 'riverOpen: riverOpen(lakeRaw()),', 'pick: pk,', 'gear: () => gearState(),', 'buyGear: (id) => lakeBuy(id),', 'onPick: (want) => lakePick(want),', 'lookNow: () => avatarOf(getProfileSnapshot()).look,']) assert.ok(lv.includes(k), k);
-  assert.match(lv, /put\(\{ fishCatch: 1, \.\.\.\(f\.place === 'river' \? \{ \[FISH_RIVER\]: 1 \} : \{\}\), \.\.\.\(f\.place === 'sea' \? \{ \[FISH_SEA\]: 1 \} : \{\}\), \.\.\.\(f\.place === 'boat' \? \{ \[FISH_BOAT\]: 1 \} : \{\}\), \.\.\.\(r\.big \? \{ \[FISH_BIG\]: 1 \} : \{\}\) \}\);/); // v386 🚤 · v477 🎯
+  assert.match(lv, /put\(\{ fishCatch: 1, \.\.\.\(Object\.prototype\.hasOwnProperty\.call\(FISH_PLACE, f\.place\) \? \{ \[FISH_PLACE\[f\.place\]\]: 1 \} : \{\}\), \.\.\.\(r\.big \? \{ \[FISH_BIG\]: 1 \} : \{\}\) \}\);/); // v386 🚤 · v477 🎯
   const xp = src('js/xp.js');
   assert.match(xp, /if \(g && g\.kind === 'wear'\) return houseDo\(\(p\) => wearBuyRule\(p, id, Date\.now\(\)\)\);\n\s*return houseDo\(\(p\) => lakeGearRule\(p, id, Date\.now\(\)\)\);/);
   assert.match(xp, /return houseDo\(\(p\) => lakePickRule\(p, want, Date\.now\(\)\)\);/);

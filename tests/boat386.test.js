@@ -35,8 +35,8 @@ const dexWith = (keys) => ({ dex: Object.fromEntries(keys.map((k) => [k, { n: 1,
 const upToSea = (n) => [...LAKE_KEYS.slice(0, 10), ...RIVER_KEYS.slice(0, 6), ...SEA_KEYS.slice(0, n)];
 
 test('🚤 배 11종 — 원고 그대로(이름·별·길이·문어 무리) · 바다 뒤 · 그림 · 별마다 🐙 하나 + 물고기 · 확인한 최대 길이 아래 · 외래종·📸 없음 · 소개 한 줄 원고 그대로', () => {
-  assert.equal(SPECIES.length, 44);
-  assert.deepEqual(SPECIES.slice(33).map((s) => s.home), Array(11).fill('boat'));
+  assert.equal(SPECIES.length, 56);
+  assert.deepEqual(SPECIES.slice(33, 44).map((s) => s.home), Array(11).fill('boat'));
   assert.deepEqual(SPECIES.filter((s) => s.home === 'boat').map((s) => [s.key, s.ko, s.star, s.min, s.max, s.soft || '']), [
     ['jukkumi', '주꾸미', 1, 8, 20, 'octo'], ['maljwi', '말쥐치', 1, 12, 33, ''],
     ['gabojing', '갑오징어', 2, 8, 18, 'squid'], ['munchi', '문치가자미', 2, 15, 40, ''],
@@ -44,7 +44,7 @@ test('🚤 배 11종 — 원고 그대로(이름·별·길이·문어 무리) ·
     ['chammuneo', '참문어', 4, 40, 104, 'octo'], ['bangeo', '방어', 4, 40, 110, ''], // 참문어 104 — Codex 189차(O. sinensis 최대 약 3 kg)
     ['daemuneo', '대문어', 5, 80, 300, 'octo'], ['busiri', '부시리', 5, 50, 150, ''],
   ]);
-  assert.equal(new Set(SPECIES.map((s) => s.key)).size, 44, '키가 겹치지 않음');
+  assert.equal(new Set(SPECIES.map((s) => s.key)).size, 56, '키가 겹치지 않음');
   // 확인한 최대 길이 아래 (SeaLifeBase·FishBase — 주꾸미 20 · 말쥐치 37.4 · 갑오징어 몸통 18 · 문치가자미 45 SL · 창꼴뚜기 몸통 50 · 갈치 213 · 넙치 103 · 참문어 무리 180 · 방어 150 · 대문어 300 · 부시리 250)
   const MAX = { jukkumi: 20, maljwi: 37.4, gabojing: 18, munchi: 45, changkkol: 50, galchi: 213, neopchi: 103, chammuneo: 180, bangeo: 150, daemuneo: 300, busiri: 250 };
   assert.ok(weightOf(speciesOf('chammuneo'), speciesOf('chammuneo').max) <= 3000, '참문어 끝 무게가 우리나라 참문어 최대 약 3 kg 아래 (Codex 189차)');
@@ -153,7 +153,7 @@ test('🔓 배 열림 — 바다 도감 6종(5종은 아직 · 저수지·강 �
   assert.equal(pickOf(q).place, 'boat');
   assert.deepEqual(lakeOf({ pick: { place: 'boat', bait: 'g_egi', rod: 'rod', at: 3 } }).pick, { place: 'boat', bait: 'g_egi', rod: 'rod', at: 3 });
   assert.equal(pickOf({ fishing: { ...dexWith(upToSea(2)), pick: { place: 'boat', bait: 'worm', rod: 'rod', at: 1 } } }).place, 'lake', '병합으로 줄어든 옛 기기 — 배가 안 열렸으면 저수지');
-  assert.deepEqual(PLACES, ['lake', 'river', 'sea', 'boat']);
+  assert.deepEqual(PLACES, ['lake', 'river', 'sea', 'boat', 'islet', 'ocean']);
   assert.equal(PLACE_KO.boat, '배 낚시');
   assert.equal(PLACE_EMOJI.boat, '🚤');
 });
@@ -216,7 +216,7 @@ test('🐙 문어 무리 글 — 다리까지/몸통 · 결과 카드는 무게 
   assert.equal(SOFT_NOTE, '🐙 물고기가 아니에요 — 조개·달팽이와 같은 연체동물 무리예요.');
   assert.deepEqual(DEX_HINT_BOAT, { 1: '모래 바닥에서 자주 보여요.', 2: '모래 바닥과 물속 바위에서 보여요.', 3: '물속 바위나 깊은 바다에서 만나요.', 4: '깊은 바다에 살아요.', 5: '깊은 바다에서 아주 가끔 나와요.' });
   const rows = dexRows(dexWith(['chammuneo', 'neopchi', 'bungeo']));
-  assert.equal(rows.length, 44);
+  assert.equal(rows.length, 56);
   assert.deepEqual(rows.find((r) => r.key === 'chammuneo'), { key: 'chammuneo', ko: '참문어', star: 4, alien: false, home: 'boat', photo: false, soft: 'octo', caught: true, n: 1, best: 40, d: '2026-11-02', intro: INTRO.chammuneo });
   assert.deepEqual(rows.find((r) => r.key === 'busiri'), { key: 'busiri', ko: '부시리', star: 5, alien: false, home: 'boat', photo: false, soft: '', caught: false, hint: DEX_HINT_BOAT[5] });
   assert.equal(rows.find((r) => r.key === 'gabojing').soft, 'squid');
@@ -282,7 +282,7 @@ test('🛟 모르는 종 칸 맡아 두기 (Codex 189차) — 뒤 판에서 더�
   assert.deepEqual(lakeOf(lk).more, lk.more, '다시 읽어도 그대로(멱등)');
   assert.deepEqual(lakeOf({ dex: { ok_kind: { n: 1, best: 9 }, Bad: { n: 1 }, __proto__x: { n: 1 }, toolong_kind_name_over_24c: { n: 1 }, zero: { n: 0 }, constructor: { n: 2, best: 3 } } }).more, { constructor: { n: 2, best: 3, d: '' }, ok_kind: { n: 1, best: 9, d: '' } }, '꼴 맞는 이름만 · 잡은 수 0은 버림 · 객체 이름도 안전');
   // 도감 칸·열림·💰는 모르는 종을 모른다
-  assert.equal(dexRows(raw).length, 44);
+  assert.equal(dexRows(raw).length, 56);
   assert.equal(boatOpen({ dex: dexWith(upToSea(5)).dex, more: { a1: { n: 1, best: 1 }, a2: { n: 1, best: 1 }, a3: { n: 1, best: 1 } } }), false);
   const p = { coins: 0, fishing: { ...dexWith(upToSea(5)), more: { future_sea: { n: 9, best: 40 } } } };
   const r = catchRule(p, { key: SEA_KEYS[5], cm: minOf(SEA_KEYS[5]) }, T);
@@ -366,18 +366,18 @@ test('🔌 잇기 — 🗺️ 배 줄은 바다가 열린 뒤 · 바람 날 잠�
   const fv = src('js/fishview.js');
   const body = (name) => { const i = fv.indexOf(`function ${name}(`); assert.ok(i >= 0, name); return fv.slice(i, fv.indexOf('\n}\n', i)); };
   assert.match(fv, /const SAIL_MS = 2000;/);
-  assert.match(body('switchPlace'), /if \(pl === 'boat'\) startSail\(\);\n\s*else toast\(/);
-  assert.match(fv, /if \(place === 'boat'\) startSail\(\);[^\n]*\n\s*else if \(rested\)/, '배로 들어오면 출항부터 (v387 — 들어서기 안내를 enter()로 묶음)');
+  assert.match(body('switchPlace'), /if \(isShipPlace\(pl\)\) startSail\(\);\n\s*else toast\(/);
+  assert.match(fv, /if \(isShipPlace\(place\)\) startSail\(\);[^\n]*\n\s*else if \(rested\)/, '배로 들어오면 출항부터 (v387 — 들어서기 안내를 enter()로 묶음)');
   assert.match(fv, /else if \(rested\) toast\(BOAT_REST, 3600\);/, '바람 날은 바다에서 + 쉼 한 줄');
   assert.match(fv, /const rested = h\.place === 'boat' && boatOk && boatRest\(wx0\);/, '마지막 물가가 배여도 바람 날이면 쉼(변이 mut386a)');
   assert.match(fv, /const wx0 = \(h\.weather && h\.weather\.key\) \|\| 'sun';/);
   const ss = body('startSail');
-  assert.match(ss, /toast\(`\$\{BOAT_GO\} \$\{BOAT_SAFE\}`, 3200\);/);
+  assert.match(ss, /toast\(`\$\{SHIP_GO\[pl\]\} \$\{BOAT_SAFE\}`, 3200\);/);
   assert.match(ss, /if \(ui\.reduce\) return;\n\s*ui\.sail = \{ at: performance\.now\(\) \};\n\s*ui\.paused = true;/, '움직임 줄이기면 그림 없이 · 그동안 멈춤');
   assert.match(body('endSail'), /ui\.sail = null;\n\s*ui\.paused = false;/);
   // Codex 189차 — 늦게 뜨는 알림은 그 물가·그 출항일 때만
   assert.match(ss, /const sid = \(ui\.sailN = \(ui\.sailN \|\| 0\) \+ 1\);/);
-  assert.match(ss, /if \(ui === me && ui\.sailN === sid && ui\.place === 'boat' && ui\.st === 'ready' && !ui\.sail/);
+  assert.match(ss, /if \(ui === me && ui\.sailN === sid && ui\.place === pl && ui\.st === 'ready' && !ui\.sail/);
   assert.match(fv, /if \(ui === me && ui\.st === 'ready' && !ui\.dexOpen && !ui\.sail && ui\.place === place\) toast\('🎣 던지기를 눌러요'\);/);
   assert.match(fv, /pitch: st === 'fight' \? -0\.12 : 0, lite: ui\.lite \}\);/, '느린 기기면 걸린 것을 가볍게');
   assert.match(fv, /root\.addEventListener\('pointerdown', \(\) => \{ if \(ui && ui\.sail\) endSail\(\); \}/, '누르면 넘김');

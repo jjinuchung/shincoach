@@ -40,6 +40,7 @@ import { copyTour, mergeTour } from './aquatour.js'; // 🎟️ 아쿠아리움 
 import { milesOf, mergeMiles } from './mileage.js'; // 💳 마일리지로 판 날 기록 (v495 — 순수)
 import { copyPiano, mergePiano, PIANO_DAILY } from './piano.js'; // 🎹 음악 과목 복사·병합·하루 칸 (v402 — 순수)
 import { copyEnTest, mergeEnTest, mergeEnThrow, EN_TEST_DAILY } from './entest.js'; // 🎬 영어 영상 시험 칸·🎯 영어 잡기 장부 복사·병합·하루 칸 (v430 — 순수, grammar·korean만 import)
+import { YARD_DAILY } from './shipyard.js'; // 🚢 조선소 하루 칸 (v498 — 순수, fishing만 import)
 import { copyLake, mergeLake } from './fishing.js'; // 🎣 학습 낚시터 도감·하루 💰 복사·병합 (v366 — 순수, 아무것도 import하지 않음)
 import { SSOK_DAILY, SSOK_DAY_LISTS } from './ssokworld.js'; // 🌀 쏙쏙 여섯 땅 하루 칸 (v440 — 순수, 아무것도 import하지 않음)
 import { teraTypeOf, teraCost, teraDefault, TERA_FIXED, TERA_SHARD_ID } from './tera.js'; // 💎 테라스탈타입 바꾸기 규칙 (순수 — journey·montypes만, db를 안 부른다)
@@ -52,7 +53,7 @@ import { copyJourney, mergeJourney } from './journey.js'; // 🎒 포켓몬 대�
 import { pickGhost, readGhosts, writeGhosts, addGhosts, dropGhost } from './ghosts.js'; // 👻 되살린 백업의 영상 자리 (v361 — 순수·localStorage, import 없음)
 import { knownOf, mergeKnown, seenOf, mergeSeen, gMissOf, mergeGMiss, diagOf, mergeDiag, giftOf, mergeGift, videoSeenOf, mergeVideoSeen } from './grammar.js'; // 📝 영어 문법 기록 (v348 — 순수, korean·korwords만 import · v350 🎬 낸 영상 문제)
 const DB_NAME = 'shincoach';
-const DB_VERSION = 12; // v495 12 — 옛 v494 창이 🟪 그날 받은 음악스톤(piano.days.st·st0)을 지워 또 받지 못하게 · v484 11 — 옛 v483 창이 🔮 만난 신비한 생물(fishing.myths)을 지워 같은 날 또 받지 못하게 · v483 10 — 옛 v482 창이 🌀 태풍 섬 기록(isle의 t_ 자리·조개·일)을 지우지 못하게 · v482 9 — 옛 v481 창이 🧸 만난 친구(fishing.pals)를 지우지 못하게 · v429 5 — 옛 창이 음악 잡기 장부를 지우지 못하게 · v471 6 — 옛 v470 창이 🍱 보관함·📖 요리책의 새 재료·요리를 지우지 못하게(Codex 325 P2 · 아버님 12-21 「판 번호 올리기」) · v477 7 — 옛 v476 창이 🎯 대물 받은 날(fishing.bigDay)을 지워 같은 날 또 받지 못하게(Codex 346 P2-2 · 아버님 12-22 「그래 진행해」) · v480 8 — 옛 v479 창이 12개 넘게 보관한 🍱 요리를 잘라 버리지 못하게 · 판 번호만 · 스토어 변화 없음(옛 창은 onversionchange로 닫힘)
+const DB_VERSION = 13; // v498 13 — 옛 v497 창이 🚢 배 키우기(fishing.ship — 넘어간 문제 수·그날 공사)를 지워 배가 되돌아가지 않게 · v495 12 — 옛 v494 창이 🟪 그날 받은 음악스톤(piano.days.st·st0)을 지워 또 받지 못하게 · v484 11 — 옛 v483 창이 🔮 만난 신비한 생물(fishing.myths)을 지워 같은 날 또 받지 못하게 · v483 10 — 옛 v482 창이 🌀 태풍 섬 기록(isle의 t_ 자리·조개·일)을 지우지 못하게 · v482 9 — 옛 v481 창이 🧸 만난 친구(fishing.pals)를 지우지 못하게 · v429 5 — 옛 창이 음악 잡기 장부를 지우지 못하게 · v471 6 — 옛 v470 창이 🍱 보관함·📖 요리책의 새 재료·요리를 지우지 못하게(Codex 325 P2 · 아버님 12-21 「판 번호 올리기」) · v477 7 — 옛 v476 창이 🎯 대물 받은 날(fishing.bigDay)을 지워 같은 날 또 받지 못하게(Codex 346 P2-2 · 아버님 12-22 「그래 진행해」) · v480 8 — 옛 v479 창이 12개 넘게 보관한 🍱 요리를 잘라 버리지 못하게 · 판 번호만 · 스토어 변화 없음(옛 창은 onversionchange로 닫힘)
 
 // 학습 기록 스토어 (v2에서 추가)
 //  sentenceStats: 문장별 누적 { key: "<itemId>|<start×10>", itemId, start, en, ko, plays, listens, done, seconds,
@@ -604,6 +605,10 @@ const DAILY_SUMS = ['seconds', 'speakAttempts', 'speakPass', 'puzzles', 'puzzleS
   'fishMyth',
   //   💡 푸는 법을 보고 푼 숫자판 수학 낸·맞힌 수(v486 — 수학 칸 안의 몫 · ✍️ 직접 쓰기 칸에는 안 넣는다)
   'fishTipQ', 'fishTipOk',
+  //   🛳️🚢 그 가운데 섬 둘레 바다·먼 큰 바다에서 낚은 마리(v498 — fishCatch 안의 몫)
+  'fishIslet', 'fishOcean',
+  // 🚢 조선소 (2027-01-02 v498, shipyard.js · yardview.js) — 창에 머문 초(🕒) · 과목마다 첫 답으로 낸·맞힌 문제 · 그 가운데 배 이야기·직접 쓰기·🤷·💡 · 한 번 더 · 같이 풀기 · 끝낸 공사 · 과목마다 차례 자리
+  ...YARD_DAILY,
   // 🎟️ 아쿠아리움 손님 맞이 (2026-11-08 v401, aquatour.js) — 맞이한 무리 · 받은 💰(📊 장부 💰까지) · 🎟️ 매표 낸·맞힌 · 해설 과목마다(🐟 수조 물고기 수학은 수학 칸 안의 몫) · 2·3단계 · 📊 장부 질문
   'aqGroups', 'aqCoins', 'aqPayQ', 'aqPayOk', 'aqFmQ', 'aqFmOk', 'aqBookQ', 'aqBookOk', 'aqMathQ', 'aqMathOk', 'aqEnQ', 'aqEnOk', 'aqKorQ', 'aqKorOk', 'aqNsQ', 'aqNsOk', 'aqLv2Q', 'aqLv2Ok', 'aqLv3Q', 'aqLv3Ok',
   //   과목마다 그날 차례 줄에서 넘긴 자리(단계가 낮아 버린 문제까지 — 다시 열면 그 뒤부터 · Codex 203차 · 📤엔 안 씀)
@@ -629,11 +634,12 @@ const DAILY_FLAGS = ['goalRewarded', 'hpMissed', 'reviewGolden', 'essayDone'];
 // 🎣 fishMathKeys: 낚시터에서 낸 「이미 배운 수학」 문제 한 줄씩 '칸|맞음 0·1|시각' (v377 — 칸별 맞힘을 📤에 · 합집합이라 두 기기가 같은 줄을 두 번 세지 않는다)
 // 🔁 fishRedoKeys: 다시 풀기 한 줄씩 '칸|차례 1·2|맞음|시각' (v387 — 다음 낚시 날 몫·「거듭 틀린 칸」을 이것으로) · 🎚️ fishSteps: 그날 과목 단계 'english:1'·'top:english' (그날 처음 열 때 한 번 적음) ·
 //   🔁 fishRedoWait: 틀린 배운 칸 '칸|단계|문제 글 지문|시각' (Codex 190차 — 다시 열거나 다음 날에도 같은 단계·다른 문제로)
+//   🚢 yardMathKeys: 조선소에서 낸 배운 수학 '칸|맞음 0·1|시각' (v498 — fishMathKeys와 같은 꼴 · 같이 풀기(lakehelp)가 두 줄을 함께 본다)
 //   🤝 fishHelpKeys: 같이 풀기·바로 혼자·사흘 뒤 확인 한 줄씩 '칸|c·s·k|맞음|처음 막힌 줄|지문|시각' (v486, lakehelp.js — 칸마다 지금 자리를 이 줄로 셈한다)
 // 🌀 ssokLands·ssokMedals: 그날 끝까지 한 땅 · 🏅 받은 땅 id (v440, ssokworld.ssokDayDelta — 📤 「다녀온 땅 · 🏅」 · 합집합이라 두 판·두 기기가 같은 땅을 두 번 적지 않는다) ·
 //   ssokBouts: 🤖 보스 싸움 한 판마다 '땅@시작 시각:단계끝:초:남은 ❤️:처음 ❤️' (v464 · 시작 시각이 판마다 달라 합쳐도 같은 판은 한 번)
 // 🎮 gameRounds: 판마다 한 줄 '게임@시작 시각:e·q' (v444, gameday.gameDayDelta — 📤 「🎮 게임별」 · 시작 시각이 판마다 달라 두 기기를 합쳐도 같은 판은 한 번)
-const DAILY_LISTS = ['reviewStoneKeys', 'favExtraKeys', 'speakFirstKeys', ...SSOK_DAY_LISTS, ...GAME_DAY_LISTS, 'useSlots', 'fishHelpKeys', 'essaySayKeys', 'fishMathKeys', 'fishRedoKeys', 'fishSteps', 'fishRedoWait', ...SUN_DAY_LISTS, ...ONE_DAY_LISTS, ...KOR_DAY_LISTS, ...PUZZLE_DAY_LISTS];
+const DAILY_LISTS = ['reviewStoneKeys', 'favExtraKeys', 'speakFirstKeys', ...SSOK_DAY_LISTS, ...GAME_DAY_LISTS, 'useSlots', 'fishHelpKeys', 'essaySayKeys', 'fishMathKeys', 'yardMathKeys', 'fishRedoKeys', 'fishSteps', 'fishRedoWait', ...SUN_DAY_LISTS, ...ONE_DAY_LISTS, ...KOR_DAY_LISTS, ...PUZZLE_DAY_LISTS];
 
 /** 빈 오늘 기록 (모든 수치 0, 모든 플래그 false) */
 export function emptyDaily(date) {

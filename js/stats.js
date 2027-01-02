@@ -32,7 +32,8 @@ import { topicById, topicLabel, topicWeekLine } from './essaytopic.js'; // 💡 
 import { MSG_LEN, FROM, iconOf } from './familymsg.js'; // 💌 한 줄 메시지 (v288) · 📮 편지 포켓몬이 보낸 말 표시 (v415)
 import { allMsgs, addLocal, seenNow } from './familyview.js';
 import { helpDayText, helpNowLine } from './lakehelp.js'; // 🤝 (v486)
-import { SPECIES, lakeOf, lakeDayLine, FISH_COINS, FISH_DAY_MIN, SHARE_MIN, SHARE_MAX, PLACES, PLACE_KO, RIVER_NEED, SEA_NEED, BOAT_NEED, placeOpen, GEAR, hasGear, pickOf, lenLabel, STEP_NEED, STEP_UP, STEP_DOWN } from './fishing.js'; // 🎣 학습 낚시터 📊 카드 (v366 — 순수 · v368 🏞️ 강·🎒 채비 · v386 🚤 배 · v387 🔁·🎚️)
+import { yardDayLine } from './shipyard.js'; // 🚢 조선소 (v498)
+import { SHIPS, shipOf, shipAt, SPECIES, lakeOf, lakeDayLine, FISH_COINS, FISH_DAY_MIN, SHARE_MIN, SHARE_MAX, PLACES, PLACE_KO, RIVER_NEED, SEA_NEED, BOAT_NEED, placeOpen, GEAR, hasGear, pickOf, lenLabel, STEP_NEED, STEP_UP, STEP_DOWN } from './fishing.js'; // 🎣 학습 낚시터 📊 카드 (v366 — 순수 · v368 🏞️ 강·🎒 채비 · v386 🚤 배 · v387 🔁·🎚️)
 
 const $ = (id) => document.getElementById(id);
 
@@ -479,7 +480,7 @@ export async function renderStats() {
   try {
     const lk = lakeOf(getProfileSnapshot().fishing);
     const kinds = SPECIES.filter((s) => lk.dex[s.key]);
-    const rows = daily.filter((d) => d && d.date && lakeDayLine(d)).slice(-7).reverse();
+    const rows = daily.filter((d) => d && d.date && (lakeDayLine(d) || yardDayLine(d))).slice(-7).reverse();
     if (rows.length || kinds.length) {
       const cl = card('🎣 학습 낚시터');
       cl.appendChild(el('p', 'stats-note', `낚시하며 이미 배운 문제(대여행과 같은 원천)를 풀어요 — 던지기·밑밥·바늘 걸기·사투·뜰채마다 문제 · 지난 7일 덜 한 과목이 더 자주(한 과목 ${Math.round(SHARE_MIN * 100)}~${Math.round(SHARE_MAX * 100)}%) · 하루 ${FISH_DAY_MIN}분이 기본(⚙) · 💰 별 하나에 ${FISH_COINS.perStar} · 새 종·🏅 월척 +${FISH_COINS.newKind} · 하루 ${FISH_COINS.dayMax}까지 · 🏞️ 강은 저수지 도감 ${RIVER_NEED}종 · 🌊 바다는 강 도감 ${SEA_NEED}종 · 🚤 배 낚시는 바다 도감 ${BOAT_NEED}종이면 열려요(🌬️ 바람 부는 날은 배가 쉼) · 🎒 채비는 💰로 한 번 사면 계속(미끼만 같은 별 안에서 두 배쯤) · 🔁 틀린 배운 수학 칸은 다음 물고기·다음 낚시 날에 한 번씩 다시 풀고, 그래도 틀리면 「거듭 틀린 칸」 · 🎚️ 과목마다 지금 단계로 ${STEP_NEED}문제 넘게 쌓이면 ${Math.round(STEP_UP * 100)}% 넘게 맞힌 과목은 한 단계 위, ${Math.round(STEP_DOWN * 100)}% 아래는 한 단계 아래(그날 처음 열 때) · 문제 하나하나는 안 적어요.`));
@@ -501,12 +502,20 @@ export async function renderStats() {
       gr.appendChild(el('span', 'name', '🎒 채비'));
       gr.appendChild(el('span', 'meta', `${bought.length ? bought.map((g) => `${g.emoji} ${g.ko}`).join(' · ') : '산 것 없음'} · 지금 ${PLACE_KO[pk.place]} · 미끼 ${(GEAR.find((g) => g.id === pk.bait) || GEAR[0]).ko}`));
       cl.appendChild(gr);
+      // 🚢 배 키우기 (v498) — 지금 배 · 만드는 배
+      if (placeOpen(pf.fishing, 'boat')) {
+        const sh = shipAt(shipOf(pf.fishing).q);
+        const sr = el('div', 'stats-row');
+        sr.appendChild(el('span', 'name', '🚢 배'));
+        sr.appendChild(el('span', 'meta', `지금 ${SHIPS[sh.level].ko}${sh.next > 0 ? ` · ${SHIPS[sh.next].ko} 만드는 중 — 공사 ${sh.part}/${SHIPS[sh.next].works}, 이번 공사 ${sh.at}/10 문제` : ' · 만들 수 있는 배를 다 만듦'}`));
+        cl.appendChild(sr);
+      }
       const helpNow = helpNowLine(daily, todayKey()); // 🤝 같이 풀 칸·확인 기다리는 칸·쉬는 칸 (v486)
       if (helpNow) cl.appendChild(el('p', 'stats-note', helpNow));
       for (const d of rows) {
         const row = el('div', 'stats-row');
         row.appendChild(el('span', 'name', d.date.slice(5)));
-        row.appendChild(el('span', 'meta', [lakeDayLine(d).replace(/^🎣 낚시터 /, ''), helpDayText(d)].filter(Boolean).join(' · ')));
+        row.appendChild(el('span', 'meta', [lakeDayLine(d).replace(/^🎣 낚시터 /, ''), helpDayText(d), yardDayLine(d)].filter(Boolean).join(' · ')));
         cl.appendChild(row);
       }
       main.appendChild(cl);

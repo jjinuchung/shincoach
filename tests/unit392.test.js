@@ -525,8 +525,13 @@ test('📐 🎣 언제 내나: 몫이 있고 바로 앞이 📐이 아닐 때만
     const c = fishMathQ(light, s, '', 1, { stage: 3, ask: true });
     assert.ok(c && c.ud === undefined && c.kind !== 'unit', '③을 못 만들면 쉬운 단계로 내리지 않고 보통 문제');
   }
-  // 도감 기록은 종마다 최대 길이까지라 가장 무거워도 100 kg 아래 (🐾과 같은 범위 — 따로 막지 않는다)
-  assert.ok(fishPool(ALL).every((x) => x.H < 10000) && fishPool({ dex: { daemuneo: { n: 1, best: 500 }, busiri: { n: 1, best: 400 } } }).every((x) => x.H < 10000));
+  // 저수지·강·바다·배 물고기는 가장 무거워도 100 kg 아래 · 🚢 큰 바다의 100 kg 넘는 것(개복치·황새치·참다랑어)은 도감엔 있지만 📐에는 안 나온다 (v498)
+  const SEA = { dex: { ...ALL.dex, chamdarang: { n: 1, best: 260 }, gaebokchi: { n: 1, best: 200 }, hwangsaechi: { n: 1, best: 350 } } };
+  const over = fishPool(SEA).filter((x) => x.H >= 10000).map((x) => x.key);
+  assert.deepEqual(over.sort(), ['chamdarang', 'gaebokchi', 'hwangsaechi']);
+  const names = fishPool(SEA).filter((x) => over.includes(x.key)).map((x) => x.ko);
+  for (let s = 1; s <= 900; s++) for (const stage of [1, 2, 3]) { const q = fishMathQ(SEA, s, '', 1, { stage, ask: true }); if (q && q.ud) assert.ok(!names.some((n) => q.facts.join().includes(n)), `${s} ${q.facts}`); }
+  assert.ok(fishPool({ dex: { daemuneo: { n: 1, best: 500 }, busiri: { n: 1, best: 400 } } }).every((x) => x.H < 10000));
   // 다른 꼴을 하나도 못 만드는 도감이면 옛 꼴로 — 다지기 때문에 문제가 사라지지 않게 (Codex 195차 #5)
   const soft = { dex: { jukkumi: { n: 1, best: 20 }, chammuneo: { n: 1, best: 80 } } };
   for (let s = 1; s <= 200; s++) {

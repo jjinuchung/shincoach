@@ -31,7 +31,7 @@
 //   ⚡ 챔질 손맛 onHook → fishHookN·fishHookFast · 🥅 써서 두 번 틀려 넘어감 onNetFree → fishNetFree (한 마리 문제 수는 fishing.STARS·chumOf)
 import { holdHome } from './homefree.js';
 import { openLake, isLakeOpen, openDexView, isDexOpen } from './fishview.js';
-import { SUBJECTS, doneOf, subjectShares, dayLeftSec, FISH_DAY_Q, FISH_DAY_MIN, FISH_FM_Q, FISH_LV_Q, FISH_REDO_Q, FISH_PAD_Q, FISH_MATH_AT, FISH_TIP_Q, FISH_AGAIN_Q, FISH_RIVER, FISH_SEA, FISH_BOAT, FISH_HOOK, FISH_NET_FREE, FISH_BIG, bigTargetOf, bigDone, bigHomeLine, fishMathKey, redoKey, redoPlan, redoQueue, qFingerprint, waitKey, subjectSteps, stepLines, okOfDay, WEATHER, weatherOf, dexRows, pickOf, riverOpen, seaOpen, boatOpen, boatRest, GEAR, hasGear, PLACE_KO } from './fishing.js';
+import { SUBJECTS, doneOf, subjectShares, dayLeftSec, FISH_DAY_Q, FISH_DAY_MIN, FISH_FM_Q, FISH_LV_Q, FISH_REDO_Q, FISH_PAD_Q, FISH_MATH_AT, FISH_TIP_Q, FISH_AGAIN_Q, FISH_PLACE, isletOpen, oceanOpen, workState, FISH_HOOK, FISH_NET_FREE, FISH_BIG, bigTargetOf, bigDone, bigHomeLine, fishMathKey, redoKey, redoPlan, redoQueue, qFingerprint, waitKey, subjectSteps, stepLines, okOfDay, WEATHER, weatherOf, dexRows, pickOf, riverOpen, seaOpen, boatOpen, boatRest, GEAR, hasGear, PLACE_KO } from './fishing.js';
 import { fishMathQ, fishMathReady } from './fishmath.js';
 import { helpTurn, helpKey, helpRows } from './lakehelp.js'; // 🤝 같이 풀기 (v486)
 import { UNIT_DRILL, unitStage, unitFishToday, unitFishCommit, answerSecOf } from './mathprog.js';
@@ -53,6 +53,7 @@ import { waitingOf } from './aquatour.js'; // 🎟️ 아쿠아리움 손님 맞
 
 let cardBox = null;
 const ui = { busy: false, src: null };
+let yardBusy = false; // 🚢 조선소를 여는 중 (v498)
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -123,6 +124,15 @@ export async function mountLakeCard(box) {
     aq.addEventListener('click', () => { openAquaNow().catch(() => {}); });
     row.appendChild(aq);
   }
+  // 🚢 조선소 (v498) — 배 낚시가 열린 뒤 · 낚시가 끝난 날에도 공사는 할 수 있다
+  if (boatOpen(lakeRaw())) {
+    const yd = el('button', 'lk-home-aq is-yard');
+    yd.type = 'button';
+    yd.appendChild(el('b', '', '🚢'));
+    yd.appendChild(el('span', '', '조선소'));
+    yd.addEventListener('click', () => openYardNow(null, left > 0));
+    row.appendChild(yd);
+  }
   b.appendChild(row);
   b.hidden = false;
 }
@@ -133,10 +143,28 @@ export async function openAquaNow(onClose) {
   // 닫으면 홈 띠도 다시 — 🎟️ 손님을 맞이했으면 🔔를 내린다 (v401)
   m.openAqua({ onClose: () => { if (onClose) onClose(); if (cardBox && !isLakeOpen()) mountLakeCard(cardBox).catch(() => {}); } });
 }
+/**
+ * 🚢 조선소 열기 (v498) — 화면 코드는 들어갈 때 받는다 · done(go) = 낚시터가 시계를 되돌릴 때(go = 새 배로 갈 물가) ·
+ * 낚시터 없이 열었으면(홈 · 낚시 끝 화면) 새 배를 「타고 나가기」로 그 물가를 고르고 낚시터를 연다
+ */
+export function openYardNow(done, canSail) {
+  const inLake = typeof done === 'function';
+  if (!inLake && (ui.busy || yardBusy || isLakeOpen())) return Promise.resolve(); // 낚시터를 여는 중에 함께 누르면 두 창이 겹쳐 조선소 뒤에서 낚시 시간이 흐른다 (Codex 394차)
+  yardBusy = true;
+  let ended = false;
+  const end = (go) => {
+    if (ended) return;
+    ended = true;
+    if (inLake) { done(go); return; }
+    if (cardBox && !isLakeOpen()) mountLakeCard(cardBox).catch(() => {});
+    if (go) lakePick({ place: go }).then((r) => (r && r.ok ? r : lakePick({ place: go }))).then(() => openLakeNow()).catch(() => {}); // 저장이 한 번 안 되면 한 번 더
+  };
+  return import('./yardview.js').then((m) => m.openYard({ onClose: end, canSail: !!canSail })).catch(() => end(null)).finally(() => { yardBusy = false; }); // 못 열었으면 낚시터 시계를 되돌린다
+}
 /** 📖 도감 창만 (홈 띠에서) */
 export function openLakeDex() {
   if (isDexOpen()) return;
-  openDexView(dexRows(lakeRaw()), { friends: friendDex(), myths: mythRows(lakeRaw()) });
+  openDexView(dexRows(lakeRaw()), { friends: friendDex(), myths: mythRows(lakeRaw()), open: { islet: isletOpen(lakeRaw()), ocean: oceanOpen(lakeRaw()) } });
 }
 
 // ───────────── 창 열기 ─────────────
@@ -411,7 +439,7 @@ export async function keepCatch(f, put, catchFn = lakeCatch) {
   let r = null;
   try { r = await catchFn({ key: f.key, cm: f.cm }); } catch { r = null; }
   if (!r || !r.ok) return { ok: false, why: (r && r.why) || 'save' };
-  put({ fishCatch: 1, ...(f.place === 'river' ? { [FISH_RIVER]: 1 } : {}), ...(f.place === 'sea' ? { [FISH_SEA]: 1 } : {}), ...(f.place === 'boat' ? { [FISH_BOAT]: 1 } : {}), ...(r.big ? { [FISH_BIG]: 1 } : {}) });
+  put({ fishCatch: 1, ...(Object.prototype.hasOwnProperty.call(FISH_PLACE, f.place) ? { [FISH_PLACE[f.place]]: 1 } : {}), ...(r.big ? { [FISH_BIG]: 1 } : {}) });
   return { ok: true, first: !!r.first, best: !!r.best, coins: nz(r.coins), ...(r.big ? { big: true } : {}), ...(r.opened ? { opened: true } : {}), ...(r.seaOpened ? { seaOpened: true } : {}), ...(r.boatOpened ? { boatOpened: true } : {}) };
 }
 /**
@@ -470,6 +498,8 @@ export function gearState(p = getProfileSnapshot()) {
     river: riverOpen(p && p.fishing),
     sea: seaOpen(p && p.fishing),
     boat: boatOpen(p && p.fishing),
+    islet: isletOpen(p && p.fishing), // 🛳️🚢 (v498)
+    ocean: oceanOpen(p && p.fishing),
   };
 }
 
@@ -504,7 +534,7 @@ function testWeather() {
 }
 /** 🎣 낚시터 열기 — 문제 원천·지난 7일·오늘 기록을 읽고 창을 띄운다 */
 export async function openLakeNow() {
-  if (ui.busy || isLakeOpen()) return;
+  if (ui.busy || yardBusy || isLakeOpen()) return;
   ui.busy = true;
   const ready = holdHome(); // 준비하는 사이 🏆·❄️ 창이 저절로 뜨지 않게 (v490)
   const sub = cardBox && cardBox.querySelector('.lk-home-sub');
@@ -560,6 +590,11 @@ export async function openLakeNow() {
       riverOpen: riverOpen(lakeRaw()),
       seaOpen: seaOpen(lakeRaw()), // 🌊 (v369)
       boatOpen: boatOpen(lakeRaw()), // 🚤 (v386)
+      isletOpen: isletOpen(lakeRaw()), // 🛳️ 섬 둘레 바다 · 🚢 먼 큰 바다 (v498)
+      oceanOpen: oceanOpen(lakeRaw()),
+      yard: (done) => { openYardNow(done, true); }, // 🔨 조선소 (v498)
+      yardEnd: () => { openYardNow(null, false); }, // 낚시가 끝난 화면에서 (낚시터는 닫힘)
+      yardOk: () => workState(lakeRaw(), clockDay()) === 'ok',
       pick: pk,
       gear: () => gearState(),
       aqua: (done) => { openAquaNow(done).catch(() => { done(); }); },

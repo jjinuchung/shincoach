@@ -33,9 +33,10 @@ import {
   stageLevel, lvBadge, stepLevel, lvTop, stepUpLine, redoBadge, REDO_OK, netOwe, netGain, NET_MATH_FIRST, AGAIN_BADGE,
   chumOf, hookDeep, HOOK_FAST, HOOK_SLOW, netFree, NET_FREE, bigTilt, bigChip, BIG_GOT,
   mythFish, mythById, MYTH_SAY, MYTH_KIND,
-  BOAT_NEED, BOAT_OPENED, BOAT_GO, BOAT_SAFE, BOAT_REST, boatRest, softOf, sizeText, kindEmoji, lenLabel, SOFT_NOTE, STICK_HEAD, STICK_OFF, inkLine,
+  BOAT_NEED, BOAT_OPENED, BOAT_SAFE, BOAT_REST, SHIP_GO, SHIP_LOCK, isShipPlace, boatRest, softOf, sizeText, kindEmoji, lenLabel, SOFT_NOTE, STICK_HEAD, STICK_OFF, inkLine,
 } from './fishing.js';
 import { SCENE_W, SCENE_H, WATER_Y, DOCK_Y, DOCK_X, spotX, bottomY, drawFish, drawCell, paintStatic, drawWaterFx, drawRain, drawFloat, drawRings, drawDrops, drawRod, drawLine, drawNet, drawInk, drawBoat } from './fishart.js';
+import { drawAfloat } from './shipart.js'; // 🛳️🚢 큰 배 (v498)
 import { loadMyth, mythUrl, drawMyth, drawMythShadow, drawMythFoam, drawOmen, drawMythPhoto, mythDeepY, mythFromMouth, mythMouth, mythTopY } from './mythart.js'; // 🔮 (v484)
 import { avatarSrc } from './avatarart.js';
 import { sfx, unlock, vibrate } from './sfx.js';
@@ -50,13 +51,15 @@ const STAGE = {
   fight: '💪 힘껏 당기기',
   net: '🥅 뜰채로 뜨기',
 };
-const SPOT_EMOJI = { shore: '🏞️', weed: '🌿', deep: '🌊', riffle: '💦', rock: '⛰️', pool: '🌊', harbor: '⚓', tetra: '🧱', offshore: '🌊', sandbed: '🐚', reef: '⛰️', abyss: '🌊' }; // 🪨는 옛 기기 글꼴에 없어 네모로 보인다 (바위 밑·물속 바위도 ⛰️ · 🧱 Emoji 11은 있음)
+export const SPOT_EMOJI = { shore: '🏞️', weed: '🌿', deep: '🌊', riffle: '💦', rock: '⛰️', pool: '🌊', harbor: '⚓', tetra: '🧱', offshore: '🌊', sandbed: '🐚', reef: '⛰️', abyss: '🌊', cliff: '⛰️', kelp: '🌿', lee: '🌊', wake: '⚓', log: '🌳', blue: '🌊' }; // 🪨는 옛 기기 글꼴에 없어 네모로 보인다 (바위 밑·물속 바위도 ⛰️ · 🧱 Emoji 11은 있음)
 /** 둘째·셋째 자리가 열릴 때 한 줄 (낚시터마다) */
-const SPOT_OPEN = {
+export const SPOT_OPEN = {
   lake: { 2: '🌿 수초 밭이 열렸어요! 맞히고 던지면 더 멀리 가요', 3: '🌊 깊은 곳이 열렸어요! 큰 물고기가 살아요' },
   river: { 2: '⛰️ 바위 밑이 열렸어요! 맞히고 던지면 더 멀리 가요', 3: '🌊 깊은 소가 열렸어요! 큰 물고기가 살아요' },
   sea: { 2: '🧱 테트라포드가 열렸어요! 맞히고 던지면 더 멀리 가요', 3: '🌊 먼 바다가 열렸어요! 큰 물고기가 살아요' },
   boat: { 2: '⛰️ 물속 바위가 열렸어요! 맞히고 던지면 더 멀리 가요', 3: '🌊 깊은 바다가 열렸어요! 큰 녀석들이 살아요' },
+  islet: { 2: '🌿 바닷말 숲이 열렸어요! 맞히고 던지면 더 멀리 가요', 3: '🌊 섬 뒤 깊은 곳이 열렸어요! 큰 물고기가 살아요' }, // 🛳️🚢 (v498)
+  ocean: { 2: '🌳 떠다니는 통나무까지 닿아요! 맞히고 던지면 더 멀리 가요', 3: '🌊 깊고 푸른 바다가 열렸어요! 아주 큰 물고기가 살아요' },
 };
 /** ⚓ 출항 장면 길이(ms) — 누르면 바로 넘어간다 (v386) */
 const SAIL_MS = 2000;
@@ -162,10 +165,11 @@ export function openLake(host) {
   const riverOk = !!h.riverOpen;
   const seaOk = !!h.seaOpen;
   const boatOk = !!h.boatOpen;
+  const shipOk = { islet: !!h.isletOpen, ocean: !!h.oceanOpen }; // 🛳️ 섬 둘레 바다 · 🚢 먼 큰 바다 (v498 — 큰 배는 바람 부는 날에도 나간다)
   const wx0 = (h.weather && h.weather.key) || 'sun';
   // 🚤 마지막 물가가 배여도 🌬️ 바람 부는 날은 배가 쉬니 바다에서 (v386)
   const rested = h.place === 'boat' && boatOk && boatRest(wx0);
-  const place = rested ? (seaOk ? 'sea' : 'lake') : (h.place === 'river' && riverOk) || (h.place === 'sea' && seaOk) || (h.place === 'boat' && boatOk) ? h.place : 'lake';
+  const place = rested ? (seaOk ? 'sea' : 'lake') : (h.place === 'river' && riverOk) || (h.place === 'sea' && seaOk) || (h.place === 'boat' && boatOk) || shipOk[h.place] === true ? h.place : 'lake';
   ui = {
     host: h,
     st: 'ready',
@@ -189,6 +193,8 @@ export function openLake(host) {
     riverOpen: riverOk,
     seaOpen: seaOk,
     boatOpen: boatOk,
+    isletOpen: shipOk.islet, // 🛳️🚢 (v498)
+    oceanOpen: shipOk.ocean,
     sail: null, // ⚓ 출항 장면 { at } (v386)
     ink: null, // 💨 먹물 { at, x, y } (v386)
     marks: 0, // 이 한 마리의 사투 표시점 수 (v386 — 🐙 첫 표시점)
@@ -245,7 +251,7 @@ export function openLake(host) {
   bigShow();
   q$('.lk-dexbtn').hidden = true;
   const enter = () => {
-    if (place === 'boat') startSail(); // ⚓ 배로 들어오면 출항부터 (v386)
+    if (isShipPlace(place)) startSail(); // ⚓ 배로 들어오면 출항부터 (v386 · 큰 배도 v498)
     else if (rested) toast(BOAT_REST, 3600); // 🌬️ 오늘은 배가 쉬어 바다에서 (v386)
     else {
       // 들어설 때 날씨 한 줄 → 던지기 안내
@@ -298,7 +304,7 @@ function lakeDex() {
   try { rows = ui.host.dexRows() || []; } catch { rows = []; }
   ui.paused = true;
   ui.dexOpen = true;
-  openDexView(rows, { friends: ui.host.friendDex ? ui.host.friendDex() : [], myths: ui.host.mythDex ? ui.host.mythDex() : [], onClose: () => { if (ui === me) { ui.dexOpen = false; ui.paused = false; ui.last = 0; ui.touchAt = performance.now(); } } });
+  openDexView(rows, { friends: ui.host.friendDex ? ui.host.friendDex() : [], myths: ui.host.mythDex ? ui.host.mythDex() : [], open: { islet: ui.isletOpen, ocean: ui.oceanOpen }, onClose: () => { if (ui === me) { ui.dexOpen = false; ui.paused = false; ui.last = 0; ui.touchAt = performance.now(); } } });
 }
 /**
  * 도감 창 (낚시터 위 · 홈 띠 「📖 도감」 둘 다) — rows = fishing.dexRows(도감)
@@ -334,11 +340,12 @@ export function openDexView(rows, opts = {}) {
   const got = (pl) => list.filter((r) => homeOf(r) === pl && r.caught).length;
   // 🏞️ 강·🌊 바다·🚤 배 쪽은 열린 뒤에만 칸을 보인다 — 그 전엔 숫자 없이 한 줄 · 바다 줄은 강이, 배 줄은 바다가 열린 뒤에야 (v368 · v369 · v386)
   const openOk = { lake: true, river: got('river') > 0 || got('lake') >= RIVER_NEED, sea: got('sea') > 0 || got('river') >= SEA_NEED, boat: got('boat') > 0 || got('sea') >= BOAT_NEED };
+  for (const pl of ['islet', 'ocean']) openOk[pl] = got(pl) > 0 || !!(opts.open && opts.open[pl]); // 🛳️🚢 배를 만들어야 열린다 (v498)
   for (const pl of PLACES) {
-    if (!list.some((r) => homeOf(r) === pl) || (pl === 'sea' && !openOk.river) || (pl === 'boat' && !openOk.sea)) continue;
+    if (!list.some((r) => homeOf(r) === pl) || (pl === 'sea' && !openOk.river) || (pl === 'boat' && !openOk.sea) || (pl === 'islet' && !openOk.boat) || (pl === 'ocean' && !openOk.islet)) continue;
     body.appendChild(el('h3', 'lk-dex-place', `${PLACE_EMOJI[pl]} ${PLACE_KO[pl]}`));
     if (openOk[pl]) body.appendChild(dexGrid(list.filter((r) => homeOf(r) === pl)));
-    else body.appendChild(el('p', 'lk-dex-lock', '🔒 물고기를 더 만나면 길이 열려요'));
+    else body.appendChild(el('p', 'lk-dex-lock', SHIP_LOCK[pl] || '🔒 물고기를 더 만나면 길이 열려요'));
   }
   const myths = Array.isArray(opts.myths) ? opts.myths : []; // 🔮 신비 도감 (v484 — 열린 물가의 생물만 · 만나기 전엔 그림자)
   if (myths.length) {
@@ -373,6 +380,7 @@ export function openDexView(rows, opts = {}) {
 export function artFit(key, w, h) {
   const s = softOf(key);
   if (key === 'jangeo' || key === 'galchi') return { x: w / 2, y: h / 2, L: w * (120 / 132) };
+  if (key === 'gaebokchi') return { x: w / 2, y: h / 2, L: Math.min(w * 0.7, h / 1.4) }; // 위아래 지느러미가 높다 (v498)
   if (s === 'octo') return { x: w / 2, y: h * 0.42, L: Math.min(w * 0.7, h * 1.45) };
   if (s === 'squid') return { x: w / 2, y: h / 2, L: Math.min(w * 0.76, h * 2.9) };
   return { x: w / 2, y: h / 2, L: w * (104 / 132) };
@@ -447,6 +455,8 @@ function syncGear() {
   if (st && st.river) ui.riverOpen = true; // 열린 강·바다는 닫히지 않는다
   if (st && st.sea) ui.seaOpen = true;
   if (st && st.boat) ui.boatOpen = true;
+  if (st && st.islet) ui.isletOpen = true;
+  if (st && st.ocean) ui.oceanOpen = true;
   const r = syncPick(ui.pick, ui.owned, ui.pendPick, ui.st === 'ready' && !ui.busy);
   ui.pick = r.pick;
   ui.pendPick = r.pend;
@@ -467,15 +477,25 @@ function togglePlaces() {
   for (const pl of PLACES) {
     if (pl === 'sea' && !ui.riverOpen) continue; // 🌊 바다 줄은 강이 열린 뒤에야 (v369)
     if (pl === 'boat' && !ui.seaOpen) continue; // 🚤 배 줄은 바다가 열린 뒤에야 (v386)
+    if ((pl === 'islet' && !ui.boatOpen) || (pl === 'ocean' && !ui.isletOpen)) continue; // 🛳️🚢 앞 배가 있어야 줄이 보인다 (v498)
     const lock = !placeOk(pl);
     const rest = pl === 'boat' && ui.boatOpen && boatRest(ui.wx); // 🌬️ 오늘은 배가 쉼 (v386)
     const b = el('button', `lk-place${ui.place === pl ? ' is-on' : ''}`);
     b.type = 'button';
     b.appendChild(el('b', '', `${PLACE_EMOJI[pl]} ${PLACE_KO[pl]}`));
-    b.appendChild(el('span', '', rest ? '🌬️ 파도가 높아 오늘은 배가 쉬어요' : lock ? '🔒 물고기를 더 만나면 길이 열려요' : ui.place === pl ? '지금 여기' : '여기로 가기'));
+    b.appendChild(el('span', '', rest ? '🌬️ 파도가 높아 오늘은 배가 쉬어요' : lock ? SHIP_LOCK[pl] || '🔒 물고기를 더 만나면 길이 열려요' : ui.place === pl ? '지금 여기' : '여기로 가기'));
     b.disabled = lock;
     b.addEventListener('click', () => { touch(); switchPlace(pl); });
     box.appendChild(b);
+  }
+  // 🚢 조선소 — 배 낚시가 열린 뒤 (v498 · 공사하는 동안 낚시 시간은 멈춘다)
+  if (ui.boatOpen && typeof ui.host.yard === 'function') {
+    const y = el('button', 'lk-place is-yard');
+    y.type = 'button';
+    y.appendChild(el('b', '', '🔨 조선소'));
+    y.appendChild(el('span', '', '배를 만들러 가기'));
+    y.addEventListener('click', () => { touch(); lakeYard(); });
+    box.appendChild(y);
   }
   box.hidden = false;
   q$('.lk-toast').hidden = true; // 들어설 때 알림이 칸 뒤에 반쯤 가려 보이지 않게
@@ -488,7 +508,7 @@ function hidePlaces() {
 }
 /** 그 물가에 갈 수 있나 — 저수지는 늘 · 강·바다·배는 열린 뒤 · 배는 🌬️ 바람 부는 날 쉼 (v386) */
 function placeOk(pl) {
-  return pl === 'lake' || (pl === 'river' && ui.riverOpen) || (pl === 'sea' && ui.seaOpen) || (pl === 'boat' && ui.boatOpen && !boatRest(ui.wx));
+  return pl === 'lake' || (pl === 'river' && ui.riverOpen) || (pl === 'sea' && ui.seaOpen) || (pl === 'boat' && ui.boatOpen && !boatRest(ui.wx)) || (pl === 'islet' && ui.isletOpen) || (pl === 'ocean' && ui.oceanOpen);
 }
 /** 물가 바꾸기 — 던지기 전에만 · 하루 시간은 네 물가가 함께 쓴다 · 마지막 물가는 프로필에(onPick) · 배로 가면 ⚓ 출항 (v386) */
 function switchPlace(pl) {
@@ -501,7 +521,7 @@ function switchPlace(pl) {
   ui.shadows = [];
   ui.rings = [];
   ui.skyStep = -1; // 풍경을 다시 그림
-  if (pl === 'boat') startSail();
+  if (isShipPlace(pl)) startSail();
   else toast(`${PLACE_EMOJI[pl]} ${PLACE_KO[pl]}에 왔어요! ${weatherLine(ui.host.weather, pl) || '🎣 던지기를 눌러요'}`, 3000);
   try { const r = ui.host.onPick({ place: pl }); if (r && r.catch) r.catch(() => {}); } catch { /* 저장 못 해도 지금 낚시는 그대로 */ }
 }
@@ -510,11 +530,12 @@ function switchPlace(pl) {
  * 움직임 줄이기면 그림 없이 한 줄만 · 출항 한 줄 + 🦺 안전 한 줄 + 그 물가 날씨 한 줄
  */
 function startSail() {
-  const wl = weatherLine(ui.host.weather, 'boat');
+  const pl = ui.place; // 🚤 낚싯배 · 🛳️ 유람선 · 🚢 컨테이너선 (v498)
+  const wl = weatherLine(ui.host.weather, pl);
   const me = ui;
   const sid = (ui.sailN = (ui.sailN || 0) + 1); // 이 출항 — 그새 다른 물가로 갔거나 다시 출항했으면 늦은 날씨 줄을 안 띄운다 (Codex 189차)
-  toast(`${BOAT_GO} ${BOAT_SAFE}`, 3200);
-  if (wl) setTimeout(() => { if (ui === me && ui.sailN === sid && ui.place === 'boat' && ui.st === 'ready' && !ui.sail && !ui.dexOpen && !ui.shopOpen) toast(wl, 3000); }, ui.reduce ? 3300 : SAIL_MS + 1400);
+  toast(`${SHIP_GO[pl]} ${BOAT_SAFE}`, 3200);
+  if (wl) setTimeout(() => { if (ui === me && ui.sailN === sid && ui.place === pl && ui.st === 'ready' && !ui.sail && !ui.dexOpen && !ui.shopOpen) toast(wl, 3000); }, ui.reduce ? 3300 : SAIL_MS + 1400);
   if (ui.reduce) return;
   ui.sail = { at: performance.now() };
   ui.paused = true;
@@ -606,6 +627,21 @@ function lakeAqua() {
   ui.shopOpen = true;
   ui.covered = true;
   ui.host.aqua(() => { if (ui === me) { ui.covered = false; ui.shopOpen = false; ui.paused = false; ui.last = 0; ui.touchAt = performance.now(); ui.menuShown = ''; } });
+}
+/** 🚢 조선소 (v498) — 아쿠아리움처럼 던지기 전에만 · 공사하는 동안 낚시 시간은 멈춘다 · 새 배를 타고 나가면 그 바다로(go) */
+function lakeYard() {
+  if (!canMenu() || typeof ui.host.yard !== 'function') return;
+  hidePlaces();
+  const me = ui;
+  ui.paused = true;
+  ui.shopOpen = true;
+  ui.covered = true;
+  ui.host.yard((go) => {
+    if (ui !== me) return;
+    ui.covered = false; ui.shopOpen = false; ui.paused = false; ui.last = 0; ui.touchAt = performance.now(); ui.menuShown = '';
+    syncGear(); // 새 배로 열린 바다
+    if (go) switchPlace(go);
+  });
 }
 export function closeShop() {
   if (!shopRoot || shopRoot.hidden) return;
@@ -813,7 +849,7 @@ function nextSeed() {
   return ui.seed;
 }
 /** 물음 글 — em(밑줄 낱말 · 논술 「아닌」)이 있으면 그 낱말만 <u> (v378) */
-function qText(box, q) {
+export function qText(box, q) {
   const t = String(q.q || q.text || '');
   const i = q.em ? t.indexOf(q.em) : -1;
   if (i < 0) { box.appendChild(document.createTextNode(t)); return; }
@@ -1015,7 +1051,7 @@ function blankNode(q, text) {
   return out;
 }
 /** 💡 푸는 법 보기 — 누르면 풀이 첫 줄(답 자리는 빈칸) · 답을 쓰기 전에만 */
-function tipBox(q, onUse) {
+export function tipBox(q, onUse) {
   const wrap = el('div', 'lk-how');
   const b = el('button', 'lk-howbtn', '💡 푸는 법 보기');
   b.type = 'button';
@@ -1033,7 +1069,7 @@ function tipBox(q, onUse) {
  * 🤝 같이 풀기 (v486) — 풀이를 한 줄씩: 빈칸 없는 줄은 바로 보이고, 빈칸 줄에서 숫자판으로 채운다 → 채우면(틀리거나 🤷면 답을 보여 주고) 다음 줄 ·
  * 마지막 줄은 정답(문제의 채점 그대로 — lakeTyped) · 다 하면 가렸던 줄도 원래 글로, 「이제 혼자 해 볼래요」 · hooks.end(처음 막힌 줄 번호 · 0 = 없음)
  */
-function coach(box, q, hooks) {
+export function coach(box, q, hooks) {
   const list = el('ol', 'lk-steps');
   const padAt = el('div', 'lk-steps-pad');
   box.appendChild(list);
@@ -1511,7 +1547,7 @@ function showResult(f, info) {
   cv.style.width = `${w}px`; cv.style.height = `${hgt}px`;
   const g = cv.getContext('2d');
   g.scale(k, k);
-  const fit = sp.soft ? artFit(f.key, w, hgt) : { x: w / 2, y: hgt / 2, L: w * 0.86 };
+  const fit = sp.soft || sp.key === 'gaebokchi' ? artFit(f.key, w, hgt) : { x: w / 2, y: hgt / 2, L: w * 0.86 };
   drawFish(g, f.key, fit.x, fit.y, fit.L, { wag: 0.08 });
   again.focus();
 }
@@ -1681,6 +1717,15 @@ function dayEnd() {
     for (const f of ui.caught) list.appendChild(el('li', '', f.myth ? `🔮 ${mythById(f.myth).ko} 📸` : f.friend ? `🧸 ${f.ko}` : f.cell ? (f.core ? '🔴 지가르데 코어' : '🟢 지가르데 셀') : `${speciesOf(f.key).ko} ${f.cm.toFixed(1)}cm${speciesOf(f.key).photo ? ' 📸' : ''}`));
     card.appendChild(list);
   }
+  // 🚢 낚시는 끝나도 공사는 할 수 있다 (v498 — 낚시 시간과 따로)
+  let work = false;
+  try { work = typeof ui.host.yardOk === 'function' && !!ui.host.yardOk(); } catch { work = false; }
+  if (work) {
+    const y = el('button', 'lk-res-btn is-yard', '🔨 조선소 들르기');
+    y.type = 'button';
+    y.addEventListener('click', () => { const go = ui && ui.host.yardEnd; closeLake(); if (go) go(); });
+    card.appendChild(y);
+  }
   const home = el('button', 'lk-res-btn', '🏠 집으로');
   home.type = 'button';
   home.addEventListener('click', () => closeLake());
@@ -1771,7 +1816,9 @@ function drawSail(ctx, now) {
   for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x - 160 - i * 46, WATER_Y + 6 + i * 2); ctx.lineTo(x - 196 - i * 46, WATER_Y + 9 + i * 2); ctx.stroke(); }
   ctx.fillStyle = 'rgba(255,255,255,.75)';
   ctx.beginPath(); ctx.ellipse(x + 2, WATER_Y + 3, 14, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-  drawBoat(ctx, x, y, 1.1);
+  if (ui.place === 'islet') drawAfloat(ctx, 'tour', x - 138, y, 0.6);
+  else if (ui.place === 'ocean') drawAfloat(ctx, 'cargo', x - 148, y, 0.62);
+  else drawBoat(ctx, x, y, 1.1);
   if (k > 0.8) { ctx.fillStyle = `rgba(10,30,50,${((k - 0.8) / 0.2) * 0.6})`; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); }
 }
 function paintBg() {

@@ -41,7 +41,7 @@ import { copyJourney, startRule as jrStartRule, answerRule as jrAnswerRule, swap
 import { copyAqua, aquaTierRule, aquaBuyRule, aquaPutRule, aquaTakeRule, aquaSlotRule } from './aquarium.js'; // 🐠 진우 아쿠아리움 (v399 — 순수)
 import { copyTour, tourEndRule, bookRule as tourBookRule } from './aquatour.js'; // 🎟️ 아쿠아리움 손님 맞이 (v401 — 순수)
 import { copyPiano, pianoOf, tapRule as pianoTapRule, listenRule as pianoListenRule, monsDueRule as pianoMonsDueRule, stoneDueRule as pianoStoneDueRule, musicTakeRule, musicGiveBackRule, musicJudgedRule, musicThrowsLeft } from './piano.js'; // 🎹 음악 과목 (v402 — 순수 · v404 음악 포켓몬 · v429 🎯 잡기 기회)
-import { copyLake, catchRule as lakeCatchRule, friendRule as lakeFriendRule, mythRule as lakeMythRule, gearBuyRule as lakeGearRule, pickRule as lakePickRule, gearOf as lakeGearOf } from './fishing.js'; // 🎣 학습 낚시터 도감·💰 · 🎒 채비·고른 물가(v368) (순수)
+import { copyLake, catchRule as lakeCatchRule, friendRule as lakeFriendRule, mythRule as lakeMythRule, workRule as lakeWorkRule, gearBuyRule as lakeGearRule, pickRule as lakePickRule, gearOf as lakeGearOf } from './fishing.js'; // 🎣 학습 낚시터 도감·💰 · 🎒 채비·고른 물가(v368) (순수)
 import { copyEnTest, enTestOf, enTestRule, enTakeRule, enGiveBackRule, enThrowsLeft as enLeftOf, enDayKey } from './entest.js'; // 🎬 영어 영상 시험 칸·💰·🎯 영어 잡기 장부 (v430 — 순수)
 import { copyFilm, filmOf, draftRule as filmDraftRule, finishRule as filmFinishRule } from './film.js'; // 🎬 영화 감상문 (v485 — 순수)
 import { enTestsNow } from './entestsync.js'; // 🎬 시험이 있는 영상 제목 (v430 — 받아 둔 사본 · 화면 없음)
@@ -1197,6 +1197,10 @@ export function lakeFriend(id) {
 /** 🔮 신비한 생물을 만남 (v484) — 하루 한 마리 · 💰까지 저장된 프로필로 한 트랜잭션 */
 export function lakeMyth(id) {
   return houseDo((p) => lakeMythRule(p, id, Date.now()));
+}
+/** 🚢 조선소 문제 하나를 넘어감 (v498) — from = 화면이 본 문제 수(다른 창이 먼저 넘겼으면 'changed') · 저장된 프로필로 한 트랜잭션 */
+export function lakeWork(from) {
+  return houseDo((p) => lakeWorkRule(p, from, Date.now()));
 }
 /** 🎒 채비 사기 (v368) — 미끼·찌·낚싯대 색은 낚시 규칙 · 모자·조끼는 옷장 규칙(wearBuyRule — 사면 바로 입음) · 저장된 프로필로 한 트랜잭션(두 창이 두 번 사지 않게) */
 export function lakeBuy(id) {

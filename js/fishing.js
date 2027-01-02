@@ -121,16 +121,42 @@ const BOAT_LIST = [
   { key: 'daemuneo', ko: '대문어', star: 5, min: 80, max: 300, a: 0.0018, w: 1, soft: 'octo' },
   { key: 'busiri', ko: '부시리', star: 5, min: 50, max: 150, a: 0.009, w: 1 },
 ];
-/** 낚시터 네 곳 (v368 강 · v369 바다 · v386 배 낚시) — 저수지 · 강 · 바다 · 배 */
-export const PLACES = ['lake', 'river', 'sea', 'boat'];
-export const PLACE_KO = { lake: '저수지', river: '강', sea: '바다', boat: '배 낚시' };
-export const PLACE_EMOJI = { lake: '🏞️', river: '🏞️', sea: '🌊', boat: '🚤' };
-/** 모든 물고기 (도감 차례 = 저수지 16 → 강 8 → 바다 9 → 배 11) · home = 사는 낚시터 */
-export const SPECIES = [...LAKE_LIST.map((s) => ({ ...s, home: 'lake' })), ...RIVER_LIST.map((s) => ({ ...s, home: 'river' })), ...SEA_LIST.map((s) => ({ ...s, home: 'sea' })), ...BOAT_LIST.map((s) => ({ ...s, home: 'boat' }))];
+/**
+ * 🛳️ 섬 둘레 바다 6종 (v498 배 키우기 — 유람선을 만들면 열림) — 길이·무게식(W = a × L^b)은 FishBase 요약 쪽: 자리돔 17 cm · 용치놀래기 34 · 쏨뱅이 36.2 · 벵에돔 50 ·
+ * 삼치 113(8.0 kg) · 돌돔 80(6.4 kg) — 끝 길이는 식으로 셈한 무게가 기록된 최대 무게를 넘지 않는 데까지 · 돌돔은 24 cm 이하를 못 잡게 되어 있어(수산자원관리법 시행령) 25 cm부터
+ */
+const ISLET_LIST = [
+  { key: 'jaridom', ko: '자리돔', star: 1, min: 7, max: 16, a: 0.01622, b: 3.04, w: 3 },
+  { key: 'yongchi', ko: '용치놀래기', star: 1, min: 10, max: 30, a: 0.01096, b: 3.11, w: 3 },
+  { key: 'ssombaengi', ko: '쏨뱅이', star: 2, min: 10, max: 33, a: 0.01122, b: 3.11, w: 3 },
+  { key: 'bengedom', ko: '벵에돔', star: 3, min: 18, max: 47, a: 0.01585, b: 3.12, w: 2 },
+  { key: 'samchi', ko: '삼치', star: 4, min: 40, max: 105, a: 0.00347, b: 3.14, w: 2 },
+  { key: 'doldom', ko: '돌돔', star: 5, min: 25, max: 66, a: 0.01995, b: 3.01, w: 1 },
+];
+/**
+ * 🚢 먼 큰 바다 6종 (v498 — 컨테이너선을 만들면 열림) — FishBase: 날치 35 cm · 가다랑어 110(34.5 kg) · 만새기 210(40 kg) · 개복치 333(1,300 kg · 국내 55~271 cm) ·
+ * 황새치 455(650 kg) · 태평양참다랑어 300(450 kg) — 끝 길이는 섬 둘레 바다와 같은 규칙
+ */
+const OCEAN_LIST = [
+  { key: 'nalchi', ko: '날치', star: 1, min: 18, max: 34, a: 0.00646, b: 3.04, w: 3 },
+  { key: 'gadarang', ko: '가다랑어', star: 2, min: 35, max: 95, a: 0.01072, b: 3.11, w: 3 },
+  { key: 'mansaegi', ko: '만새기', star: 2, min: 50, max: 150, a: 0.01175, b: 2.88, w: 3 },
+  { key: 'gaebokchi', ko: '개복치', star: 3, min: 60, max: 270, a: 0.03548, b: 3.06, w: 2 },
+  { key: 'hwangsaechi', ko: '황새치', star: 4, min: 130, max: 400, a: 0.0038, b: 3.14, w: 2 },
+  { key: 'chamdarang', ko: '참다랑어', star: 5, min: 80, max: 280, a: 0.01349, b: 3.03, w: 1 },
+];
+/** 낚시터 여섯 곳 (v368 강 · v369 바다 · v386 배 낚시 · v498 섬 둘레 바다·먼 큰 바다) */
+export const PLACES = ['lake', 'river', 'sea', 'boat', 'islet', 'ocean'];
+export const PLACE_KO = { lake: '저수지', river: '강', sea: '바다', boat: '배 낚시', islet: '섬 둘레 바다', ocean: '먼 큰 바다' };
+export const PLACE_EMOJI = { lake: '🏞️', river: '🏞️', sea: '🌊', boat: '🚤', islet: '🛳️', ocean: '🚢' };
+/** 모든 물고기 (도감 차례 = 저수지 16 → 강 8 → 바다 9 → 배 11 → 섬 둘레 6 → 먼 바다 6) · home = 사는 낚시터 */
+export const SPECIES = [['lake', LAKE_LIST], ['river', RIVER_LIST], ['sea', SEA_LIST], ['boat', BOAT_LIST], ['islet', ISLET_LIST], ['ocean', OCEAN_LIST]].flatMap(([home, list]) => list.map((s) => ({ ...s, home })));
 export const SPECIES_KEYS = SPECIES.map((s) => s.key);
 /** 강에서도 가끔 나오는 저수지 물고기 넷 — 같은 별 안에서 몫 VISIT_W (도감 칸은 저수지 쪽) */
 export const RIVER_VISITORS = ['kkeuri', 'nuchi', 'ssogari', 'gangjun'];
 export const VISIT_W = 1;
+/** 물가마다 들르는 다른 물가 물고기 (v498 — 섬 둘레엔 노래미·볼락 · 먼 바다엔 전갱이·고등어도) · 별 안에서 몫 VISIT_W */
+const VISITORS = { river: RIVER_VISITORS, islet: ['noraemi', 'bollak'], ocean: ['jeongaeng', 'godeung'] };
 /** 강이 열리는 저수지 도감 종 수 */
 export const RIVER_NEED = 10;
 /** 바다가 열리는 강 도감 종 수 (v369 — 기본안 「이대로」) */
@@ -205,7 +231,18 @@ export const BOAT_SPOTS = [
   { key: 'reef', ko: '물속 바위', m: 14, need: 3, chum: 2, w: { ...SPOTS[1].w } },
   { key: 'abyss', ko: '깊은 바다', m: 20, need: 8, chum: 2, w: { ...SPOTS[2].w } },
 ];
-const SPOTS_OF = { lake: SPOTS, river: RIVER_SPOTS, sea: SEA_SPOTS, boat: BOAT_SPOTS };
+/** 🛳️ 섬 둘레 바다 · 🚢 먼 큰 바다의 자리 셋 (v498) — 거리·열리는 정답 수·별 몫·밑밥은 저수지 자리와 같다 */
+export const ISLET_SPOTS = [
+  { key: 'cliff', ko: '갯바위 앞', m: 8, need: 0, chum: 1, w: { ...SPOTS[0].w } },
+  { key: 'kelp', ko: '바닷말 숲', m: 14, need: 3, chum: 2, w: { ...SPOTS[1].w } },
+  { key: 'lee', ko: '섬 뒤 깊은 곳', m: 20, need: 8, chum: 2, w: { ...SPOTS[2].w } },
+];
+export const OCEAN_SPOTS = [
+  { key: 'wake', ko: '배 옆', m: 8, need: 0, chum: 1, w: { ...SPOTS[0].w } },
+  { key: 'log', ko: '떠다니는 통나무', m: 14, need: 3, chum: 2, w: { ...SPOTS[1].w } },
+  { key: 'blue', ko: '깊고 푸른 바다', m: 20, need: 8, chum: 2, w: { ...SPOTS[2].w } },
+];
+const SPOTS_OF = { lake: SPOTS, river: RIVER_SPOTS, sea: SEA_SPOTS, boat: BOAT_SPOTS, islet: ISLET_SPOTS, ocean: OCEAN_SPOTS };
 /** 그 낚시터의 자리 셋 */
 export function spotsOf(place) {
   return Object.prototype.hasOwnProperty.call(SPOTS_OF, place) ? SPOTS_OF[place] : SPOTS;
@@ -262,9 +299,9 @@ export function lengthOf(sp, streak, rng = Math.random) {
   const q = Math.pow(rng(), 1.6 / k);
   return Math.round((sp.min + (sp.max - sp.min) * q) * 10) / 10;
 }
-/** 무게 (g, 정수) — 길이로 어림 */
+/** 무게 (g, 정수) — 길이로 어림 · b = 길이의 거듭제곱(없으면 3 · v498 새 종은 FishBase 식 그대로) */
 export function weightOf(sp, cm) {
-  return Math.max(1, Math.round(sp.a * Math.pow(Math.max(0, Number(cm) || 0), 3)));
+  return Math.max(1, Math.round(sp.a * Math.pow(Math.max(0, Number(cm) || 0), sp.b || 3)));
 }
 /** 🏅 붙는 이름 — 붕어·떡붕어(월척·4짜) · 🌊 감성돔은 40 cm 「4짜」만 (v369) */
 export function badgesOf(key, cm) {
@@ -275,11 +312,11 @@ export function badgesOf(key, cm) {
   return [];
 }
 export const BADGE_KO = { wolcheok: '🏅 월척', sajja: '🏅 4짜' };
-/** 그 낚시터·별에서 나오는 물고기와 몫 [[종, 몫]] — 저수지는 저수지 물고기만 · 강은 강 물고기 + 저수지의 강 물고기 넷(몫 VISIT_W) · 바다·배는 그곳 것만 */
+/** 그 낚시터·별에서 나오는 물고기와 몫 [[종, 몫]] — 저수지·바다·배는 그곳 물고기만 · 강은 강 물고기 + 저수지의 강 물고기 넷(몫 VISIT_W) · 섬 둘레·먼 바다도 들르는 종 둘(v498) */
 export function poolAt(place, star) {
   const home = PLACES.includes(place) ? place : 'lake';
   const out = SPECIES.filter((x) => x.home === home && x.star === star).map((x) => [x, x.w]);
-  if (home === 'river') for (const k of RIVER_VISITORS) { const v = BY_KEY[k]; if (v.star === star) out.push([v, VISIT_W]); }
+  for (const k of VISITORS[home] || []) { const v = BY_KEY[k]; if (v.star === star) out.push([v, VISIT_W]); }
   return out;
 }
 /**
@@ -296,6 +333,88 @@ export function rollFish(spot, chum, streak, rng = Math.random, tilt = null, wan
   const sp = weighted(poolAt(place, star).map(([x, w]) => [x, w * tw(x)]), rng);
   const cm = lengthOf(sp, streak, rng);
   return { key: sp.key, star: sp.star, cm, g: weightOf(sp, cm), badges: badgesOf(sp.key, cm), place };
+}
+// 🚢 배 키우기 (v498 · 2027-01-02 설계안 「추천대로 해」) — 조선소에서 열 문제를 풀 때마다 공사 하나(부품 하나)가 끝나고, 부품이 다 모이면 다음 배가 된다 ·
+//   저장은 fishing.ship = { q 지금까지 넘어간 문제 수(줄지 않음), days { 날: 그날 끝낸 공사 수 } } 둘뿐 — 배·부품·이어 할 자리는 모두 q로 셈한다(두 기기를 합쳐도 큰 쪽)
+/** 공사 하나의 문제 수 · 하루에 끝낼 수 있는 공사 수 */
+export const WORK_Q = 10;
+export const WORK_DAY = 2;
+/** 배 차례 — works = 이 배가 되기까지 공사 수(앞 배에서부터) · place = 그 배로 가는 바다 */
+export const SHIPS = [
+  { key: 'skiff', ko: '낚싯배', emoji: '🚤', works: 0, place: 'boat' },
+  { key: 'tour', ko: '유람선', emoji: '🛳️', works: 3, place: 'islet' },
+  { key: 'cargo', ko: '컨테이너선', emoji: '🚢', works: 4, place: 'ocean' },
+];
+/** 저장해 두는 문제 수의 끝 — 뒤 판이 배를 더해도(크루즈선·우주 항공모함) 이 판이 그 수를 깎지 않게 넉넉히 */
+const SHIP_Q_MAX = 1000;
+const SHIP_WORKS = SHIPS.reduce((a, s) => a + s.works, 0);
+/** 고쳐 읽은 배 장부 (순수) — { q, days } */
+export function shipOf(raw) {
+  const s = isObj(raw) && isObj(raw.ship) ? raw.ship : {};
+  const src = isObj(s.days) ? s.days : {};
+  const days = {};
+  for (const k of Object.keys(src).filter((d) => isDay(d) && nz(src[d])).sort().slice(-PAID_DAYS)) days[k] = Math.min(99, nz(src[k]));
+  return { q: Math.min(SHIP_Q_MAX, nz(s.q)), days };
+}
+/** 병합 (순수) — 문제 수·날마다 공사 수 모두 큰 쪽 (옛 백업이 배를 되돌리거나 그날 공사를 더 열지 않게) */
+function mergeShip(a, b) {
+  const x = shipOf({ ship: a });
+  const y = shipOf({ ship: b });
+  const days = { ...x.days };
+  for (const k of Object.keys(y.days)) days[k] = Math.max(nz(days[k]), y.days[k]);
+  return shipOf({ ship: { q: Math.max(x.q, y.q), days } });
+}
+const shipPart = (s) => (s.q || Object.keys(s.days).length ? { ship: s } : {});
+/**
+ * 문제 수 → 지금 배 (순수) — { level 지금 배 번호, work 지금 공사 번호(0부터 · 모두 통틀어), at 그 공사에서 넘어간 문제 수, next 만드는 배 번호(-1 = 다 만듦), part 그 배의 몇째 부품(0부터) }
+ */
+export function shipAt(q) {
+  const work = Math.min(SHIP_WORKS, Math.floor(nz(q) / WORK_Q));
+  let level = 0;
+  let base = 0;
+  while (level + 1 < SHIPS.length && work >= base + SHIPS[level + 1].works) { level += 1; base += SHIPS[level].works; }
+  const top = level >= SHIPS.length - 1;
+  return { level, work, at: top ? 0 : nz(q) % WORK_Q, next: top ? -1 : level + 1, part: top ? 0 : work - base };
+}
+/** 그 물가에 가는 배 번호 (배로 안 가는 물가는 -1) */
+export function shipForPlace(place) {
+  return SHIPS.findIndex((s) => s.place === place);
+}
+/** 배를 타고 나가는 물가인가 (⚓ 출항 장면) */
+export const isShipPlace = (place) => shipForPlace(place) >= 0;
+/** 오늘 공사를 할 수 있나 (순수) → 'ok' · 'locked' 배 낚시가 아직 안 열림 · 'top' 다 만듦 · 'day' 오늘 공사를 다 함(하다 만 공사는 이어 할 수 있다) */
+export function workState(raw, day) {
+  if (!boatOpen(raw)) return 'locked';
+  const s = shipOf(raw);
+  const cur = shipAt(s.q);
+  if (cur.next < 0) return 'top';
+  return cur.at === 0 && nz(s.days[day]) >= WORK_DAY ? 'day' : 'ok';
+}
+/**
+ * 🔨 문제 하나를 넘어감 (프로필 규칙 — houseDo 안에서 저장된 프로필로) — from = 화면이 본 문제 수(다른 창이 먼저 넘겼으면 'changed' — 한 문제로 두 칸이 안 가게)
+ * → { ok, q, done? 공사 하나가 끝남, launched? 새 배 번호 } · why: 'changed' · workState의 'locked'·'top'·'day'
+ */
+export function workRule(p, from, now) {
+  const lk = lakeOf(p.fishing);
+  const s = shipOf(lk);
+  if (nz(from) !== s.q) return { ok: false, why: 'changed', q: s.q };
+  const today = dayKeyOf(now);
+  const st = workState(lk, today);
+  if (st !== 'ok') return { ok: false, why: st, q: s.q };
+  const was = shipAt(s.q);
+  const next = { q: s.q + 1, days: { ...s.days } };
+  const now1 = shipAt(next.q);
+  const done = now1.work > was.work;
+  if (done) next.days[today] = nz(next.days[today]) + 1;
+  lk.ship = shipOf({ ship: next });
+  p.fishing = lk;
+  return { ok: true, q: lk.ship.q, ...(done ? { done: true } : {}), ...(now1.level > was.level ? { launched: now1.level } : {}) };
+}
+/** 그날 앞까지의 배 번호 (🎯 오늘의 대물 — 그날 새 배가 나와도 그날 대물이 안 바뀌게) */
+function levelBefore(lk, day) {
+  const s = shipOf(lk);
+  const late = Object.keys(s.days).filter((k) => k >= day).reduce((a, k) => a + s.days[k], 0);
+  return shipAt(Math.max(0, Math.min(SHIP_WORKS, Math.floor(s.q / WORK_Q)) - late) * WORK_Q).level;
 }
 // 🟢 지가르데 셀 (v371 · 2026-10-30 아버님 「낚시하다가도 셀을 낚게 — 2% 정도」 → 기본안 「추천대로」) —
 //   입질마다 CELL_ODDS로 물고기 대신 셀이 걸린다 · 사투·뜰채 문제는 ★3 물고기와 같다 · 📖 도감·💰·그날 낚은 마리에는 안 든다 ·
@@ -740,7 +859,8 @@ export function lakeOf(raw) {
   // bigDay = 🎯 오늘의 대물 💰를 마지막으로 받은 날 (v477 — 하루 한 번)
   const pals = palsOf(r.pals); // 🧸 만난 친구 (v482)
   const myths = mythsOf(r.myths); // 🔮 만난 신비한 생물 (v484)
-  return { dex, paid: paidOf(paid), ...(pick ? { pick } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(isDay(r.bigDay) ? { bigDay: r.bigDay } : {}), ...(Object.keys(pals).length ? { pals } : {}), ...(Object.keys(myths).length ? { myths } : {}) };
+  const ship = shipOf(r); // 🚢 배 키우기 (v498)
+  return { dex, paid: paidOf(paid), ...(pick ? { pick } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(isDay(r.bigDay) ? { bigDay: r.bigDay } : {}), ...(Object.keys(pals).length ? { pals } : {}), ...(Object.keys(myths).length ? { myths } : {}), ...shipPart(ship) };
 }
 export function copyLake(raw) {
   return lakeOf(raw);
@@ -766,8 +886,9 @@ export function mergeLake(a, b) {
   // 🎯 대물 받은 날은 늦은 쪽 (v477 — 옛 백업이 오늘 받은 것을 지워 한 번 더 받게 하지 않게)
   const pals = mergePals(x.pals, y.pals); // 🧸 (v482)
   const myths = mergeMyths(x.myths, y.myths); // 🔮 (v484)
+  const ship = mergeShip(x.ship, y.ship); // 🚢 (v498)
   const bigDay = [x.bigDay, y.bigDay].filter(Boolean).sort().pop() || '';
-  return { dex, paid: paidOf(paid), ...(pick ? { pick: { ...pick } } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(bigDay ? { bigDay } : {}), ...(Object.keys(pals).length ? { pals } : {}), ...(Object.keys(myths).length ? { myths } : {}) };
+  return { dex, paid: paidOf(paid), ...(pick ? { pick: { ...pick } } : {}), ...(mk.length ? { more: Object.fromEntries(mk.map((k) => [k, more[k]])) } : {}), ...(bigDay ? { bigDay } : {}), ...(Object.keys(pals).length ? { pals } : {}), ...(Object.keys(myths).length ? { myths } : {}), ...shipPart(ship) };
 }
 /**
  * 🐟 한 마리 낚음 (프로필 규칙 — xp.houseDo 안에서 저장된 프로필로) — 도감 · 💰(하루 한도까지) · 날은 트랜잭션 안의 시각으로
@@ -826,9 +947,20 @@ export function boatOpen(raw) {
   const keys = Object.keys(lakeOf(raw).dex);
   return keys.some((k) => BY_KEY[k].home === 'boat') || keys.filter((k) => BY_KEY[k].home === 'sea').length >= BOAT_NEED;
 }
+/** 🛳️ 섬 둘레 바다 · 🚢 먼 큰 바다가 열렸나 (v498) — 그 배를 만들었으면 · 그곳 물고기를 한 번이라도 낚았으면 계속 열림 */
+function shipPlaceOpen(raw, place, level) {
+  return level >= shipForPlace(place) || Object.keys(lakeOf(raw).dex).some((k) => BY_KEY[k].home === place);
+}
+export function isletOpen(raw) {
+  return shipPlaceOpen(raw, 'islet', shipAt(shipOf(raw).q).level);
+}
+export function oceanOpen(raw) {
+  return shipPlaceOpen(raw, 'ocean', shipAt(shipOf(raw).q).level);
+}
 /** 그 물가가 열렸나 — 저수지는 늘 (🌬️ 바람 부는 날 배가 쉬는 것은 그날 일이라 화면이 boatRest로 따로 본다) */
 export function placeOpen(raw, place) {
-  return place === 'lake' || (place === 'river' && riverOpen(raw)) || (place === 'sea' && seaOpen(raw)) || (place === 'boat' && boatOpen(raw));
+  return place === 'lake' || (place === 'river' && riverOpen(raw)) || (place === 'sea' && seaOpen(raw)) || (place === 'boat' && boatOpen(raw))
+    || (place === 'islet' && isletOpen(raw)) || (place === 'ocean' && oceanOpen(raw));
 }
 /** 🌊 바다가 열린 순간 결과 카드에 한 번 (v369 「추천대로」 — 안전 한 줄) */
 export const SEA_SAFE = '🦺 진짜 바다 낚시는 어른과 함께, 구명조끼를 입고 해요.';
@@ -837,6 +969,10 @@ export const BOAT_OPENED = '🚤 배 낚시가 열렸어요! 🗺️ 물가에�
 export const BOAT_GO = '⚓ 출항! 배를 타고 먼 바다로 나가요';
 export const BOAT_SAFE = '🦺 배에서는 늘 구명조끼를 입어요.';
 export const BOAT_REST = '🌬️ 파도가 높아 오늘은 배가 쉬어요. 진짜 낚싯배도 바람이 세면 뜨지 않아요.';
+/** ⚓ 출항 한 줄 (v498 — 배마다) */
+export const SHIP_GO = { boat: BOAT_GO, islet: '⚓ 출항! 유람선을 타고 섬 둘레 바다로 나가요', ocean: '⚓ 출항! 컨테이너선을 타고 먼 큰 바다로 나가요' };
+/** 🔒 아직 못 가는 바다 한 줄 (v498) */
+export const SHIP_LOCK = { islet: '🔒 조선소에서 유람선을 만들면 갈 수 있어요', ocean: '🔒 조선소에서 컨테이너선을 만들면 갈 수 있어요' };
 /** 🌬️ 오늘 배가 쉬나 (v386 「추천대로」 — 바람 부는 날 · 열흘에 하루) */
 export function boatRest(wkey) {
   return wkey === 'wind';
@@ -849,8 +985,8 @@ export function boatRest(wkey) {
 export const GEAR = [
   { id: 'worm', kind: 'bait', ko: '지렁이', emoji: '🐛', price: 0, free: true, say: '처음부터 있어요 · 아무 물고기나' },
   { id: 'g_corn', kind: 'bait', ko: '옥수수 미끼', emoji: '🌽', price: 200, tilt: ['bungeo', 'ttokbung', 'ingeo'], say: '붕어 · 떡붕어 · 잉어가 같은 별 안에서 두 배쯤' },
-  { id: 'g_lure', kind: 'bait', ko: '루어(가짜 물고기)', emoji: '🐟', price: 300, tilt: ['bass', 'gamulchi', 'ssogari', 'kkeuri', 'gangjun', 'kkeokji', 'dongsari', 'nongeo', 'jopi', 'galchi', 'neopchi', 'bangeo', 'busiri'], say: '사냥하는 물고기 — 배스 · 가물치 · 쏘가리 · 끄리 · 강준치 · 꺽지 · 동사리 · 농어 · 조피볼락 · 갈치 · 넙치 · 방어 · 부시리가 같은 별 안에서 두 배쯤' },
-  { id: 'g_krill', kind: 'bait', ko: '크릴', emoji: '🦐', price: 300, tilt: ['gamseong', 'bollak'], sea: true, say: '바다에서 감성돔 · 볼락이 같은 별 안에서 두 배쯤' },
+  { id: 'g_lure', kind: 'bait', ko: '루어(가짜 물고기)', emoji: '🐟', price: 300, tilt: ['bass', 'gamulchi', 'ssogari', 'kkeuri', 'gangjun', 'kkeokji', 'dongsari', 'nongeo', 'jopi', 'galchi', 'neopchi', 'bangeo', 'busiri', 'samchi', 'gadarang', 'mansaegi', 'hwangsaechi', 'chamdarang'], say: '사냥하는 물고기 — 배스 · 가물치 · 쏘가리 · 끄리 · 강준치 · 꺽지 · 동사리 · 농어 · 조피볼락 · 갈치 · 넙치 · 방어 · 부시리 · 삼치 · 가다랑어 · 만새기 · 황새치 · 참다랑어가 같은 별 안에서 두 배쯤' },
+  { id: 'g_krill', kind: 'bait', ko: '크릴', emoji: '🦐', price: 300, tilt: ['gamseong', 'bollak', 'bengedom'], sea: true, say: '바다에서 감성돔 · 볼락 · 벵에돔이 같은 별 안에서 두 배쯤' },
   { id: 'g_egi', kind: 'bait', ko: '에기(가짜 새우 미끼)', emoji: '🦑', price: 300, tilt: ['jukkumi', 'gabojing', 'changkkol', 'chammuneo', 'daemuneo'], boat: true, say: '배에서 주꾸미 · 갑오징어 · 창꼴뚜기 · 참문어 · 대문어가 같은 별 안에서 두 배쯤' },
   { id: 'g_glow', kind: 'float', ko: '야광 찌', emoji: '✨', price: 150, say: '노을 · 흐린 날 · 비 오는 날에 찌가 빛나요' },
   { id: 'rod', kind: 'rod', ko: '나무 낚싯대', emoji: '🎣', price: 0, free: true, say: '처음부터 있어요', butt: '#3b2a1c', tip: '#5a3f28' },
@@ -978,14 +1114,14 @@ export function gearBuyRule(p, id, now) {
 /** 날씨 넷 — 열흘마다 맑음 다섯 · 흐림 셋 · 비 하나 · 바람 하나(n) · line은 낚시터에 들어설 때 한 줄 */
 export const WEATHER = [
   { key: 'sun', emoji: '☀️', ko: '맑은 날', n: 5, line: '☀️ 맑은 날이에요. 해 질 녘엔 노을이 져요.' },
-  { key: 'cloud', emoji: '☁️', ko: '흐린 날', n: 3, line: '☁️ 흐린 날엔 깊은 곳에서 큰 물고기가 잘 나온대요.', river: '☁️ 흐린 날엔 깊은 소에서 큰 물고기가 잘 나온대요.', sea: '☁️ 흐린 날엔 먼 바다에서 큰 물고기가 잘 나온대요.', boat: '☁️ 흐린 날엔 깊은 바다에서 큰 녀석들이 잘 나온대요.' },
-  { key: 'rain', emoji: '🌧️', ko: '비 오는 날', n: 1, line: '🌧️ 비 오는 날엔 메기와 뱀장어가 잘 나온대요.', river: '🌧️ 비 오는 날이에요. 빗방울 사이로 찌를 잘 봐요.', sea: '🌧️ 비 오는 날이에요. 진짜 방파제는 미끄러우니 천천히 걸어요.', boat: '🌧️ 비 오는 날이에요. 배 위는 미끄러우니 앉아서 낚아요.' },
-  { key: 'wind', emoji: '🌬️', ko: '바람 부는 날', n: 1, line: '🌬️ 바람 부는 날이에요. 찌가 흔들려도 진짜 입질을 잘 봐요.', sea: '🌬️ 바람 부는 날엔 파도가 높아요. 진짜 바다에선 테트라포드에 올라가지 않아요.', boat: BOAT_REST },
+  { key: 'cloud', emoji: '☁️', ko: '흐린 날', n: 3, line: '☁️ 흐린 날엔 깊은 곳에서 큰 물고기가 잘 나온대요.', river: '☁️ 흐린 날엔 깊은 소에서 큰 물고기가 잘 나온대요.', sea: '☁️ 흐린 날엔 먼 바다에서 큰 물고기가 잘 나온대요.', boat: '☁️ 흐린 날엔 깊은 바다에서 큰 녀석들이 잘 나온대요.', islet: '☁️ 흐린 날엔 섬 뒤 깊은 곳에서 큰 물고기가 잘 나온대요.', ocean: '☁️ 흐린 날엔 깊고 푸른 바다에서 큰 물고기가 잘 나온대요.' },
+  { key: 'rain', emoji: '🌧️', ko: '비 오는 날', n: 1, line: '🌧️ 비 오는 날엔 메기와 뱀장어가 잘 나온대요.', river: '🌧️ 비 오는 날이에요. 빗방울 사이로 찌를 잘 봐요.', sea: '🌧️ 비 오는 날이에요. 진짜 방파제는 미끄러우니 천천히 걸어요.', boat: '🌧️ 비 오는 날이에요. 배 위는 미끄러우니 앉아서 낚아요.', islet: '🌧️ 비 오는 날이에요. 젖은 갑판은 미끄러우니 난간을 잡아요.', ocean: '🌧️ 비 오는 날이에요. 젖은 갑판은 미끄러우니 난간을 잡아요.' },
+  { key: 'wind', emoji: '🌬️', ko: '바람 부는 날', n: 1, line: '🌬️ 바람 부는 날이에요. 찌가 흔들려도 진짜 입질을 잘 봐요.', sea: '🌬️ 바람 부는 날엔 파도가 높아요. 진짜 바다에선 테트라포드에 올라가지 않아요.', boat: BOAT_REST, islet: '🌬️ 바람 부는 날이에요. 섬이 바람을 막아 주는 쪽에 배를 세웠어요.', ocean: '🌬️ 바람 부는 날이에요. 큰 배는 작은 배보다 덜 흔들려요.' },
 ];
 /** 들어설 때 날씨 한 줄 — 강·바다·배면 그 물가 말(있을 때 · 메기·뱀장어는 강에 안 나오니 v368 · 바다는 비·바람에 안전 한 줄 v369 · 배 v386) */
 export function weatherLine(w, place) {
   if (!w) return '';
-  return ((place === 'river' || place === 'sea' || place === 'boat') && w[place]) || w.line || '';
+  return (place !== 'lake' && PLACES.includes(place) && w[place]) || w.line || '';
 }
 const WX_BY = Object.fromEntries(WEATHER.map((w) => [w.key, w]));
 /**
@@ -1013,13 +1149,12 @@ export const BIG_KIND_RIVER = bigOf('river');
 export const BIG_KIND_SEA = bigOf('sea');
 /** 🚤 배 낚시 가운데 별마다 길이 끝이 가장 긴 것 — ☁️ 흐린 날 깊은 바다에서 (v386 · ★4는 방어 110 > 참문어 104) */
 export const BIG_KIND_BOAT = bigOf('boat');
+/** ☁️ 흐린 날 그 물가의 가장 먼 자리에서 기우는 종 (v498 — 섬 뒤 깊은 곳 · 깊고 푸른 바다) */
+const FAR_KIND = { deep: BIG_KIND, pool: BIG_KIND_RIVER, offshore: BIG_KIND_SEA, abyss: BIG_KIND_BOAT, lee: bigOf('islet'), blue: bigOf('ocean') };
 /** 날씨가 기우는 종 (같은 별 안에서 ×2 · rollFish tilt — 별 몫은 그대로) — 🌧️ 메기·뱀장어(저수지) · ☁️ 깊은 곳·깊은 소·먼 바다·깊은 바다에서만 별마다 가장 큰 것 · 맑음·바람은 없음 */
 export function weatherTilt(wkey, spotKey) {
   if (wkey === 'rain') return { megi: 2, jangeo: 2 };
-  if (wkey === 'cloud' && spotKey === 'deep') return Object.fromEntries(BIG_KIND.map((k) => [k, 2]));
-  if (wkey === 'cloud' && spotKey === 'pool') return Object.fromEntries(BIG_KIND_RIVER.map((k) => [k, 2]));
-  if (wkey === 'cloud' && spotKey === 'offshore') return Object.fromEntries(BIG_KIND_SEA.map((k) => [k, 2]));
-  if (wkey === 'cloud' && spotKey === 'abyss') return Object.fromEntries(BIG_KIND_BOAT.map((k) => [k, 2]));
+  if (wkey === 'cloud' && hasOwn(FAR_KIND, String(spotKey))) return Object.fromEntries(FAR_KIND[spotKey].map((k) => [k, 2]));
   return null;
 }
 /** 🌬️ 바람 부는 날은 속임 입질(찌 떨림)이 한 번 더 */
@@ -1042,7 +1177,8 @@ function dexBefore(lk, day) {
 /** 그날 대물 후보 — 그날 앞에 열린 물가의 ★3 위 (🌬️ 배가 쉬는 날은 배 물고기 빼고) · 아직 못 낚은 종이 있으면 그것만 · 차례 = SPECIES */
 function bigPool(lk, day) {
   const before = { dex: dexBefore(lk, day) };
-  const open = { lake: true, river: riverOpen(before), sea: seaOpen(before), boat: boatOpen(before) && !boatRest(weatherOf(day).key) };
+  const lv = levelBefore(lk, day); // 🚢 그날 앞까지 만든 배 (v498 — 큰 배는 바람 부는 날에도 나간다)
+  const open = { lake: true, river: riverOpen(before), sea: seaOpen(before), boat: boatOpen(before) && !boatRest(weatherOf(day).key), islet: shipPlaceOpen(before, 'islet', lv), ocean: shipPlaceOpen(before, 'ocean', lv) };
   const cand = SPECIES.filter((s) => s.star >= BIG_STAR_MIN && open[s.home]);
   const fresh = cand.filter((s) => !hasOwn(before.dex, s.key));
   return fresh.length ? fresh : cand;
@@ -1136,6 +1272,19 @@ export const INTRO = {
   maljwi: '쥐포를 만드는 물고기예요. 눈 위에 단단한 가시가 하나 우뚝 서 있어요.',
   gabojing: '몸속에 배처럼 생긴 단단한 껍데기(갑)가 있어요. 그 모양이 갑옷 같다고 해서 붙은 이름이에요.', // 갑은 몸속 껍데기 — 「뼈」가 아님 (Codex 189차 「추천대로」)
   munchi: '두 눈이 몸 오른쪽에 있어요. 시장에서는 흔히 「도다리」라고 부르지만, 진짜 도다리는 따로 있는 물고기예요.',
+  // 🛳️ 섬 둘레 바다 · 🚢 먼 큰 바다 (v498)
+  jaridom: '엄마가 바위에 알을 붙여 놓으면, 알이 깨어날 때까지 아빠가 곁을 지켜요.',
+  yongchi: '겨울에 물이 차가워지면 모래 속에 들어가 겨울잠을 자요. 암컷으로 살다가 자라면서 수컷으로 바뀌기도 해요.',
+  ssombaengi: '알이 아니라 새끼를 낳아요. 지느러미 가시에 독이 있어서 손으로 만지면 안 돼요.',
+  bengedom: '바닷말도 먹고 작은 새우나 게도 먹어요. 겨울에는 바닷말을 주로 먹어요.',
+  samchi: '작은 물고기를 쫓는 사냥꾼이에요. 많은 물고기와 달리 부레가 없어요.',
+  doldom: '이빨이 새의 부리처럼 단단해서 성게와 소라도 깨물어 먹어요.',
+  nalchi: '커다란 가슴지느러미를 활짝 펴고 물 위를 미끄러지듯 날아요. 날갯짓은 하지 않아요.',
+  gadarang: '배에 머리에서 꼬리 쪽으로 난 줄무늬가 여러 개 있어요. 삶아서 연기를 쐬어 말린 것이 가쓰오부시예요. 얇게 깎아서 국물을 내요.',
+  mansaegi: '바다에 떠다니는 통나무나 배를 따라다녀요. 날치를 잘 잡아먹어요.',
+  gaebokchi: '꼬리지느러미 대신 배의 키처럼 생긴 것이 있어요. 몸속에 알이 3억 개나 들어 있었다는 기록도 있어요.',
+  hwangsaechi: '칼처럼 긴 주둥이를 좌우로 휘둘러 먹이를 기절시키거나 다치게 한 다음 먹어요.',
+  chamdarang: '몸이 바닷물보다 따뜻해서 차가운 바다에서도 힘차게 헤엄쳐요. 태평양을 55일 만에 건넌 기록도 있어요.',
   changkkol: '흔히 「한치」라고 불러요. 다리가 한 치(약 3 cm)밖에 안 될 만큼 짧다고 해서 붙은 이름이라고 전해져요.',
   galchi: '꼬리지느러미와 배지느러미가 없고, 몸이 칼처럼 길어요. 몸을 덮은 은빛 가루는 예전에 가짜 진주를 만드는 데 썼어요.',
   neopchi: '흔히 「광어」라고 불러요. 두 눈이 몸 왼쪽에 있어서, 눈이 오른쪽에 있는 문치가자미와 「좌광우도」로 가려요.', // 가자미 무리 전체로 넓히지 않음 (Codex 189차)
@@ -1176,11 +1325,26 @@ export const DEX_HINT_BOAT = {
   4: '깊은 바다에 살아요.',
   5: '깊은 바다에서 아주 가끔 나와요.',
 };
-const HINT_OF = { lake: DEX_HINT, river: DEX_HINT_RIVER, sea: DEX_HINT_SEA, boat: DEX_HINT_BOAT };
+/** 🛳️ 섬 둘레 바다 · 🚢 먼 큰 바다 안 낚은 칸 힌트 (v498) */
+export const DEX_HINT_ISLET = {
+  1: '갯바위 앞에서 자주 보여요.',
+  2: '갯바위 앞과 바닷말 숲에서 보여요.',
+  3: '바닷말 숲이나 섬 뒤 깊은 곳에서 만나요.',
+  4: '섬 뒤 깊은 곳에 살아요.',
+  5: '섬 뒤 깊은 곳에서 아주 가끔 나와요.',
+};
+export const DEX_HINT_OCEAN = {
+  1: '배 옆에서 자주 보여요.',
+  2: '배 옆과 떠다니는 통나무 둘레에서 보여요.',
+  3: '떠다니는 통나무 둘레나 깊고 푸른 바다에서 만나요.',
+  4: '깊고 푸른 바다에 살아요.',
+  5: '깊고 푸른 바다에서 아주 가끔 나와요.',
+};
+const HINT_OF = { lake: DEX_HINT, river: DEX_HINT_RIVER, sea: DEX_HINT_SEA, boat: DEX_HINT_BOAT, islet: DEX_HINT_ISLET, ocean: DEX_HINT_OCEAN };
 /** 📸 사진만 찍고 놓아주는 물고기 카드 말 (v368 — 어름치) */
 export const PHOTO_SAY = '우리나라에만 사는 천연기념물이라 놓아줘요.';
 /**
- * 도감 칸 (순수 · 그리는 차례 = SPECIES 차례 — 저수지 16 → 강 8 → 바다 9 → 배 11) — 낚은 칸 { caught: true, n, best, d, intro } · 안 낚은 칸 { caught: false, hint }
+ * 도감 칸 (순수 · 그리는 차례 = SPECIES 차례 — 저수지 16 → 강 8 → 바다 9 → 배 11 → 섬 둘레 6 → 먼 바다 6) — 낚은 칸 { caught: true, n, best, d, intro } · 안 낚은 칸 { caught: false, hint }
  * home = 낚시터(화면이 나눠 그린다 · 강·바다·배는 열린 뒤에만) · photo = 📸 사진만 찍고 놓아주는 물고기 · soft = 🐙 문어 무리(v386 — 'octo' | 'squid' | '')
  */
 export function dexRows(raw) {
@@ -1209,6 +1373,11 @@ export const FISH_RIVER = 'fishRiver';
 export const FISH_SEA = 'fishSea';
 /** 그날 🚤 배에서 낚은 마리 칸 (v386 — fishCatch 안에 든 몫) */
 export const FISH_BOAT = 'fishBoat';
+/** 그날 🛳️ 섬 둘레 바다 · 🚢 먼 큰 바다에서 낚은 마리 칸 (v498 — fishCatch 안에 든 몫) */
+export const FISH_ISLET = 'fishIslet';
+export const FISH_OCEAN = 'fishOcean';
+/** 물가 → 그날 마리 칸 (저수지는 따로 안 센다) */
+export const FISH_PLACE = { river: FISH_RIVER, sea: FISH_SEA, boat: FISH_BOAT, islet: FISH_ISLET, ocean: FISH_OCEAN };
 /** 그날 2·3단계 문제로 낸·맞힌 칸 (v378 — 과목 칸 안에 든 몫 · 1단계는 나머지 · 못 만들어 내려간 문제는 실제 낸 단계로 센다) */
 export const FISH_LV_Q = { 2: ['fishLv2Q', 'fishLv2Ok'], 3: ['fishLv3Q', 'fishLv3Ok'], 4: ['fishLv4Q', 'fishLv4Ok'] }; // 4 = 🎬 영어 대사 빈칸 (v416)
 /** 그날 🔁 다시 풀기로 낸·맞힌 칸 (v387 — 수학 칸 안에 든 몫) */
@@ -1538,7 +1707,7 @@ export function lakeDayLine(d, fmtMin) {
     return parts.length ? `(${parts.join(' · ')})` : '';
   };
   const q = asked.map((s) => `${KO[s]} ${nz(d[FISH_DAY_Q[s][1]])}/${nz(d[FISH_DAY_Q[s][0]])}${fm(s)}`).join(' · ');
-  const away = [nz(d && d[FISH_RIVER]) ? `🏞️ 강 ${nz(d[FISH_RIVER])}` : '', nz(d && d[FISH_SEA]) ? `🌊 바다 ${nz(d[FISH_SEA])}` : '', nz(d && d[FISH_BOAT]) ? `🚤 배 ${nz(d[FISH_BOAT])}` : ''].filter(Boolean);
+  const away = [nz(d && d[FISH_RIVER]) ? `🏞️ 강 ${nz(d[FISH_RIVER])}` : '', nz(d && d[FISH_SEA]) ? `🌊 바다 ${nz(d[FISH_SEA])}` : '', nz(d && d[FISH_BOAT]) ? `🚤 배 ${nz(d[FISH_BOAT])}` : '', nz(d && d[FISH_ISLET]) ? `🛳️ 섬 둘레 ${nz(d[FISH_ISLET])}` : '', nz(d && d[FISH_OCEAN]) ? `🚢 먼 바다 ${nz(d[FISH_OCEAN])}` : ''].filter(Boolean);
   // v477 — 챔질 손맛을 쓴 날만(옛 날 줄은 그대로): 한 마리에 낸 문제(낸 문제 ÷ 낚은 마리 · 셀·끝내지 못한 물고기의 문제도 듦) · ⚡ 빠른 챔질 · 🎯 오늘의 대물
   const hookN = nz(d && d[FISH_HOOK[0]]);
   const allQ = SUBJECTS.reduce((a, s) => a + nz(d && d[FISH_DAY_Q[s][0]]), 0);

@@ -163,6 +163,7 @@ export function eatPicHtml(dish, step = 0, plan = null) {
 function fishFit(key, w, h) {
   const sf = softOf(key);
   if (key === 'jangeo' || key === 'galchi') return { x: w / 2, y: h / 2, L: w * (120 / 132) };
+  if (key === 'gaebokchi') return { x: w / 2, y: h / 2, L: Math.min(w * 0.7, h / 1.4) }; // 위아래 지느러미가 높다 (v498)
   if (sf === 'octo') return { x: w / 2, y: h * 0.42, L: Math.min(w * 0.7, h * 1.45) };
   if (sf === 'squid') return { x: w / 2, y: h / 2, L: Math.min(w * 0.76, h * 2.9) };
   return { x: w / 2, y: h / 2, L: w * (104 / 132) };

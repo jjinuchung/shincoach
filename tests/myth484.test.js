@@ -35,7 +35,8 @@ test('🎲 나타나기 — 그 물가의 생물만 · 10문제를 맞힌 뒤 ·
   assert.equal(F.MYTH_FIRST, 0.25);
   assert.equal(F.MYTH_ODDS, 0.08);
   for (const m of F.MYTHS) assert.equal(F.mythRoll(null, m.place, D, 10, () => 0), m.id);
-  assert.deepEqual(F.MYTHS.map((m) => m.place), F.PLACES);
+  assert.deepEqual(F.MYTHS.map((m) => m.place), F.PLACES.slice(0, 4));
+  for (const pl of ['islet', 'ocean']) assert.equal(F.mythRoll(null, pl, D, 30, () => 0), '', '🛳️🚢 새 바다에는 아직 신비한 생물이 없다 (v498)');
   assert.equal(F.mythRoll(null, 'lake', D, 9, () => 0), '');
   assert.equal(F.mythRoll(null, 'lake', D, 10, () => 0.2499), 'nessie');
   assert.equal(F.mythRoll(null, 'lake', D, 10, () => 0.25), '');

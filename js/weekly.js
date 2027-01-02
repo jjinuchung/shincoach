@@ -173,7 +173,7 @@ export function weeklyModel(src = {}, today) {
   // ⏱️ 어디에 시간을 썼나 — 화면별 머문 초(🕒 v272부터) · 공부(수학·국어·영어·음악) · 문제를 풀며 노는 곳(대여행·낚시터·섬) · 놀이(집·게임기·증권·상점·잡기·배틀·도감)
   //   v478 — 음악·게임기·증권·대여행·낚시터·섬이 분모에서 빠져 공부 몫이 크게 보이던 것 · 화면 자리(usage.PLACES)를 더하면 여기 셋 중 하나에도 (시험이 견준다)
   const STUDY = ['uMath', 'uKor', 'uEn', 'uMusic'];
-  const MIXED = ['uJourney', 'uLake', 'uIsle'];
+  const MIXED = ['uJourney', 'uLake', 'uYard', 'uIsle'];
   const PLAY = ['uHouse', 'uGame', 'uStock', 'uShop', 'uCatch', 'uBattle', 'uDex'];
   const ALL = [...STUDY, ...MIXED, ...PLAY, 'uHome', 'uStats', 'uLock'];
   const share = (w, fs) => { const all = ALL.reduce((a, f) => a + sum(w, f), 0); return all > 0 ? fs.reduce((a, f) => a + sum(w, f), 0) / all : null; };
