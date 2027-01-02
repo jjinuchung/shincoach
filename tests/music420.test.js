@@ -75,8 +75,8 @@ test('🔌 화면 잇기 — ▶ 시작에 메뉴 접기(🎹 태블릿·무대�
   assert.match(v, /const isPlaying = \(\) => S\.running && S\.mode === 'tap' && S\.screen === 'stage';/);
   assert.match(v, /function foldMenu\(\) \{\n\s+const fold = isPlaying\(\);\n\s+const p = \$\('pn-pause'\);\n\s+if \(p\) p\.hidden = !fold;\n\s+if \(S\.folded === fold\) return;\n\s+S\.folded = fold;\n\s+const v = \$\('view-music'\);\n\s+if \(v && v\.classList\) v\.classList\.toggle\('pn-playing', fold\);\n\s+layout\(\);/);
   assert.match(v, /if \(go\) go\.textContent = on \? '⏸ 멈춤' : '▶ 시작';\n\s+foldMenu\(\);/, '시작·멈춤마다');
-  assert.match(v, /G\.keysH = playing \? playKeysH\(G\.H, keysH0, G\.up0\) : keysH0;/);
-  assert.match(v, /G\.sheetH = S\.lv === 1 \? \(playing && G\.sheet0 \? Math\.min\(G\.sheet0, G\.keysTop - 60\) : Math\.round\(G\.H \* 0\.42\)\) : G\.keysTop - 38;\n\s+if \(!playing\) \{ G\.up0 = G\.keysTop; G\.sheet0 = G\.sheetH; \}/, '접기 전 위쪽·악보 높이를 기억');
+  assert.match(v, /G\.keysH = !playing \? keysH0 : eng \? Math\.round\(G\.H \* 0\.36\) : playKeysH\(G\.H, keysH0, G\.up0\);/); // v497 — 책 악보 곡(eng)만 악보를 더 크게
+  assert.match(v, /G\.sheetH = S\.lv === 1 && eng \? Math\.round\(G\.keysTop \* 0\.62\) : S\.lv === 1 \? \(playing && G\.sheet0 \? Math\.min\(G\.sheet0, G\.keysTop - 60\) : Math\.round\(G\.H \* 0\.42\)\) : G\.keysTop - 38;\n\s+if \(!playing\) \{ G\.up0 = G\.keysTop; G\.sheet0 = G\.sheetH; \}/, '접기 전 위쪽·악보 높이를 기억');
   assert.match(v, /const pz = btn\('⏸', 'btn pn-pause', \(\) => toggle\(\)\);\n\s+pz\.id = 'pn-pause';\n\s+pz\.setAttribute\('aria-label', '멈춤'\);/);
   assert.match(v, /cap: '<br>오늘 음악 포켓몬 잡을 기회는 받았어요 — 내일 또 쳐요!',/); // v429 — 하루 한 마리 → 하루 한 기회
   assert.doesNotMatch(v, /TAP_SLOT_DAY/);

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readSong, perform, secsOf, timeSig, pulseOf, playOrder, tripletGroups, shownDur } from '../js/piano.js';
+import { readSong, perform, secsOf, timeSig, pulseOf, leadPulse, playOrder, tripletGroups, shownDur } from '../js/piano.js';
 
 /** 12/8 시험 곡 — 1마디 점4분 쉼표 뒤 8분 · 2마디 점온음표 · 3마디부터 6/8 · 4마디부터 ♩.=100 */
 const TRY = {
@@ -124,11 +124,12 @@ test('준비 박 — 곡의 박대로 넷(12/8은 ♩. 넷 = 4분음표 6박) ·
   assert.equal(pulseOf(readSong(TRY).song), 1.5);
   assert.equal(pulseOf(readSong({ id: 'q', ko: '큐', beats: 4, bpm: 90, right: ['C4:4'], left: ['C3:4'] }).song), 1);
   assert.equal(pulseOf(null), 1);
+  assert.equal(leadPulse(readSong(TRY).song, 60 / 184.5), 1.5); // 보통 빠르기면 그대로
   const src = readFileSync(new URL('../js/pianoview.js', import.meta.url), 'utf8');
-  assert.match(src, /S\.t = -LEAD \* pulseOf\(S\.song\);/);
-  assert.match(src, /const pl = pulseOf\(S\.song\);/); // 딸깍도 ♩. 마다
+  assert.match(src, /S\.lead = leadPulse\(S\.song, 60 \/ \(bpmAt\(S\.song, S\.perf, 0\) \* S\.sp\)\);\n {2}S\.t = -LEAD \* S\.lead;/); // v497 — 아주 느릴 때만 반으로(leadPulse)
+  assert.match(src, /const pl = S\.lead;/); // 딸깍도 ♩. 마다
   assert.match(src, /for \(let k = Math\.ceil\(t0 \/ pl\); k <= -1; k \+= 1\) if \(k \* pl >= t0 && k \* pl < t1\) click\(k === -LEAD\);/);
-  assert.match(src, /const n = Math\.ceil\(-S\.t \/ pulseOf\(S\.song\)\);/);
-  assert.match(src, /if \(S\.t > -LEAD \* pulseOf\(S\.song\) \+ 1e-6 \|\| S\.si > 0\) drawPaused\(\);/);
+  assert.match(src, /const n = Math\.ceil\(-S\.t \/ S\.lead\);/);
+  assert.match(src, /if \(S\.t > -LEAD \* S\.lead \+ 1e-6 \|\| S\.si > 0\) drawPaused\(\);/);
   assert.doesNotMatch(src, /S\.t = -LEAD;/);
 });

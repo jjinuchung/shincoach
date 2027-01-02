@@ -30,9 +30,12 @@
 //   곡 목록·무대의 「🎯 음악 포켓몬 잡기」 단추로(숫자 없음) · 국어 runKorCatch와 같은 안전(띄우기 전 빼기 · 판정 때 장부 줄 지우기 · 안 던지면 돌려주기) · 🐾 안내 판 5
 // 🎹 v446 (12-01 진우 바람 「음악이 얼마나 진행됐는지」 → 아버님 「이대로」) — 건반 맨 위 분홍 선이 진행바: 그 판에서 지나온 만큼 왼쪽부터 금빛으로
 //   차오른다(drawProgress · piano.progressOf — 곡 시간으로) · 🎹·🎧 모두 · 숫자 없음 · 자유롭게 치기는 분홍 선 그대로
+// 🎼 v497 (2027-01-02 아버님 「이거까지 해서 음악 학습자료 만들어줘」 체르니) — 원고에 조표(key)가 있는 책 악보 곡은 pianosheet.js가 그린다(조표·묶음·두 성부·꾸밈음 …) ·
+//   옛 곡의 악보 그림은 그대로 · 막대는 음이 빽빽한 곡이면 더 벌려서 · 빠르기 0.2배까지 · 다음 음을 반 음 일찍 눌러도 틀림으로 안 셈(piano.pressAt)
 import { setScene } from './blackbox.js';
-import { perform, stepsOf, keyWindow, whiteIdx, isBlack, midiOfWhite, solOf, goodPass, nextHint, slotsOf, pressKind, barNum, timeSig, pulseOf, tripletGroups, shownDur, endingShape, bpmAt, secsOf, progressOf, LEVELS, SPEED, NOTES_PER_MON,
+import { perform, stepsOf, keyWindow, whiteIdx, isBlack, midiOfWhite, solOf, goodPass, nextHint, slotsOf, pressAt, leadPulse, barNum, timeSig, tripletGroups, shownDur, endingShape, bpmAt, secsOf, progressOf, LEVELS, SPEED, NOTES_PER_MON,
   TAPS_PER_MON, beatScore, beatGrade, GRADE_DAILY, STALL, MUTE, SLOW, dayKeyOf, playKeysH, pickMusicCands, CANDS } from './piano.js';
+import { layoutSheet, drawBook } from './pianosheet.js'; // 🎼 책 악보 곡 (v497)
 import { allSongs, syncSongs, saveMidiCheck } from './pianosongs.js';
 import { pianoTap, pianoListen, pianoNow, pianoMonsDue, pianoStoneDue, itemCount, pianoTakeThrow, pianoGiveBackThrow, pianoJudged, pianoThrowsLeft, caughtCount, rarityOf, catchAttempt, inventory, getLevelInfo, isTired, getLook } from './xp.js';
 import { STONE_MUSIC } from './items.js'; // 🟪 음악스톤 (v495)
@@ -57,6 +60,7 @@ const HELP_KO = ['', '막대', '계이름', '건반 빛', '악보만'];
 const S = {
   wired: false, showView: null, active: false, screen: 'list', gen: 0,
   song: null, perf: null, mode: 'tap', hands: 'R', lv: 1, sp: SPEED.def, line: -1, loop: false,
+  lead: 1, sheets: new Map(), // v497 — 준비에서 세는 한 박(아주 느리면 반으로) · 이 판의 책 악보 자리 셈(계이름을 쓸 손마다)
   running: false, t: -LEAD, last: 0, lastAct: 0, steps: [], si: 0, waiting: false, ok: 0, bad: 0,
   passDone: false, saving: false, retry: null, askPin: null,
   passNo: 0, pinPass: 0, // 🎧 끝낸 판 번호(끝날 때마다 +1) · 어른이 확인한 판 번호(0 = 없음 · 저장되면 0) — 확인은 그 판에만 (v417 · Codex 221차 P2-1 — 🔁 계속의 다음 판엔 안 이어짐)
@@ -220,8 +224,9 @@ const isPlayer = (s) => S.mode === 'tap' && (S.hands === 'B' || s.hand === S.han
 const focusHand = (hand) => S.hands === 'B' || hand === S.hands;
 
 function toStart() {
-  S.t = -LEAD * pulseOf(S.song);
-  S.steps = S.mode === 'tap' ? stepsOf(S.perf, S.hands).map((s) => ({ t: s.t, need: s.need, got: new Set() })) : [];
+  S.lead = leadPulse(S.song, 60 / (bpmAt(S.song, S.perf, 0) * S.sp));
+  S.t = -LEAD * S.lead;
+  S.steps = S.mode === 'tap' ? stepsOf(S.perf, S.hands).map((s) => ({ ...s, got: new Set() })) : [];
   S.si = 0; S.waiting = false; S.ok = 0; S.bad = 0; S.passStall = 0; S.passMute = 0;
   S.sounding.clear(); S.flash.clear();
   for (const h of S.perf.heads) delete h.okAt;
@@ -232,27 +237,27 @@ function advance(db) {
   const t0 = S.t;
   let t1 = t0 + db;
   // 준비 박 딸깍 — 곡의 박마다(12/8은 ♩.마다 · v437)
-  const pl = pulseOf(S.song);
+  const pl = S.lead;
   for (let k = Math.ceil(t0 / pl); k <= -1; k += 1) if (k * pl >= t0 && k * pl < t1) click(k === -LEAD);
   if (S.mode === 'tap') {
-    const st = S.steps[S.si];
-    if (st && t1 >= st.t) {
-      if (st.got.size >= st.need.length) S.si += 1;
-      else {
-        st.late = (st.late || 0) + (t1 - st.t); // 🎺 막대가 닿은 뒤 기다리게 한 박 (v413 — 한 화면에 0.25초까지만 들어온다: 태블릿 멈칫은 아이 탓이 아니다)
-        t1 = st.t;
-        S.waiting = true;
-      }
+    // 빠른 음은 한 화면에 여러 걸음이 지나갈 수 있다 — 하나씩만 보면 다음 걸음을 지나쳤다가 뒤로 돌아왔다 (v497)
+    for (let st = S.steps[S.si]; st && t1 >= st.t; st = S.steps[S.si]) {
+      if (st.got.size >= st.need.length) { S.si += 1; continue; }
+      st.late = (st.late || 0) + (t1 - Math.max(t0, st.t)); // 🎺 막대가 닿은 뒤 기다리게 한 박 (v413 — 한 화면에 0.25초까지만 들어온다: 태블릿 멈칫은 아이 탓이 아니다)
+      t1 = st.t;
+      S.waiting = true;
+      break;
     }
   }
-  const secOf = (s) => (secsOf(S.song, S.perf, s.t, s.dur) / S.sp) * 0.95;   // 빠르기가 바뀌는 자리를 걸치는 음은 마디마다 그 빠르기로 (Codex 208차 P2)
+  const secOf = (s) => (secsOf(S.song, S.perf, s.t, s.snd || s.dur) / S.sp) * 0.95;   // 빠르기가 바뀌는 자리를 걸치는 음은 마디마다 그 빠르기로 (Codex 208차 P2)
   for (const s of S.perf.notes) {
-    if (s.t < t0 || s.t >= t1 || isPlayer(s)) continue;
-    const vel = S.mode === 'tap' ? 0.18 : S.hands === 'B' ? 0.26 : focusHand(s.hand) ? 0.32 : 0.1;
+    const mine = isPlayer(s);
+    if (s.t < t0 || s.t >= t1 || (mine && !s.orn)) continue; // 〰의 윗음·되돌아온 본음은 고른 손이어도 앱이 (v497)
+    const vel = S.mode === 'tap' ? (mine ? 0.28 : 0.18) : S.hands === 'B' ? 0.26 : focusHand(s.hand) ? 0.32 : 0.1;
     const sec = secOf(s);
     const v = noteOn(s.midi, vel, sec);
     if (v) S.auto.add(v);
-    S.sounding.set(s.midi, { hand: s.hand, until: performance.now() + sec * 1000 });
+    if (!mine) S.sounding.set(s.midi, { hand: s.hand, until: performance.now() + sec * 1000 }); // 고른 손의 꾸밈은 소리만 — 누르라는 불빛으로 보이지 않게
   }
   S.t = t1;
   if ((S.mode !== 'tap' || S.si >= S.steps.length) && S.t >= S.perf.end + 0.6) passEnd();
@@ -261,12 +266,13 @@ function advance(db) {
 function press(midi) {
   const st = S.steps[S.si];
   if (S.mode !== 'tap' || !S.running || !st) { flashKey(midi, 'plain'); return; }
-  const kind = pressKind(st, S.t, S.waiting, midi);
+  const { k, kind } = pressAt(S.steps, S.si, S.t, S.waiting, midi);
   if (kind === 'ok') {
+    const st = S.steps[k]; // 지금 걸음을 미리 다 눌렀으면 다음 걸음 (v497)
     st.got.add(midi);
     S.ok += 1;
     const s = S.perf.notes.find((x) => Math.abs(x.t - st.t) < 1e-6 && x.midi === midi && isPlayer(x));
-    for (const h of S.perf.heads) if (Math.abs(h.t - st.t) < 1e-6 && h.notes.some((n) => n.midi === midi)) h.okAt = performance.now();
+    for (const h of S.perf.heads) if (Math.abs((h.pt == null ? h.t : h.pt) - st.t) < 1e-6 && h.notes.some((n) => n.midi === midi)) h.okAt = performance.now();
     flashKey(midi, 'ok', s ? s.hand : 'R');
     if (st.got.size >= st.need.length && S.waiting) { S.waiting = false; S.si += 1; }
     else if (st.got.size >= st.need.length) st.early = Math.max(0, st.t - S.t); // 🎺 막대가 닿기 전에 다 눌렀다 — 남은 박 (v413)
@@ -502,7 +508,9 @@ function layout() {
   G.W = Math.max(300, Math.round(box.clientWidth));
   const top = box.getBoundingClientRect().top;
   const avail = Math.round(window.innerHeight - Math.max(0, top) - 10);
-  G.H = Math.round(Math.max(300, Math.min(760, avail, G.W * 0.75)));
+  // 책 악보 곡(v497)은 위아래로 넓다 — 세로 화면에선 그림판을 더 높게
+  const eng = S.screen !== 'free' && !!S.perf && S.perf.eng;
+  G.H = Math.round(Math.max(300, Math.min(760, avail, G.W * (eng ? 1.5 : 0.75))));
   G.dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(G.W * G.dpr);
   cv.height = Math.round(G.H * G.dpr);
@@ -523,14 +531,17 @@ function layout() {
   // 🎹 v420 — 태블릿으로 치기 연주 중(메뉴 접힘)엔 악보·막대를 접기 전 높이(G.up0 · G.sheet0) 그대로 · 남는 높이는 건반(그림판의 60%까지)
   const playing = isPlaying();
   const keysH0 = Math.round(G.H * (S.mode === 'tap' ? 0.26 : 0.22));
-  G.keysH = playing ? playKeysH(G.H, keysH0, G.up0) : keysH0;
+  // 책 악보 곡은 연주 중에 늘어난 높이를 건반 길이보다 악보에 — 칸이 작으면 빽빽한 음을 못 읽는다 (v497)
+  G.keysH = !playing ? keysH0 : eng ? Math.round(G.H * 0.36) : playKeysH(G.H, keysH0, G.up0);
   G.keysTop = G.H - G.keysH;
   G.mapY = G.keysTop - 13;
-  G.sheetH = S.lv === 1 ? (playing && G.sheet0 ? Math.min(G.sheet0, G.keysTop - 60) : Math.round(G.H * 0.42)) : G.keysTop - 38;
+  G.sheetH = S.lv === 1 && eng ? Math.round(G.keysTop * 0.62) : S.lv === 1 ? (playing && G.sheet0 ? Math.min(G.sheet0, G.keysTop - 60) : Math.round(G.H * 0.42)) : G.keysTop - 38;
   if (!playing) { G.up0 = G.keysTop; G.sheet0 = G.sheetH; }
   G.s = (G.sheetH - 14) / 26.5;
   G.barsTop = S.lv === 1 ? G.sheetH : G.keysTop;
-  G.ppbB = (G.keysTop - 16 - G.barsTop) / 3.3;
+  // 막대 칸에 보이는 박 — 음이 빽빽한 책 악보 곡(32분·셋잇단)은 더 벌려서 막대가 실처럼 얇아지지 않게 (v497)
+  const short = S.perf && S.perf.eng ? S.perf.notes.reduce((m, s) => (!s.orn && s.dur > 0.12 ? Math.min(m, s.dur) : m), 4) : 1;
+  G.ppbB = (G.keysTop - 16 - G.barsTop) / Math.min(3.3, Math.max(1.4, short * 11));
   computeWindow();
   G.kw = G.W / (S.win.hi - S.win.lo + 1);
 }
@@ -798,7 +809,34 @@ function ottavaMark(g, o, num, x0, x1) {
   }
 }
 
+/** 막대에 계이름을 쓸 만한 건반 너비(px) */
+const NAME_KW = 18;
+
+/** 🎼 책 악보 곡 (v497) — 자리 셈은 판마다 한 번(계이름을 쓸 손이 바뀌면 다시) */
+function drawBookSheet(now) {
+  const names = S.lv === 2 || (S.lv === 1 && G.kw < NAME_KW) ? S.hands : ''; // 도움 1은 막대에 계이름(건반이 너무 좁으면 악보에)
+  if (!S.sheets.has(names)) S.sheets.set(names, layoutSheet(S.song, S.perf, names));
+  ctx.fillStyle = '#fbfaf6';
+  rr(8, 6, G.W - 16, G.sheetH - 10, 10);
+  ctx.fill();
+  const st = S.steps[S.si];
+  drawBook(ctx, S.sheets.get(names), {
+    W: G.W, H: G.sheetH, t: S.t, font: FONT,
+    glow: S.waiting ? 0.55 : S.running ? 0.4 : 0.25,
+    color: (hand) => COLOR[hand], rgb: (hand) => RGB[hand],
+    alpha: (hand) => (focusHand(hand) ? 1 : 0.5),
+    past: (h) => h.pt + h.dur <= S.t - 0.05,
+    ok: (h) => !!h.okAt && now - h.okAt < 600,
+    ring: (h, n) => {
+      if (S.lv > 3 || !S.running) return 0;
+      if (S.mode === 'tap') return focusHand(h.hand) && st && Math.abs(st.t - h.pt) < 1e-6 && !st.got.has(n.midi) ? (S.waiting ? 0.55 + 0.25 * Math.sin(now / 160) : 0.35) * 0.45 : 0;
+      return h.pt <= S.t && S.t < h.pt + Math.max(h.dur, 0.1) ? (focusHand(h.hand) ? 0.28 : 0.14) : 0;
+    },
+  });
+}
+
 function drawSheet(now) {
+  if (S.perf.eng) { drawBookSheet(now); return; }
   const g = staffGeom();
   const s = g.s;
   const xOf = (t) => g.playX + (t - S.t) * g.ppb;
@@ -910,7 +948,7 @@ function drawBars() {
     ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bot); ctx.stroke();
   }
   for (const s of S.perf.notes) {
-    const r = keyRect(s.midi);
+    const r = s.orn ? null : keyRect(s.midi); // 〰의 윗음은 앱 소리만 (v497)
     if (!r) continue;
     const yb = bot - (s.t - S.t) * G.ppbB;
     const yt = yb - s.dur * G.ppbB + 3;
@@ -920,18 +958,38 @@ function drawBars() {
     ctx.globalAlpha = isFocus ? 0.95 : 0.3;
     if (isFocus && yb > bot - G.ppbB * 0.8) { ctx.shadowColor = col; ctx.shadowBlur = 14; }
     ctx.fillStyle = col;
-    rr(r.x + 3, yt, r.w - 6, yb - yt, Math.min(8, r.w / 3));
+    const pad = Math.min(3, r.w * 0.2); // 건반이 아주 좁은 화면(폰)에서 막대가 실처럼 되지 않게 (v497)
+    rr(r.x + pad, yt, r.w - pad * 2, yb - yt, Math.min(8, r.w / 3));
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = 'rgba(255,255,255,0.45)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
-    if (isFocus && s.finger && yb - yt > 20) {
+    const nameH = isFocus && S.perf.eng && G.kw >= NAME_KW ? Math.min(14, r.w * 0.58) : 0; // 🎼 책 악보 곡은 계이름을 막대에 (v497)
+    if (nameH) {
+      // 짧은 막대보다 글자가 커도 읽히게 어두운 테두리 · ♯·♭는 작게 오른쪽 위(검은 건반 막대는 좁다)
+      const t = solOf(s);
+      const cx = r.x + r.w / 2 - (t.length > 1 ? nameH * 0.2 : 0);
+      const cy = Math.max(Math.min(yb, bot) - nameH * 0.62, (yt + yb) / 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = 'rgba(20,24,52,0.75)';
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = 'round';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const [q, x, y, size] of [[t[0], cx, cy, nameH], [t.slice(1), cx + nameH * 0.72, cy - nameH * 0.22, nameH * 0.68]]) {
+        if (!q) continue;
+        ctx.font = `800 ${size}px "Noto Sans KR", sans-serif`;
+        ctx.strokeText(q, x, y);
+        ctx.fillText(q, x, y);
+      }
+    }
+    if (isFocus && s.finger && yb - yt > 20 + nameH) {
       ctx.fillStyle = '#ffffff';
       ctx.font = `800 ${Math.min(17, r.w * 0.5)}px Georgia, serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillText(String(s.finger), r.x + r.w / 2, Math.min(yb, bot) - 4);
+      ctx.fillText(String(s.finger), r.x + r.w / 2, Math.min(yb, bot) - 4 - nameH);
     }
   }
   ctx.globalAlpha = 1;
@@ -1069,7 +1127,7 @@ function draw(now) {
   ctx.textBaseline = 'bottom';
   const fxOn = !!S.fx && now - S.fx.at < FX_MS;
   if (S.running && S.t < 0 && !fxOn) {
-    const n = Math.ceil(-S.t / pulseOf(S.song));
+    const n = Math.ceil(-S.t / S.lead);
     const cy = S.lv === 1 ? (G.barsTop + G.keysTop) / 2 : G.sheetH / 2;
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
     ctx.textAlign = 'center';
@@ -1083,7 +1141,7 @@ function draw(now) {
     ctx.font = '600 13px "Noto Sans KR", sans-serif';
     ctx.fillText('기다릴게요 — 천천히 찾아봐요', G.W - 14, G.mapY - 6);
   } else if (!S.running && !fxOn) {
-    if (S.t > -LEAD * pulseOf(S.song) + 1e-6 || S.si > 0) drawPaused(); // 판 도중에 멈췄다 — 고장이 아니라 멈춤인 것이 보이게 (v413)
+    if (S.t > -LEAD * S.lead + 1e-6 || S.si > 0) drawPaused(); // 판 도중에 멈췄다 — 고장이 아니라 멈춤인 것이 보이게 (v413)
     else {
       ctx.fillStyle = 'rgba(255,255,255,0.8)';
       ctx.font = '700 14px "Noto Sans KR", sans-serif';
@@ -1804,6 +1862,7 @@ function openSong(id) {
 function rebuild() {
   S.gen += 1;
   S.perf = perform(S.song, S.line);
+  S.sheets.clear();
   S.passDone = false;
   S.pinPass = 0;
   S.retry = null;
@@ -1855,6 +1914,7 @@ function renderStage(keep = false) {
   range.addEventListener('input', () => {
     S.sp = Math.min(SPEED.max, Math.max(SPEED.min, Number(range.value) || SPEED.def));
     out.textContent = `${Math.round(S.sp * 100)}%`;
+    if (!S.running && S.t <= -LEAD * S.lead) toStart(); // 시작 전이면 준비 박도 새 빠르기로 (v497)
   });
   range.addEventListener('change', () => savePrefs());
   r1.appendChild(sp);

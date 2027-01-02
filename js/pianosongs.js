@@ -12,8 +12,8 @@ export const SONGS_PATH = 'music/songs.json';
 /** 받기 — 10분에 한 번까지 · 30초 넘으면 끊는다(받아 둔 것 그대로) */
 export const SYNC_MS = 10 * 60 * 1000;
 export const LIST_MS = 30 * 1000;
-/** 받아 둘 곡 수 상한 */
-export const MAX_SONGS = 40;
+/** 받아 둘 곡 수 상한 (v497 — 40이면 체르니 아홉 곡째가 빠졌다) */
+export const MAX_SONGS = 90;
 const KEY = { list: 'shincoach.pianoSongs', at: 'shincoach.pianoSongsAt' };
 
 /** 공개 연습곡 — 저작권이 끝난 멜로디 · 왼손 반주는 새로 씀 */
@@ -62,7 +62,8 @@ export function songsOf(list) {
   const ids = new Set();
   let bad = 0;
   for (const raw of Array.isArray(list) ? list : []) {
-    const r = readSong(raw);
+    let r;
+    try { r = readSong(raw); } catch { r = { ok: false }; } // 꼴이 이상한 원고 하나가 목록 전체를 멈추지 않게 (v497)
     if (!r.ok || ids.has(r.song.id) || songs.length >= MAX_SONGS) { bad += 1; continue; }
     ids.add(r.song.id);
     songs.push(r.song);

@@ -28,6 +28,12 @@
 //   (v437) den?: 8 — 8분음표 박자(6/8·9/8·12/8) · 그때 beats·meter 값은 책의 분자(8분음표 수)이고 bpm·tempo는 책의 ♩. 빠르기 ·
 //          음 길이(박)는 늘 4분음표 1 · 읽은 곡(song)의 beats·meters·bpm·bpms는 4분음표 박으로 바꿔 둔다(12/8 → 6박 · ♩.=123 → ♩=184.5)
 //   (v437) 셋잇단은 따로 적지 않는다 — 한 박을 셋으로 'D4:0.333333 D4:0.333333 C4:0.333334'(합이 1) · 그림은 tripletGroups로 묶어 작은 3
+//   (v497 · 2027-01-02 아버님 「이거까지 해서 음악 학습자료 만들어줘」 체르니) **key(조표 수 −7~7 · ♯ +, ♭ −)가 있으면 「책 악보 곡」** — 표기가 더 많고 그림도 따로(pianosheet.js) · key가 없는 곡은 읽기·소리·그림 모두 전과 같다
+//          한 칸 = '음:박:손가락:표시' — 박은 분수도('1/6') · 손가락 0은 없음('5+0+0') · 음이름 끝 n은 임시표를 꼭 그림('A5n') · 겹올림표 'F##5'
+//          표시 글자: g 꾸밈음(박 0 · 하나면 박에 맞춰 치고 본음이 바로 뒤, 둘 이상이면 박 앞에) · p 프랄트릴러 · . 스타카토 · > 악센트 · ^ 세게(∧) · x 왼손이 위 보표로 · u·v 기둥 위·아래로
+//          '[' … ']' 꼬리 묶음('[^' '[_'는 기둥 방향까지) · '-:박' 안 그리는 빈자리
+//          right2?·left2?: {마디: 글} 둘째 성부 · clefs?: [{hand, bar, at, clef:'G'|'F'}] 그 자리부터 음자리표 · ottava에 at·end(마디 안 박) ·
+//          dyn 값은 빈칸으로 여러 개 · '글@박'(없으면 0) · 글 안 빈칸은 _ ('p_dolce', 'sf sf@1') · beats는 den 8이면 3도
 //
 // ★ 이 파일은 아무것도 import하지 않는다 — 시험이 DOM·IndexedDB 없이 부른다.
 
@@ -72,7 +78,7 @@ export const CANDS = 4;
 /** 도움 단계 */
 export const LEVELS = [1, 2, 3, 4];
 /** 빠르기 막대 — 원래 빠르기의 몇 배 (아버님: 단추 대신 밀어서) */
-export const SPEED = { min: 0.4, max: 1.2, step: 0.05, def: 0.75 };
+export const SPEED = { min: 0.2, max: 1.2, step: 0.05, def: 0.75 }; // v497 — 0.4 → 0.2: 체르니는 32분음표가 많아 0.4배도 눈이 못 따라간다
 /** 날마다 남기는 칸 수 · 연습 기록 줄 수 */
 export const KEEP_DAYS = 14;
 export const LOG_MAX = 60;
@@ -111,10 +117,10 @@ const BEAT8 = 1.5;
 
 /** 'G#4' → { li, acc, oct, d(흰건반 차례 — 오선 자리), midi } · 아니면 null */
 export function parseNote(s) {
-  const m = /^([A-G])([#b]?)(\d)$/.exec(String(s || ''));
+  const m = /^([A-G])(##|[#b]?)(\d)$/.exec(String(s || ''));
   if (!m) return null;
   const li = LETTERS.indexOf(m[1]);
-  const acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0;
+  const acc = m[2] === '##' ? 2 : m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0;
   const oct = Number(m[3]);
   return { li, acc, oct, d: oct * 7 + li, midi: 12 * (oct + 1) + SEMI[li] + acc };
 }
@@ -122,7 +128,7 @@ export function parseNote(s) {
 /** 계이름 '도'·'파♯'·'시♭' */
 export function solOf(n) {
   if (!n) return '';
-  return SOL[n.li] + (n.acc > 0 ? '♯' : n.acc < 0 ? '♭' : '');
+  return SOL[n.li] + (n.acc > 1 ? '♯♯' : n.acc > 0 ? '♯' : n.acc < 0 ? '♭' : '');
 }
 
 /** midi → 흰건반 차례(검은 건반은 왼쪽 흰건반) */
@@ -181,6 +187,99 @@ function readBar(text, beats) {
   return { groups: out, t };
 }
 
+// ───────────── 책 악보 곡 표기 (v497 · key가 있는 곡만) ─────────────
+
+const SHARPS = [3, 0, 4, 1, 5, 2, 6]; // 파 도 솔 레 라 미 시
+/** 조표에서 그 계이름(도 0 ~ 시 6)에 붙는 표 — ♯ 1 · ♭ -1 · 없음 0 (v497) */
+export function keyAcc(key, li) {
+  const k = Math.trunc(Number(key) || 0);
+  const i = SHARPS.indexOf(li);
+  return k > 0 && i < k ? 1 : k < 0 && 6 - i < -k ? -1 : 0;
+}
+/** '1/6'·'0.25' → 박 · 아니면 NaN */
+function durOf(s) {
+  const m = /^(\d{1,2})\/(\d{1,2})$/.exec(s || '');
+  return m ? Number(m[1]) / Number(m[2]) : /^\d+(\.\d+)?$/.test(s || '') ? Number(s) : NaN;
+}
+const MARKS = 'gxp.>^uv';
+
+/** 책 악보 곡의 한 마디 글 → readBar와 같은 꼴 + 칸(beam 묶음 번호 · grace · st · ac · pr · x · up 기둥 1 위 −1 아래 · hide) */
+function readBarEng(text, beats) {
+  const out = [];
+  let t = 0;
+  let beam = 0;
+  let open = null; // 열린 묶음 { id, up, n }
+  let grace = false; // 꾸밈음 뒤에 본음이 아직 안 나왔나
+  const toks = (typeof text === 'string' ? text : '').trim().split(/\s+/).filter(Boolean);
+  if (!toks.length) return { bad: '빈 마디' };
+  for (const raw of toks) {
+    if (raw === '[' || raw === '[^' || raw === '[_') {
+      if (open) return { bad: '묶음 안에 묶음' };
+      beam += 1;
+      open = { id: beam, up: raw === '[^' ? 1 : raw === '[_' ? -1 : 0, n: 0 };
+      continue;
+    }
+    if (raw === ']') {
+      if (!open || open.n < 2) return { bad: '묶음이 비었거나 하나뿐' };
+      open = null;
+      continue;
+    }
+    const tie = raw.endsWith('~');
+    const [ns, ds, fs = '', ms = '', more] = raw.replace(/~$/, '').split(':');
+    if (more != null || [...ms].some((c) => !MARKS.includes(c)) || new Set(ms).size !== ms.length) return { bad: `표시 ${raw}` };
+    const dur = durOf(ds);
+    const isG = ms.includes('g');
+    if (isG ? dur !== 0 : !(dur > 0) || dur > beats * 2) return { bad: `박 ${ds}` };
+    if (ns === 'R' || ns === '-') {
+      if (tie) return { bad: '쉼표에 붙임줄' };
+      if (ms || fs || open || grace) return { bad: `쉼표 자리 ${raw}` };
+      out.push({ rest: true, hide: ns === '-', notes: [], dur, t, tie: false });
+      t += dur;
+      continue;
+    }
+    const names = ns.split('+');
+    const fins = fs ? fs.split('+') : [];
+    if (fins.length && fins.length !== names.length) return { bad: `손가락 수 ${raw}` };
+    const notes = [];
+    for (let k = 0; k < names.length; k += 1) {
+      const show = names[k].endsWith('n');
+      const n = parseNote(show ? names[k].slice(0, -1) : names[k]);
+      if (!n || n.midi < 21 || n.midi > 108) return { bad: `음 ${names[k]}` };
+      if (k && n.d <= notes[k - 1].d) return { bad: `화음은 낮은 음부터 ${ns}` };
+      const f = fins[k] ? Number(fins[k]) : 0;
+      if (!(Number.isInteger(f) && f >= 0 && f <= 5)) return { bad: `손가락 ${fins[k]}` };
+      notes.push({ ...n, name: names[k], finger: f, ...(show ? { show: true } : {}) });
+    }
+    if (ms.includes('p') && (notes.length > 1 || isG || notes[0].midi > 105)) return { bad: `꾸밈 ${raw}` };
+    if (isG && (tie || notes.length > 1)) return { bad: `꾸밈음 ${raw}` };
+    if (ms.includes('u') && ms.includes('v')) return { bad: `기둥 ${raw}` };
+    grace = isG;
+    if (open && !isG) open.n += 1;
+    out.push({
+      rest: false, notes, dur, t, tie,
+      beam: open && !isG ? open.id : 0, up: ms.includes('u') ? 1 : ms.includes('v') ? -1 : open ? open.up : 0,
+      grace: isG, st: ms.includes('.'), ac: ms.includes('>'), mc: ms.includes('^'), pr: ms.includes('p'), x: ms.includes('x'),
+    });
+    t += dur;
+  }
+  if (open) return { bad: '안 닫힌 묶음' };
+  if (grace) return { bad: '꾸밈음 뒤에 음이 없음' };
+  return { groups: out, t };
+}
+
+/** 셈여림 글 한 마디 → [{ at, text }] · 깨졌으면 null — 'sf sf@1' · 'p_dolce@0.5' */
+function readDyn(v, len) {
+  const out = [];
+  for (const tok of String(v == null ? '' : v).trim().split(/\s+/).filter(Boolean)) {
+    const [w, a = '0', more] = tok.split('@');
+    const at = durOf(a);
+    const text = w.replace(/_/g, ' ').trim();
+    if (more != null || !text || text.length > 40 || !(at >= 0 && at < len)) return null;
+    out.push({ at, text });
+  }
+  return out.length && out.length <= 6 ? out : null;
+}
+
 /** 곡 전체 연주 차례(원고 차례 0부터) — play가 있으면 그대로 · 없으면 처음부터 끝까지(D.S. al Fine이면 세뇨로 돌아가 피네까지) */
 function fullOrder(song) {
   const f = firstNum(song);
@@ -207,7 +306,11 @@ export function readSong(raw) {
   if (!ko) bad.push('이름');
   // 8분음표 박자(v437 · 진우 책 Golden 12/8) — 책의 분자·♩. 빠르기를 4분음표 박으로 (BEAT8 = 8분음표 박자의 한 박이 4분음표 몇 개인지)
   const den = raw.den == null ? 4 : Number(raw.den);
-  const tops = den === 8 ? [6, 9, 12] : [2, 3, 4];
+  const eng = raw.key != null; // 책 악보 곡 (v497)
+  if (eng && !(Number.isInteger(raw.key) && raw.key >= -7 && raw.key <= 7)) bad.push('조표');
+  // 책 악보 그림이 아직 못 그리는 것 — 조용히 빠지지 않게 깨진 곡으로
+  if (eng) for (const k of ['pickup', 'pickupBar', 'meter', 'tempo', 'segno', 'fine', 'dsAlFine', 'endings', 'chords']) if (raw[k] != null) bad.push(`책 악보 곡에 못 쓰는 칸 ${k}`);
+  const tops = den === 8 ? (eng ? [3, 6, 9, 12] : [6, 9, 12]) : [2, 3, 4];
   const toBeats = (v) => (den === 8 ? v / 2 : v);
   const toBpm = (v) => (den === 8 ? v * BEAT8 : v);
   const top = Number(raw.beats);
@@ -265,12 +368,26 @@ export function readSong(raw) {
   const lens = [];
   for (const [hand, list] of [['R', R], ['L', L]]) {
     for (let b = 0; b < n; b += 1) {
-      const r = readBar(list[b], meters[b]);
+      const r = (eng ? readBarEng : readBar)(list[b], meters[b]);
       if (r.bad) { bad.push(`${handKo(hand)} ${b + f}마디 ${r.bad}`); bars[hand].push([]); continue; }
       bars[hand].push(r.groups);
       if (!allowed(b).some((v) => Math.abs(r.t - v) <= EPS)) bad.push(`${handKo(hand)} ${b + f}마디 박 합 ${r.t}`);
       else if (hand === 'R') lens[b] = r.t;
       else if (lens[b] != null && Math.abs(lens[b] - r.t) > EPS) bad.push(`${b + f}마디 두 손 박 합이 다름`);
+    }
+  }
+  // 둘째 성부 (v497) — 있는 마디만 · 박 합은 첫 성부와 같아야
+  const bars2 = { R: {}, L: {} };
+  if (eng) for (const [hand, list] of [['R', raw.right2], ['L', raw.left2]]) {
+    if (list == null) continue;
+    if (!isObj(list)) { bad.push(`${handKo(hand)} 둘째 성부`); continue; }
+    for (const [k, v] of Object.entries(list)) {
+      const num = Number(k);
+      if (!inBars(num, f, last)) { bad.push(`${handKo(hand)} 둘째 성부 ${k}마디`); continue; }
+      const r = readBarEng(v, meters[num - f]);
+      if (r.bad) bad.push(`${handKo(hand)} 둘째 성부 ${k}마디 ${r.bad}`);
+      else if (Math.abs(r.t - meters[num - f]) > EPS) bad.push(`${handKo(hand)} 둘째 성부 ${k}마디 박 합 ${r.t}`);
+      else bars2[hand][num - f] = r.groups;
     }
   }
   const lines = Array.isArray(raw.lines) && raw.lines.length ? raw.lines.map(Number) : [f];
@@ -320,24 +437,54 @@ export function readSong(raw) {
     if (!Array.isArray(raw.ottava) || raw.ottava.length > 20) bad.push('옥타브');
     else for (const o of raw.ottava) {
       if (!isObj(o) || !['R', 'L'].includes(o.hand) || ![-1, 1].includes(o.shift) || !inBars(o.from, f, last) || !inBars(o.to, o.from, last)) { bad.push('옥타브'); break; }
+      // 책 악보 곡(v497)은 마디 안 박부터·까지 — at(없으면 0) · end(없으면 그 마디 끝)
+      const at = eng && o.at != null ? Number(o.at) : 0;
+      const end = eng && o.end != null ? Number(o.end) : meters[o.to - f];
+      if (!(at >= 0 && at < meters[o.from - f] && end > 0 && end <= meters[o.to - f] + EPS && (o.from < o.to || at < end))) { bad.push('옥타브 자리'); break; }
       // 같은 손의 구간이 겹치면 두 번 옮겨져 두 옥타브가 된다 — 깨진 원고로 (Codex 207차 P2-2)
-      if (ottava.some((p) => p.hand === o.hand && o.from <= p.to && p.from <= o.to)) { bad.push('옥타브 구간이 겹침'); break; }
-      ottava.push({ hand: o.hand, from: o.from, to: o.to, shift: o.shift });
+      const before = (b1, t1, b2, t2) => b1 < b2 || (b1 === b2 && t1 < t2 - EPS);
+      if (ottava.some((p) => p.hand === o.hand && before(o.from, at, p.to, p.end) && before(p.from, p.at, o.to, end))) { bad.push('옥타브 구간이 겹침'); break; }
+      ottava.push({ hand: o.hand, from: o.from, to: o.to, shift: o.shift, at, end });
+    }
+  }
+  // 음자리표 바꿈 (v497) — 그 마디 그 박부터 다음 바꿈까지 · 처음은 오른손 G · 왼손 F
+  const clefs = [];
+  if (eng && raw.clefs != null) {
+    if (!Array.isArray(raw.clefs) || raw.clefs.length > 60) bad.push('음자리표');
+    else for (const c of raw.clefs) {
+      const at = isObj(c) && c.at != null ? Number(c.at) : 0;
+      if (!isObj(c) || !['R', 'L'].includes(c.hand) || !['G', 'F'].includes(c.clef) || !inBars(c.bar, f, last) || !(at >= 0 && at < meters[c.bar - f])) { bad.push('음자리표'); break; }
+      clefs.push({ hand: c.hand, bar: c.bar, at, clef: c.clef });
+    }
+    clefs.sort((a, b) => a.bar - b.bar || a.at - b.at);
+  }
+  const dyns = {};
+  if (eng && raw.dyn != null) {
+    if (!isObj(raw.dyn)) bad.push('셈여림');
+    else for (const [k, v] of Object.entries(raw.dyn)) {
+      const num = Number(k);
+      const list = inBars(num, f, last) ? readDyn(v, meters[num - f]) : null;
+      if (!list) { bad.push(`셈여림 ${k}마디`); continue; }
+      dyns[num] = list;
     }
   }
   if (bad.length) return { ok: false, bad };
   for (const o of ottava) {
     for (let b = o.from - f; b <= o.to - f; b += 1) {
-      for (const g of bars[o.hand][b]) for (const x of g.notes) {
-        x.midi += 12 * o.shift;
-        if (x.midi < 21 || x.midi > 108) bad.push(`${handKo(o.hand)} ${b + f}마디 옥타브 옮긴 음이 건반 밖`);
+      for (const g of [...bars[o.hand][b], ...(bars2[o.hand][b] || [])]) {
+        if ((b === o.from - f && g.t < o.at - EPS) || (b === o.to - f && g.t > o.end - EPS)) continue; // 마디 안 박부터·까지 (v497)
+        for (const x of g.notes) {
+          x.midi += 12 * o.shift;
+          if (x.midi < 21 || x.midi > (g.pr ? 105 : 108)) bad.push(`${handKo(o.hand)} ${b + f}마디 옥타브 옮긴 음이 건반 밖`);
+        }
       }
     }
   }
   // 붙임줄 — 곡 전체 연주 차례에서 다음 음이 같은 음이어야 (D.S.·도돌이로 돌아가는 자리도 · 곡 끝에서 끊기면 안 됨)
   const order = fullOrder({ n, pickup, first: f, play, ds, segno, fine });   // first를 빼면 pickupBar 1인 곡의 차례가 한 마디 밀린다
-  for (const hand of ['R', 'L']) {
-    const flat = order.flatMap((b) => bars[hand][b].map((g) => ({ g, b })));
+  for (const [hand, mine] of [['R', bars.R], ['L', bars.L], ...(eng ? [['R', bars2.R], ['L', bars2.L]] : [])]) {
+    // 둘째 성부가 없는 마디는 쉼표 하나로 — 그 앞의 붙임줄이 다음 성부 마디로 건너뛰지 않게
+    const flat = order.flatMap((b) => (mine[b] || [{ rest: true, notes: [] }]).filter((g) => !g.grace).map((g) => ({ g, b })));
     const said = new Set();
     flat.forEach(({ g, b }, i) => {
       if (!g.tie) return;
@@ -351,12 +498,13 @@ export function readSong(raw) {
   const chords = {};
   if (isObj(raw.chords)) for (const [k, v] of Object.entries(raw.chords)) if (Array.isArray(v)) chords[k] = v.map((x) => String(x).slice(0, 12)).slice(0, 4);
   const dyn = {};
-  if (isObj(raw.dyn)) for (const [k, v] of Object.entries(raw.dyn)) dyn[k] = String(v).slice(0, 4);
+  if (isObj(raw.dyn) && !eng) for (const [k, v] of Object.entries(raw.dyn)) dyn[k] = String(v).slice(0, 4);
   return {
     ok: true,
     song: {
       id, ko, by: String(raw.by || '').slice(0, 40), from: String(raw.from || '').slice(0, 120), bpm, beats, den, n, lines, segno, fine, ds,
       pickup, first: f, lens, meters, meter, bpms, play, repeats, endings, ottava, chords, dyn, bars,
+      ...(eng ? { eng: true, key: raw.key, bars2, clefs, dyns } : {}), // 책 악보 곡 (v497)
     },
   };
 }
@@ -388,6 +536,7 @@ export function playOrder(song, line = -1) {
  *   t·at·len·end는 박(0부터) · src는 원래 마디(원고 차례 0부터) · len은 그 마디 박 수(못갖춘마디·마지막 마디는 짧을 수 있다)
  */
 export function perform(song, line = -1) {
+  if (song.eng) return performEng(song, line);
   const order = playOrder(song, line);
   let at = 0;
   const bars = order.map((src) => {
@@ -428,6 +577,107 @@ export function perform(song, line = -1) {
   notes.sort((a, b) => a.t - b.t || a.midi - b.midi);
   heads.sort((a, b) => a.t - b.t);
   return { bars, notes, heads, end: at };
+}
+
+/** 꾸밈음을 치는 길이(4분음표 박) — 박 앞 꾸밈음 하나 · 박에 맞춘 꾸밈음(본음은 그만큼 뒤) · 프랄트릴러 한 번 (v497) */
+export const ORN = { before: 0.1, on: 0.12, prall: 0.125 };
+
+/**
+ * 책 악보 곡의 연주판 (v497 · 순수) — perform과 같은 꼴에 더해:
+ *   heads: { v 성부 1·2, staff 그려지는 보표(x면 'R'), pt 칠 때(본음이 꾸밈음 뒤로 밀리면 t와 다르다), bi, beam, up, st, ac, pr, x, grace, gk·gn 꾸밈음 차례·수, tied 앞에서 이어진 머리 }
+ *   notes: { snd 소리 길이(스타카토·프랄트릴러) , free 같이 눌러도 틀림이 아닌 건반, orn 앱만 내는 소리(칠 걸음에는 없다) }
+ * 꾸밈음이 둘 이상이면 박 앞에서 미리 치고 본음이 박에 · 하나(빗금 꾸밈음)면 꾸밈음이 박에, 본음이 바로 뒤 — 책의 점선대로
+ */
+function performEng(song, line) {
+  let at = 0;
+  const bars = playOrder(song, line).map((src) => {
+    const b = { src, at, len: song.lens[src] };
+    at += b.len;
+    return b;
+  });
+  const heads = [];
+  const notes = [];
+  const key = (ns) => ns.map((x) => x.midi).join();
+  for (const hand of ['R', 'L']) for (const v of [1, 2]) {
+    const mine = []; // 이 성부의 머리 (차례대로 · 꾸밈음 빼고)
+    let hold = null;
+    let graces = [];
+    bars.forEach(({ src, at: a0 }, bi) => {
+      const gs = (v === 1 ? song.bars : song.bars2)[hand][src];
+      if (!gs) { hold = null; mine.push(null); return; }
+      gs.forEach((g, gi) => {
+        const t = a0 + g.t;
+        const base = { hand, v, staff: g.x ? 'R' : hand, t, src, bi, gi };
+        if (g.rest) {
+          hold = null;
+          const h = { ...base, pt: t, dur: g.dur, notes: [], rest: true, tie: false };
+          mine.push(h);
+          if (!g.hide) heads.push(h);
+          return;
+        }
+        if (g.grace) { graces.push({ g, base }); return; }
+        const late = graces.length === 1 ? Math.min(ORN.on, g.dur / 4) : 0;
+        // 앞 음과 이 음 사이에 다 들어가게 — 짧은 음 바로 뒤의 꾸밈음이 앞 음보다 먼저 울리지 않게
+        const prev = mine[mine.length - 1];
+        const one = prev ? Math.min(ORN.before, (t - prev.pt) / (graces.length + 1)) : ORN.before;
+        graces.forEach(({ g: q, base: qb }, k) => {
+          const pt = graces.length === 1 ? t : t - (graces.length - k) * one;
+          heads.push({ ...qb, pt, dur: 0, notes: q.notes, rest: false, tie: false, grace: true, gk: k, gn: graces.length });
+          const x = q.notes[0];
+          notes.push({ hand, midi: x.midi, d: x.d, li: x.li, acc: x.acc, t: pt, dur: graces.length === 1 ? late : one, finger: x.finger, src });
+        });
+        graces = [];
+        const pt = t + late;
+        const h = { ...base, pt, dur: g.dur, notes: g.notes, rest: false, tie: g.tie, beam: g.beam, up: g.up, st: g.st, ac: g.ac, mc: g.mc, pr: g.pr, x: g.x };
+        heads.push(h);
+        mine.push(h);
+        if (hold && Math.abs(hold.next - t) < EPS && hold.key === key(g.notes)) {
+          // 이어진 만큼 소리도 — 〰는 마지막 본음이 · 스타카토는 이어지면 짧게 끊지 않는다
+          for (const s of hold.list) { s.dur += g.dur; if (!hold.tail) delete s.snd; }
+          if (hold.tail) { hold.tail.dur += g.dur; hold.tail.snd = hold.tail.dur; }
+        } else {
+          hold = { list: g.notes.map((x) => { const s = { hand, midi: x.midi, d: x.d, li: x.li, acc: x.acc, t: pt, dur: g.dur - late, finger: x.finger, src }; notes.push(s); return s; }) };
+          if (g.st) for (const s of hold.list) s.snd = s.dur * 0.5;
+          if (g.pr) { // 〰 본음 · 윗음 · 본음 — 윗음은 조표대로
+            const s = hold.list[0];
+            const one = Math.min(ORN.prall, s.dur / 4);
+            const x = g.notes[0];
+            const ui = (x.li + 1) % 7;
+            const up = s.midi + SEMI[ui] + (ui ? 0 : 12) + keyAcc(song.key, ui) - SEMI[x.li] - x.acc;
+            s.snd = one;
+            s.free = [up, s.midi];
+            notes.push({ ...s, free: undefined, orn: true, midi: up, d: x.d + 1, li: ui, acc: keyAcc(song.key, ui), t: pt + one, dur: one, snd: one, finger: 0 });
+            hold.tail = { ...s, free: undefined, orn: true, t: pt + 2 * one, dur: s.dur - 2 * one, snd: (s.dur - 2 * one) * (g.st ? 0.5 : 1), finger: 0 };
+            notes.push(hold.tail);
+          }
+        }
+        hold = g.tie ? { ...hold, next: t + g.dur, key: key(g.notes) } : null;
+      });
+    });
+    // 그릴 붙임줄은 이 차례에서 정말 이어지는 것만 (perform과 같은 까닭)
+    mine.forEach((h, i) => {
+      if (!h || !h.tie) return;
+      const nx = mine[i + 1];
+      h.tie = !!nx && !nx.rest && key(nx.notes) === key(h.notes) && Math.abs(nx.t - (h.t + h.dur)) < EPS;
+      if (h.tie) nx.tied = true;
+    });
+  }
+  // 두 성부가 같은 건반을 함께 치면(온음표와 8분음표가 한 머리) 소리·막대는 긴 것 하나만
+  const seen = new Map();
+  const uniq = [];
+  for (const s of notes) {
+    const k = `${s.hand}|${s.midi}|${s.t.toFixed(4)}|${s.orn ? 1 : 0}`;
+    const o = seen.get(k);
+    if (!o) { seen.set(k, s); uniq.push(s); continue; }
+    const snd = Math.max(o.snd || o.dur, s.snd || s.dur); // 한쪽이 스타카토여도 누르고 있는 쪽만큼 울린다
+    o.dur = Math.max(o.dur, s.dur);
+    if (snd < o.dur) o.snd = snd; else delete o.snd;
+    if (!o.finger) o.finger = s.finger;
+    if (s.free) o.free = s.free;
+  }
+  uniq.sort((a, b) => a.t - b.t || a.midi - b.midi);
+  heads.sort((a, b) => a.t - b.t || (a.grace ? 0 : 1) - (b.grace ? 0 : 1) || (a.gk || 0) - (b.gk || 0));
+  return { bars, notes: uniq, heads, end: at, eng: true };
 }
 
 /** 셋잇단으로 보는 길이 — 16분·8분·4분·2분 셋잇단 1/6·1/3·2/3·4/3박만(0.333·0.334도) (v437 · 16분 셋잇단은 Codex 243차) */
@@ -516,12 +766,16 @@ export function endingShape(song, e, num) {
 export function stepsOf(perf, hands) {
   const m = new Map();
   for (const s of perf.notes) {
-    if (hands !== 'B' && s.hand !== hands) continue;
+    if (s.orn || (hands !== 'B' && s.hand !== hands)) continue;
     const k = s.t.toFixed(4);
     if (!m.has(k)) m.set(k, { t: s.t, need: [] });
     if (!m.get(k).need.includes(s.midi)) m.get(k).need.push(s.midi);
+    if (s.free) m.get(k).free = [...(m.get(k).free || []), ...s.free];
   }
-  return [...m.values()].sort((a, b) => a.t - b.t);
+  const out = [...m.values()].sort((a, b) => a.t - b.t);
+  // 〰 꾸밈을 마저 치는 사이 다음 걸음이 가까워진다 — 그때 누른 윗음·본음도 틀림이 아니다 (v497)
+  for (let i = out.length - 1; i > 0; i -= 1) if (out[i - 1].free) out[i].free = [...(out[i].free || []), ...out[i - 1].free];
+  return out;
 }
 
 /** 보여 줄 건반 창 — 흰건반 차례 [lo, hi] (순수) · 그 음들 + 양옆 pad · 적어도 minKeys개 (88건반 양 끝에서도) */
@@ -549,8 +803,28 @@ export const EARLY = 0.6;
 export function pressKind(st, t, waiting, midi) {
   if (!st) return 'plain';
   if (!waiting && st.t - t > EARLY) return 'plain';
-  if (!st.need.includes(midi)) return 'bad';
+  if (!st.need.includes(midi)) return st.free && st.free.includes(midi) ? 'plain' : 'bad';
   return st.got && st.got.has(midi) ? 'plain' : 'ok';
+}
+
+/**
+ * 🎹 누른 건반이 어느 걸음 것인지 (순수 · v497) → { k 걸음 차례, kind }
+ * 막대가 닿기 전에 지금 걸음을 다 눌렀으면 다음 걸음까지 본다 — 빠른 음에서 손이 반 음만 앞서도 다음 음이 「틀림」으로 세어졌다 ·
+ * 다음 걸음의 칠 음(가까울 때만)이 아니면 전과 똑같이 지금 걸음으로 판정
+ */
+export function pressAt(steps, si, t, waiting, midi) {
+  let k = si;
+  while (steps[k] && steps[k].got && steps[k].got.size >= steps[k].need.length) k += 1;
+  if (k > si && steps[k] && pressKind(steps[k], t, false, midi) === 'ok') return { k, kind: 'ok' };
+  for (let i = si; i < k; i += 1) if (steps[i].got.has(midi)) return { k: i, kind: 'plain' };
+  return { k: si, kind: pressKind(steps[si], t, waiting, midi) };
+}
+
+/** 시작 전에 세는 한 박 (순수 · v497) — 아주 느리게 치면 한 박이 몇 초라 준비가 길어진다: 한 박이 3초를 넘으면 반으로 나눠 센다 */
+export function leadPulse(song, secPerBeat) {
+  let p = pulseOf(song);
+  while (p * secPerBeat > 3 && p > 0.3) p /= 2;
+  return p;
 }
 
 /** 맞게 누른 비율로 잘 쳤나 (순수) — 누른 게 하나도 없으면 아니다 */
