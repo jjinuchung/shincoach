@@ -3276,7 +3276,7 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .ml-have { font-size: 1.05rem; color: #0f766e; }
 .ml { display: grid; gap: 6px; }
 .ml-back { justify-self: start; }
-.ml-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.ml-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); max-height: 40vh; } /* 스무 종을 골라 이름 줄이 길어져도 팔기 단추가 보이게 (v496) */
 .ml-pick.on { background: #ccfbf1; border-color: #0d9488; }
 .ml-pick .sl-emoji { font-size: 2.4rem; line-height: 56px; height: 56px; }
 .ml-pick .sl-star { font-size: 0.62rem; line-height: 1; }

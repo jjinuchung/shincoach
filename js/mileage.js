@@ -8,7 +8,8 @@
 import { haveOf } from './evolve.js';
 
 export const MILE_ID = 'mile';
-export const MILE = { perDay: 10, maxRarity: 2 };
+/** perDay — v495는 10, 2027-01-02 아버님 「하루에 20마리까지 팔 수 있게 … 한 마리는 꼭 남기고」 → 20 (v496) */
+export const MILE = { perDay: 20, maxRarity: 2 };
 /** 날 기록을 남겨 두는 날 수 */
 const KEEP_DAYS = 60;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;

@@ -1,6 +1,6 @@
 // 💳 v495 마일리지 (2027-01-02 아버님 「흔한 거나 보통인 애들을 아이템샵에서 팔아 코인 말고 마일리지로 · 10개면 엄마 손바닥」) — node --test tests/mileage495.test.js
 //   ① 고를 수 있는 것 — ⭐·⭐⭐만 · 한 마리는 남김 · 많은 것부터
-//   ② 팔기 — 한꺼번에 · 하나라도 안 되면 아무것도 · 하루 열 마리 · 마일리지 = 마릿수 · 코인은 그대로
+//   ② 팔기 — 한꺼번에 · 하나라도 안 되면 아무것도 · 하루 스무 마리(v496) · 마일리지 = 마릿수 · 코인은 그대로
 //   ③ 저장·병합·복사 · 진짜 프로필로 모아서 엄마 손바닥 사기
 //   ④ 화면 연결 · 📤
 import { fakeIdb } from './fakeidb.js'; // ★ db.js·xp.js보다 먼저
@@ -28,7 +28,7 @@ test('① 팔 수 있는 것 — ⭐·⭐⭐만 · 두 마리부터(진화·이�
   assert.deepEqual(mileMons({}, ctx), []);
   // 등급은 있어도 명단에 없는 번호는 안 나온다
   assert.deepEqual(mileMons({ caught: { 1: 3, 6: 3 } }, { rarity: () => 1, known: (id) => id !== 6 }).map((m) => m.id), [1]);
-  assert.deepEqual([MILE.perDay, MILE.maxRarity], [10, 2]);
+  assert.deepEqual([MILE.perDay, MILE.maxRarity], [20, 2]); // v496 — 아버님 「하루에 20마리까지」
 });
 
 test('② 팔기 — 여러 종을 한꺼번에 · 마일리지 = 마릿수 · 코인·도감(잡은 수) 그대로 · 레벨 그대로 · 그날 기록', () => {
@@ -58,13 +58,13 @@ test('② 하나라도 안 되면 아무것도 안 판다 — 남길 한 마리 
   assert.equal(mileRule(pf(), null, ctx).why, 'bad');
 });
 
-test('② 하루 열 마리까지 — 딱 열은 되고 넘으면 안 된다 · 다음 날 다시', () => {
+test('② 하루 스무 마리까지 — 딱 스물은 되고 넘으면 안 된다 · 다음 날 다시', () => {
   const p = pf({ caught: { 1: 30, 2: 30 }, mons: {} });
-  assert.equal(mileRule(p, { day: D, picks: { 1: 6, 2: 5 } }, ctx).why, 'limit');
-  assert.equal(mileRule(p, { day: D, picks: { 1: 6, 2: 4 } }, ctx).ok, true);
+  assert.equal(mileRule(p, { day: D, picks: { 1: 11, 2: 10 } }, ctx).why, 'limit');
+  assert.equal(mileRule(p, { day: D, picks: { 1: 11, 2: 9 } }, ctx).ok, true);
   assert.equal(mileRule(p, { day: D, picks: { 1: 1 } }, ctx).why, 'limit');
   assert.equal(mileRule(p, { day: '2027-01-03', picks: { 1: 1 } }, ctx).ok, true);
-  assert.equal(p.items.mile, 11);
+  assert.equal(p.items.mile, 21);
 });
 
 test('③ 고쳐 읽기·병합 — 깨진 칸 빼기 · 60일 · 날·포켓몬마다 큰 쪽(옛 백업이 그날 몫을 다시 열지 못하게) · 최근 7일', () => {
@@ -86,19 +86,21 @@ test('③ 진짜 프로필로 — 모아서 엄마 손바닥을 산다 · 모자
   const low = ROSTER.map((r) => r.id).filter((id) => [1, 2].includes(rarityIn(pf0, id)));
   const high = ROSTER.map((r) => r.id).find((id) => rarityIn(pf0, id) === 3);
   const [x, y] = low;
-  await houseDo((p) => { p.caught = { [x]: 9, [y]: 9, [high]: 9 }; p.coins = 50; p.items = { mile: 1 }; return { ok: true }; });
+  await houseDo((p) => { p.caught = { [x]: 19, [y]: 9, [high]: 9 }; p.coins = 50; p.items = { mile: 1 }; return { ok: true }; });
   const of = mileOffers(D);
   assert.deepEqual(of.mons.map((m) => m.id).sort((a, b) => a - b), [x, y].sort((a, b) => a - b));
-  assert.equal(of.left, 10);
+  assert.equal(of.left, 20);
   assert.equal((await buyItemWhy('momhand')).ok, false);
   assert.deepEqual(await mileSell({ day: D, picks: { [x]: 5, [y]: 4 } }), { ok: true, n: 9 });
-  assert.deepEqual([itemCount('mile'), haveCount(x), haveCount(y), soldCount(x), mileOffers(D).left], [10, 4, 5, 5, 1]);
+  assert.deepEqual([itemCount('mile'), haveCount(x), haveCount(y), soldCount(x), mileOffers(D).left], [10, 14, 5, 5, 11]);
   // 마일리지 10 — 두 번 겹쳐 눌러도 하나
   const two = await Promise.all([buyItemWhy('momhand'), buyItemWhy('momhand')]);
   assert.deepEqual(two.map((r) => r.ok).sort(), [false, true]);
   assert.deepEqual([itemCount('momhand'), itemCount('mile'), getProfileSnapshot().coins], [1, 0, 50], '코인은 안 든다');
   const used = await Promise.all([useItem('momhand'), useItem('momhand')]);
   assert.deepEqual(used.sort(), [false, true], '마지막 하나로 두 번 살아나지 못한다');
+  assert.deepEqual(await mileSell({ day: D, picks: { [x]: 10 } }), { ok: true, n: 10 });
+  assert.equal(mileOffers(D).left, 1);
   const both = await Promise.all([mileSell({ day: D, picks: { [x]: 1 } }), mileSell({ day: D, picks: { [y]: 1 } })]);
   assert.deepEqual(both.map((r) => r.ok).sort(), [false, true], '하루 몫도 저장된 기록으로');
 });
