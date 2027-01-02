@@ -9,11 +9,11 @@ import { allWords } from './korwords.js';
 import { getDaily, claimDailyCount, releaseDailyCount } from './db.js';
 import { todayKey } from './track.js';
 import { guardStart } from './timeup.js'; // ⏳ 국어 하루 시간 — 배틀은 새로 시작하는 것 (🔍 Codex 129차 #5)
-import { getProfileSnapshot, getPartner, isTired, getLook, lossesOf, haveCount, monLv, hasKeystone, hasMegaStone, hasGmax, battleWin, battleLoss, gainXp, gainCoins, consumeItem, inventory, getLevelInfo, korWordsMap, megaReady, zygBattle } from './xp.js';
+import { getProfileSnapshot, getPartner, isTired, getLook, lossesOf, haveCount, monLv, hasKeystone, hasMegaStone, hasGmax, battleWin, battleLoss, gainXp, gainCoins, consumeItem, useItem, inventory, getLevelInfo, korWordsMap, megaReady, zygBattle } from './xp.js';
 import { gainTeraShard } from './xp.js'; // 💎 ⚔️ 이기면 ◇ 테라피스 하나 (테라 판)
 import { TERA_SHARD_LINE } from './tera.js';
 import { ROSTER, loadCharacters, isUnlocked, formsOf, formUrl } from './pokemon.js';
-import { POTION, CALL_PAL } from './items.js';
+import { POTION, CALL_PAL, MOM_HAND } from './items.js';
 import { josa } from './catch.js';
 
 const el = (tag, cls, text) => {
@@ -155,6 +155,8 @@ async function startBattle(offer, viewId, after, ctx, btn) {
     usePotion: (id) => consumeItem(id),
     palCount: () => inventory()[CALL_PAL.id] || 0, // 📣 동료 부르기 (v324 — 영어·수학과 같은 것)
     usePal: () => consumeItem(CALL_PAL.id),
+    slapCount: () => inventory()[MOM_HAND.id] || 0, // ✋ 엄마 손바닥 (v495)
+    useSlap: () => useItem(MOM_HAND.id), // 저장된 가방에서 확인하고 뺀다 — 창 두 개가 마지막 하나로 둘 다 살아나지 못하게 (Codex 385차)
     quiz: (box, hooks) => battleQuiz(box, hooks, () => offer.getQ(seen), seen),
     onDone: (r) => {
       view.inert = false;

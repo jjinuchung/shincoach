@@ -12,9 +12,9 @@ import { initPuzzle, openPuzzle, closePuzzle, pickPuzzle, PUZZLE_MIN_WORDS, PUZZ
 import { loadCharacters, downloadCharacters, pickCharacters, isUnlocked, unlockCountAt, ROSTER, formsOf, formUrl, forSubject, forPuzzle, forHole, isUltraBeast, isGiftMon, favoriteFor } from './pokemon.js';
 // 🕳 울트라홀은 하나다 — 💎 스페셜 배지 8개(수학)로 열리고, 그 뒤에 영어 쪽 울트라비스트도 나온다 (아버님 결정 2026-09-28)
 import { gymClaimed } from './mathprog.js';
-import { initProfile, getLevelInfo, gainXp, catchAttempt, previewAttempt, puzzleXp, matchXp, XP, streakBefore, streakBonus, STREAK_MIN_DONE, flushProfile, coins, gainCoins, addItem, getLook, getPartner, hpOf, isTired, changeHp, getProfileSnapshot, lossesOf, battleWin, battleLoss, consumeItem, inventory, resetRarity, gainMushroom, hasKeystone, hasMegaStone, hasGmax, caughtCount, tickEgg, haveCount, monLv, videoStoneOwed, receiveVideoStones, receiveSpeakStone, receiveEssaySayStone, megaReady, zygBattle } from './xp.js';
+import { initProfile, getLevelInfo, gainXp, catchAttempt, previewAttempt, puzzleXp, matchXp, XP, streakBefore, streakBonus, STREAK_MIN_DONE, flushProfile, coins, gainCoins, addItem, getLook, getPartner, hpOf, isTired, changeHp, getProfileSnapshot, lossesOf, battleWin, battleLoss, consumeItem, useItem, inventory, resetRarity, gainMushroom, hasKeystone, hasMegaStone, hasGmax, caughtCount, tickEgg, haveCount, monLv, videoStoneOwed, receiveVideoStones, receiveSpeakStone, receiveEssaySayStone, megaReady, zygBattle } from './xp.js';
 import { showHatchIfAny } from './hatch.js';
-import { STONE_ENGLISH, VIDEO_STONE, VIDEO_STEPS, SPEAK_STONE, videoPct, videoTier, SPEAK_COMBO, COIN, HP, POTION, CALL_PAL, GOLDEN, puzzleCoins, matchCoins, streakCoins, lootBox, itemById, setFigure, MUSHROOM_PER_DAY, SOUP_MUSHROOMS } from './items.js';
+import { STONE_ENGLISH, VIDEO_STONE, VIDEO_STEPS, SPEAK_STONE, videoPct, videoTier, SPEAK_COMBO, COIN, HP, POTION, CALL_PAL, MOM_HAND, GOLDEN, puzzleCoins, matchCoins, streakCoins, lootBox, itemById, setFigure, MUSHROOM_PER_DAY, SOUP_MUSHROOMS } from './items.js';
 import { initBattle, openBattle, abortBattle, BATTLE, shouldBattle, pickFoe, winLine, lossCounts, rematchLoseLine, eligibleMine } from './battle.js';
 import { openMon, isShopOpen } from './shop.js';
 import { initCatch, openCatch, closeCatch, burstConfetti } from './catch.js';
@@ -715,6 +715,8 @@ async function startBattle(continueFn) {
     usePotion: (id) => consumeItem(id),
     palCount, // 📣 동료 부르기 (v324)
     usePal: () => consumeItem(CALL_PAL.id),
+    slapCount: () => inventory()[MOM_HAND.id] || 0, // ✋ 엄마 손바닥 (v495)
+    useSlap: () => useItem(MOM_HAND.id), // 저장된 가방에서 확인하고 뺀다 — 창 두 개가 마지막 하나로 둘 다 살아나지 못하게 (Codex 385차)
     nextCue: battleCue,
     speak: speakSentence,
     onDone: (r) => {
@@ -1923,6 +1925,7 @@ function startBattlePractice() {
   const spot = rememberSpot();
   openBattle({
     opponent, mine, potions: potionList, usePotion: () => true, palCount, usePal: () => true, nextCue: battleCue, speak: speakSentence, practice: true,
+    slapCount: () => 1, useSlap: () => true, // ✋ 연습은 안 가지고 있어도 한 번 나온다 — 어떤 것인지 볼 수 있게 (v495)
     onDone: () => { setBattleOpen(false); state.practiceOpen = false; state.puzzleCue = null; state.puzzlePlaying = false; state.puzzleOnEnd = null; restoreSpot(spot); },
   });
 }

@@ -180,7 +180,7 @@ export async function openPokedex(opts) {
   card.appendChild(hint);
   card.appendChild(gauntletEl(p));
   showHatchIfAny(); // 🐣 다른 화면에서 부화했는데 아직 못 본 것
-  card.appendChild(el('div', 'pokedex-stats', `스톤은 배워야만 생겨요 — 🔷 개념 통과·👑 / 🔶 ${ENGLISH_STONE_SHORT} / 🟩 국어 글을 한 번에 다 맞혀 별 받기. 🛒 상점 🧤 칸에서 코인과 같이 써요`));
+  card.appendChild(el('div', 'pokedex-stats', `스톤은 배워야만 생겨요 — 🔷 개념 통과·👑 / 🔶 ${ENGLISH_STONE_SHORT} / 🟩 국어 글을 한 번에 다 맞혀 별 받기 / 🟪 🎹 책 곡을 🎉로 끝내기. 🛒 상점 🧤 칸에서 코인과 같이 써요`));
   // 💰 코인·🎒 가방·🛒 상점
   const coinRow = el('div', 'pokedex-coins');
   const coinLeft = el('div');

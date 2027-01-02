@@ -302,7 +302,7 @@ test('💔 ❤️를 다 잃으면 — 스톤 20%·코인 30%(버림 · v343 상
   const p = pf({ coins: 999 });
   p.items.stone_math = 12; p.items.stone_english = 8; p.items.stone_korean = 4;
   const pv = lossPreview(p);
-  assert.deepEqual(pv, { items: { stone_math: [12, 10], stone_english: [8, 7], stone_korean: [4, 4] }, coins: [999, 799] });
+  assert.deepEqual(pv, { items: { stone_math: [12, 10], stone_english: [8, 7], stone_korean: [4, 4], stone_music: [0, 0] }, coins: [999, 799] }); // 🟪 v495
   const { cur } = started(p);
   const caught0 = { ...p.caught };
   const mons0 = JSON.stringify(p.mons);

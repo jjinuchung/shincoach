@@ -1535,6 +1535,36 @@ button { font-family: inherit; }
   100% { transform: translateX(0) scale(1); }
 }
 .battle-move.pal { border-color: #fcd34d; }
+.battle-move.slap { border: 2px dashed #f9a8d4; background: #fff7fb; border-radius: 12px; } /* ✋ 단추가 아니라 알림 (v495) */
+/* ✋ 등짝 스매싱 (v495) — 손은 무대 오른쪽에서 나와 내 포켓몬 등(--x · --y)에 닿는다 · 무대 밖은 잘린다 · transform만 움직임 */
+/* 가로만 자르고 위아래로는 넘치게 — 큰 손이 무대 높이에 잘리지 않게 (overflow: clip이 없는 옛 브라우저는 네 쪽 다 자름) */
+.battle-slap { position: absolute; inset: 0; overflow: hidden; overflow: clip visible; pointer-events: none; z-index: 7; }
+.battle-slap-hand { position: absolute; left: var(--x, 50%); top: var(--y, 70%); width: var(--w, 200px); height: auto; margin-top: calc(var(--w, 200px) * -0.62); transform-origin: 100% 60%; animation: battle-slap-in 1.3s ease-in both; }
+@keyframes battle-slap-in {
+  0% { transform: translateX(105%) rotate(18deg); }
+  38% { transform: translateX(40%) rotate(26deg); animation-timing-function: cubic-bezier(.6, 0, 1, .6); }
+  60% { transform: translateX(0) rotate(0deg); animation-timing-function: ease-out; }
+  68% { transform: translateX(5%) rotate(5deg); }
+  86% { transform: translateX(5%) rotate(5deg); }
+  100% { transform: translateX(105%) rotate(14deg); }
+}
+.battle-slap-pop { position: absolute; left: var(--x, 50%); top: var(--y, 70%); transform: translate(-95%, -185%) rotate(-10deg); font-size: 2.6rem; font-weight: 900; line-height: 1; color: #e11d48; -webkit-text-stroke: 6px #fff; paint-order: stroke fill; animation: battle-slap-pop .7s ease-out both; }
+@keyframes battle-slap-pop {
+  0% { transform: translate(-95%, -150%) rotate(-10deg) scale(.3); opacity: 0; }
+  30% { transform: translate(-95%, -190%) rotate(-10deg) scale(1.25); opacity: 1; }
+  100% { transform: translate(-95%, -185%) rotate(-10deg) scale(1); opacity: 1; }
+}
+.battle-fig.slapped { animation: battle-slapped .8s ease-out; }
+@keyframes battle-slapped {
+  0% { transform: translateX(0) scale(1); }
+  12% { transform: translateX(-26px) scale(.82, 1.12) rotate(-12deg); }
+  40% { transform: translate(-8px, -30px) scale(1.1) rotate(6deg); }
+  70% { transform: translate(0, 0) scale(1.05, .92); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-slap-hand, .battle-slap-pop, .battle-fig.slapped { animation: none; }
+}
 .battle-vs { text-align: center; font-weight: 900; color: #c7d2fe; font-size: 0.9rem; letter-spacing: 0.2em; }
 .battle-dmg { position: absolute; top: 0; left: 50%; transform: translateX(-50%); color: #dc2626; font-weight: 900; font-size: 1.3rem; animation: battle-dmg 1.2s ease-out forwards; pointer-events: none; text-shadow: 0 1px 0 #fff; }
 .battle-dmg.big { font-size: 1.8rem; color: #b91c1c; }
@@ -3241,6 +3271,22 @@ button.mpz-cell.is-no { border-style: solid; border-color: #dc2626; background: 
 .sl-pick.armed { background: #fde68a; border-color: #d97706; border-width: 2px; }
 .sl-pick.armed .sl-price { color: #b45309; }
 .sl-pick:disabled { opacity: .55; cursor: default; }
+/* 💳 마일리지 (v495) — 상점 안 파는 화면 */
+.ml-open { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 6px 0; }
+.ml-have { font-size: 1.05rem; color: #0f766e; }
+.ml { display: grid; gap: 6px; }
+.ml-back { justify-self: start; }
+.ml-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.ml-pick.on { background: #ccfbf1; border-color: #0d9488; }
+.ml-pick .sl-emoji { font-size: 2.4rem; line-height: 56px; height: 56px; }
+.ml-pick .sl-star { font-size: 0.62rem; line-height: 1; }
+.ml-n { position: absolute; top: 2px; left: 3px; padding: 1px 6px; border-radius: 999px; background: #0d9488; color: #fff; font-size: 0.72rem; font-weight: 800; }
+.ml-n[hidden] { display: none; }
+.ml-bar { border-top: 1px solid var(--border); padding-top: 6px; }
+.ml-names { margin: 0 0 6px; font-size: 0.85rem; font-weight: 700; text-align: center; }
+.ml-row { display: flex; gap: 8px; justify-content: center; }
+.ml-sell { min-width: 150px; }
+.ml-note { margin: 12px 0; text-align: center; font-weight: 700; }
 .sl-sold { font-weight: 700; }
 .sl-msg { margin: 0; padding: 8px 10px; border-radius: 10px; background: #fff3cd; color: #7a5b00; font-weight: 800; }
 /* 🍬 받을 것 고르기 (2026-10-17) — 누른 포켓몬 바로 아래 한 줄 전체 */
@@ -6671,6 +6717,10 @@ button.pn-slots-box:focus-visible { outline: 3px solid #d23a73; outline-offset: 
 .pn-arrive-h { font-size: 21px; color: #d23a73; }
 .pn-arrive-ok { margin-top: 6px; min-width: 140px; font-size: 17px; }
 /* 🎯 음악 포켓몬 잡기 (v429) — 곡 목록·무대의 단추(남은 기회가 있을 때만 · 숫자 없음) · 못 열었을 때 한 줄 · 안내 창 끝 줄 */
+.pn-stone { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 10px 14px; border-radius: 12px; background: #f4edff; color: #3b2a5c; word-break: keep-all; } /* 🟪 음악스톤 (v495) */
+.pn-stone[hidden] { display: none; }
+.pn-stone-n { font-size: 17px; white-space: nowrap; }
+.pn-stone-how { font-size: 14.5px; line-height: 1.45; }
 .pn-catch { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .pn-catch-btn { min-height: 44px; font-weight: 800; }
 .pn-catch-msg { margin: 0; flex-basis: 100%; font-size: 14px; color: #5b6275; line-height: 1.45; word-break: keep-all; }

@@ -5,6 +5,7 @@
 //   "그날의 마지막 값"으로 이 기기에 적어 두고(upload.js — localStorage), 하루 줄 = 그날 값 − 그 앞에 기록이 있는 날의 값.
 //   보상 화면 곳곳에 새 셈을 끼우지 않는다 — 셀 곳을 하나라도 빠뜨리면 조용히 틀린다(잡기·배틀·알·레이더·로켓단…).
 // 순수 — 화면·저장소 없음 (evolve·items·zygarde만 import — 앞 둘은 아무것도, zygarde는 korean.js 날 번호만)
+import { mileWeek } from './mileage.js'; // 💳 (v495)
 import { aquaLine } from './aquarium.js'; // 🐠 아쿠아리움 한 줄 (v399 — 순수)
 import { haveOf, lvOf, candyCount, candyOf } from './evolve.js';
 import { itemById } from './items.js';
@@ -17,7 +18,7 @@ import { zygOf, zygLine } from './zygarde.js'; // 🟢 지가르데 큐브 (v352
 export const SNAP_KEYS = [
   ['throws', '공 던짐'], ['catches', '잡음'], ['kinds', '새 도감'], ['coinsEarned', '공부로 번 💰'], ['coins', '💰 남은 돈'],
   ['stonesSpent', '레벨업에 쓴 스톤'], ['lvSum', '레벨 칸'], ['evoSum', '진화'], ['rocketWon', '🚀 이김'], ['rocketLost', '🚀 짐'],
-  ['sold', '🏪 판 포켓몬'], ['traded', '🤝 교환'], ['candyGot', '🍬 받음'], ['candyUsed', '🍬 씀'], ['zygCells', '🟢 지가르데 셀'],
+  ['sold', '🏪·💳 판 포켓몬'], ['traded', '🤝 교환'], ['candyGot', '🍬 받음'], ['candyUsed', '🍬 씀'], ['zygCells', '🟢 지가르데 셀'],
 ];
 /** 이 기기에 적어 두는 날 수 */
 export const SNAP_DAYS = 10;
@@ -72,7 +73,7 @@ export function holdingLines(p) {
   const mons = pf.mons || {};
   const caught = pf.caught || {};
   const n = (id) => num(items[id]);
-  const stones = ['stone_math', 'stone_english', 'stone_korean'].map((id) => `${(itemById(id) || {}).emoji || id} ${n(id)}`).join(' · ');
+  const stones = ['stone_math', 'stone_english', 'stone_korean', 'stone_music'].map((id) => `${(itemById(id) || {}).emoji || id} ${n(id)}`).join(' · ');
   const tickets = Object.keys(items).filter((id) => id.startsWith('ticket_') && n(id) > 0).length;
   const candy = Object.keys(mons).reduce((a, id) => a + candyOf(mons[id]), 0);
   const eggs = (pf.eggs || []).filter((e) => e && !e.hatchedAt).length;
@@ -106,7 +107,7 @@ export function rewardText({ profile, snaps, days, today }) {
     `🎮 보상 쪽 기록 (${today}) — 하루 줄 = 그날 마지막으로 올릴 때의 누적 − 그 앞에 기록이 있는 날 (이 태블릿에 적어 둔 것)`,
     // 읽는 법 (Codex 86차 — 코드 주석에만 있던 한계를 글에도)
     '읽는 법: 올린 날 기준(자정 넘어 올리면 다음 날에 들어감) · 앱을 안 열었거나 열쇠가 없던 날은 기록 없음 · 레벨 칸 = 종마다 (레벨−1)의 합이라 진화하면 물려받은 레벨까지 늘어남 · 누적이 줄었으면(−) 백업을 되돌렸거나 기록이 지워진 것',
-    '', '## 지금 가진 것', ...holdingLines(profile), '', '## 최근 7일',
+    '', '## 지금 가진 것', ...holdingLines(profile), ...(mileWeek((profile || {}).miles, today) ? [`- 💳 마일리지로 판 포켓몬: 최근 7일 ${mileWeek(profile.miles, today)}마리 (v495 — ⭐·⭐⭐만 · 한 마리에 1 · ✋ 엄마 손바닥 10)`] : []), '', '## 최근 7일',
   ];
   for (let k = 6; k >= 0; k--) {
     const day = dayBefore(today, k);

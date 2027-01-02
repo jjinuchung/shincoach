@@ -44,7 +44,7 @@ import { padBox, padAnswered } from './padview.js';
 import { drawBox, drawAnswered, canDraw } from './drawview.js';
 import { gainXp, gainCoins, getLevelInfo, coins, caughtCount, getLook, isTired, catchAttempt, inventory, addItem, unlockBase, itemCount, useItem, rarityOf, shownRarity, RARITY, getProfileSnapshot, getPartner, lossesOf, battleWin, battleLoss, consumeItem, commitSpecialRound, commitChalRound, megaReady, zygBattle } from './xp.js';
 import { unlockState, MATH_PTS, nextTarget, previewGift, ownedVoucherIds, needOf, isGift } from './unlock.js';
-import { GOLDEN, STONE_MATH, STONE_ENGLISH, BEASTBALL, RADAR, POTION, CALL_PAL, setFigure } from './items.js';
+import { GOLDEN, STONE_MATH, STONE_ENGLISH, BEASTBALL, RADAR, POTION, CALL_PAL, MOM_HAND, setFigure } from './items.js';
 import { dailyBonus, bonusText } from './mathbonus.js';
 import { eggFor, tickEgg, haveCount, monLv, hasKeystone, hasMegaStone, hasGmax } from './xp.js';
 import { gainTeraShard } from './xp.js'; // 💎 ⚔️ 이기면 ◇ 테라피스 하나 (테라 판)
@@ -3070,6 +3070,8 @@ async function startMathBattle(after) {
     usePotion: (id) => consumeItem(id),
     palCount: () => inventory()[CALL_PAL.id] || 0, // 📣 동료 부르기 (v324 — 영어와 같은 것)
     usePal: () => consumeItem(CALL_PAL.id),
+    slapCount: () => inventory()[MOM_HAND.id] || 0, // ✋ 엄마 손바닥 (v495)
+    useSlap: () => useItem(MOM_HAND.id), // 저장된 가방에서 확인하고 뺀다 — 창 두 개가 마지막 하나로 둘 다 살아나지 못하게 (Codex 385차)
     quiz: battleQuiz,
     onDone: (r) => {
       ui.battleOpen = false;

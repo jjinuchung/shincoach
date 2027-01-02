@@ -16,10 +16,11 @@ test('카탈로그: id가 겹치지 않고 가격은 양수, 장식은 head/face
   assert.equal(new Set(ids).size, ids.length);
   for (const it of ITEMS) {
     assert.ok(it.emoji && it.ko, it.id);
-    assert.ok(['gear', 'dye', 'potion', 'ball', 'mega', 'mushroom', 'stone', 'tool', 'egg', 'extend', 'battle', 'z', 'tera'].includes(it.kind), it.id); // extend = ⏳ 시간 연장권 (2026-10-01) · battle = 📣 동료 부르기 (v324) · z = ⚡ 💍 Z링·Z크리스탈 (Z 판)
+    assert.ok(['gear', 'dye', 'potion', 'ball', 'mega', 'mushroom', 'stone', 'tool', 'egg', 'extend', 'battle', 'z', 'tera', 'mile'].includes(it.kind), it.id); // extend = ⏳ 시간 연장권 (2026-10-01) · battle = 📣 동료 부르기 (v324) · z = ⚡ 💍 Z링·Z크리스탈 (Z 판)
     // 값이 없는 것 = 코인으로 못 사는 것: 🔴 몬스터볼(무료) · 🌟 황금 볼(복습으로만) · 🍄 다이버섯(학습으로만) · 🧤 스톤(학습으로만)
     // 🌕 진짜 황금 몬스터볼도 못 산다 (잡기 화면에서 0.1%로만, 2026-10-04)
-    if (it.id === 'pokeball' || it.id === 'goldenball' || it.id === 'truegold' || it.id === 'terashard' || it.kind === 'mushroom' || it.kind === 'stone') assert.equal(it.price, 0, it.id); // 💎 ◇ 테라피스는 배틀 승리로만 (테라 판)
+    if (it.id === 'pokeball' || it.id === 'goldenball' || it.id === 'truegold' || it.id === 'terashard' || it.kind === 'mushroom' || it.kind === 'stone' || it.kind === 'mile' || it.id === 'momhand') assert.equal(it.price, 0, it.id); // 💳 마일리지는 포켓몬을 팔아서 · ✋ 엄마 손바닥은 마일리지로만 (v495)
+    // 💎 ◇ 테라피스는 배틀 승리로만 (테라 판)
     else assert.ok(it.price > 0, it.id);
   }
   for (const p of POTION) assert.ok(p.heal > 0, p.id);
@@ -53,11 +54,11 @@ test('코인 규칙: 퍼즐 5/3/2, 정답 공개 0, 스트릭 5×일 최대 50',
 });
 
 test('lootBox: 귀한 것(🌟 황금 볼·⭐ 메가·🍄 버섯·🧤 스톤·스톤이 드는 물건)은 상자에서 안 나온다', () => {
-  const loot = ITEMS.filter((i) => !['ball', 'mega', 'mushroom', 'stone', 'tera'].includes(i.kind) && !i.stones); // 💎 tera — ◇ 테라피스는 스톤이 안 들어 따로 뺀다
+  const loot = ITEMS.filter((i) => !['ball', 'mega', 'mushroom', 'stone', 'tera', 'mile'].includes(i.kind) && !i.stones); // 💎 tera — ◇ 테라피스는 스톤이 안 들어 따로 뺀다
   assert.equal(lootBox(() => 0), loot[0].id);
   assert.equal(lootBox(() => 0.999999), loot[loot.length - 1].id);
   assert.ok(itemById(lootBox()));
-  const forbidden = new Set(ITEMS.filter((i) => ['ball', 'mega', 'mushroom', 'stone', 'tera'].includes(i.kind) || i.stones).map((i) => i.id));
+  const forbidden = new Set(ITEMS.filter((i) => ['ball', 'mega', 'mushroom', 'stone', 'tera', 'mile'].includes(i.kind) || i.stones).map((i) => i.id));
   for (let i = 0; i <= 40; i++) assert.equal(forbidden.has(lootBox(() => i / 40)), false, '상자에서 나오면 안 되는 것');
   assert.equal(canBuy(GOLDEN.id, 9999).ok, false, '코인이 아무리 많아도 못 삼');
   assert.equal(canBuy('mushroom', 9999).ok, false, '🍄 다이버섯도 돈으로 못 삼 (학습으로만)');
@@ -70,10 +71,11 @@ test('canBuy: 부족한 코인 계산', () => {
 });
 
 test('🧤 스톤 상점: 레이더는 💰100 + 🔷1 — 스톤이 없으면 코인이 많아도 못 사고, 스톤은 돈으로 못 산다 (2026-09-22 아버님 "인피니티 스톤")', () => {
-  assert.deepEqual(STONES.map((s) => s.id), ['stone_math', 'stone_english', 'stone_korean']);
+  assert.deepEqual(STONES.map((s) => s.id), ['stone_math', 'stone_english', 'stone_korean', 'stone_music']);
   assert.equal(stoneOf('math').emoji, '🔷'); assert.equal(stoneOf('english').emoji, '🔶'); assert.equal(stoneOf('science'), null);
   assert.deepEqual([stoneOf('korean').emoji, stoneOf('korean').ko, stoneOf('korean').kind, stoneOf('korean').price], ['🟩', '국어스톤', 'stone', 0], '🟩 국어스톤 — 건틀릿의 🔒 🟩 자리가 열렸다 (2026-10-11)');
-  assert.ok(!FUTURE_STONES.some((f) => f.emoji === '🟩'), '열린 자리는 🔒 목록에서 빠진다');
+  assert.deepEqual([stoneOf('music').emoji, stoneOf('music').ko, stoneOf('music').kind, stoneOf('music').price], ['🟪', '음악스톤', 'stone', 0], '🟪 음악스톤 (v495)');
+  assert.ok(!FUTURE_STONES.some((f) => f.emoji === '🟩' || f.emoji === '🟪'), '열린 자리는 🔒 목록에서 빠진다');
   assert.ok(FUTURE_STONES.length >= 1, '다음 과목 자리(🔒)가 건틀릿에 보인다');
   assert.deepEqual(costOf(RADAR), { coins: 100, items: { stone_math: 1 } });
   assert.deepEqual(costOf(itemById('ribbon')), { coins: 30, items: {} }, '스톤 없는 물건은 코인만');

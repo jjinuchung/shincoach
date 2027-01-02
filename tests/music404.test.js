@@ -41,7 +41,7 @@ test('🎹 명단: 음악 50 — 흔함 20 · 보통 15 · 희귀 10 · 전설 5
     assert.ok(Array.isArray(MON_TYPES[id]), `타입표 ${id}`);
     assert.ok(MOVES[typeOf(id)], `기술 타입 ${id}`);
     assert.equal(isUnlocked(id, 1), true, `Lv1 ${id}`);
-    assert.equal(stoneIdFor(subjectOf(id)), STONE_ID.english, `🔶 영어스톤 ${id} (기본안 ③)`);
+    assert.equal(stoneIdFor(subjectOf(id)), STONE_ID.music, `🟪 음악스톤 ${id} (v495 — v404~v494는 🔶)`);
   }
   assert.equal(isMusicMon(25), false);
   assert.equal(isMusicMon('433'), true, '글자 id도');

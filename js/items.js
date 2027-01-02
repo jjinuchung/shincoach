@@ -78,6 +78,16 @@ export const POTION = [
  */
 export const CALL_PAL = { id: 'callpal', emoji: '📣', ko: '동료 부르기', price: 60, kind: 'battle', hint: '⚔️ 배틀에서 내 포켓몬 HP가 30 이하가 되면 "📣 동료 부르기"를 눌러요 — 레벨이 같은 동료(없으면 레벨이 가장 가까운 동료)가 달려와 대신 맞아 주고, 내가 맞히면(영어는 잘 말하면) 함께 공격해요' };
 
+/** 💳 마일리지 (v495 · 2027-01-02 아버님 말씀) — 여러 마리 있는 ⭐·⭐⭐ 포켓몬을 상점에서 팔면 한 마리에 하나(mileage.js) · 코인으로는 못 사고 못 판다 */
+export const MILE = { id: 'mile', emoji: '💳', ko: '마일리지', price: 0, kind: 'mile' };
+
+/**
+ * ✋ 엄마 손바닥 (v495 · 2027-01-02 아버님 말씀) — 배틀 소모품. 내 포켓몬 HP가 0이 되는 순간 저절로 나와 등짝을 짝! — 정신이 번쩍 들어 HP 60으로 다시 싸운다.
+ * 한 배틀에 한 번 · 누르는 것이 아니라 가방에 있으면 저절로(쓰러지는 순간엔 누를 틈이 없다) · 규칙은 battle.js(SLAP·slapDue)
+ * 💳 마일리지 10으로만 산다(아버님 말씀) — 코인 값 없음 · 🎁 레벨업 상자에도 안 나오고(stones) 🏪 5일장에서도 못 판다(price 0) · 📦 구호품은 된다 · 앞으로 음악 보물상자에서 드물게
+ */
+export const MOM_HAND = { id: 'momhand', emoji: '✋', ko: '엄마 손바닥', price: 0, stones: { mile: 10 }, kind: 'battle', hint: '⚔️ 배틀에서 내 포켓몬 HP가 0이 되면 엄마 손바닥이 나타나 등짝을 짝! — 정신이 번쩍 들어 HP 60으로 다시 싸워요 (가방에 있으면 저절로 · 한 배틀에 한 번)' };
+
 // ── ❤️ HP: 파트너 한 마리에게만. "틀림"이 아니라 "대충 넘김·안 함"에만 깎임 (틀리는 건 배움의 과정) ──
 export const HP = {
   max: 100,
@@ -125,9 +135,12 @@ export const STONE_ENGLISH = { id: 'stone_english', emoji: '🔶', ko: '영어�
 // 🟩 국어스톤 (2026-10-11, 아버님 "국어 스톤도 만들자") — 건틀릿에 🔒 🟩 ???로 미리 보이던 자리. 📚 국어에서 별을 새로 받을 때
 //    보기·근거를 모두 한 번에 맞혔으면 하나(korean.korFinishRule) · 국어 포켓몬 레벨업·⏳ 국어 연장권에 쓴다
 export const STONE_KOREAN = { id: 'stone_korean', emoji: '🟩', ko: '국어스톤', subject: 'korean', price: 0, kind: 'stone' };
-export const STONES = [STONE_MATH, STONE_ENGLISH, STONE_KOREAN];
+// 🟪 음악스톤 (v495 · 2027-01-02 아버님 「음악 스톤도 만들어줘」) — 건틀릿에 🔒 🟪 ???로 미리 보이던 자리. 📖 진우 책 곡의 「곡 전체」를
+//    🎉로 끝내거나(박자 판정) 진짜 피아노로 치고 어른 확인을 받으면 하나(piano.tapRule·listenRule · 하루 STONE_DAY개) · 음악 포켓몬 레벨업에 쓴다
+export const STONE_MUSIC = { id: 'stone_music', emoji: '🟪', ko: '음악스톤', subject: 'music', price: 0, kind: 'stone' };
+export const STONES = [STONE_MATH, STONE_ENGLISH, STONE_KOREAN, STONE_MUSIC];
 /** 아직 없는 과목의 자리 — 건틀릿에 🔒로만 보인다 */
-export const FUTURE_STONES = [{ emoji: '🟪', ko: '???' }];
+export const FUTURE_STONES = [{ emoji: '🟥', ko: '???' }];
 export function stoneOf(subject) {
   return STONES.find((s) => s.subject === subject) || null;
 }
@@ -223,6 +236,8 @@ export const ITEMS = [
   ...DYE.map((d) => ({ ...d, kind: 'dye' })),
   ...POTION.map((p) => ({ ...p, kind: 'potion' })),
   CALL_PAL,
+  MOM_HAND,
+  MILE,
   POKEBALL,
   GREATBALL,
   ULTRABALL,
@@ -425,7 +440,7 @@ export function videoStoneDue(summaries, received) {
 }
 
 /** 🎁 레벨업 선물 상자에서 나올 수 있는 것 (🌟 황금 볼·⭐ 메가 아이템·🍄 다이버섯·🧤 스톤·스톤 상점 물건은 제외 — 귀한 것이라 따로 모아야 한다) */
-const LOOT = ITEMS.filter((it) => it.kind !== 'ball' && it.kind !== 'mega' && it.kind !== 'mushroom' && it.kind !== 'stone' && it.kind !== 'tera' && !it.stones); // 스톤이 드는 물건은 종류를 불문하고 제외 · 💎 ◇ 테라피스는 배틀 승리로만(스톤이 안 들어 따로 뺀다)
+const LOOT = ITEMS.filter((it) => it.kind !== 'ball' && it.kind !== 'mega' && it.kind !== 'mushroom' && it.kind !== 'stone' && it.kind !== 'tera' && it.kind !== 'mile' && !it.stones); // 스톤이 드는 물건은 종류를 불문하고 제외 · 💎 ◇ 테라피스는 배틀 승리로만(스톤이 안 들어 따로 뺀다)
 
 /** 🎁 레벨업 선물 상자: 아이템 중 하나를 고르게 뽑음 */
 export function lootBox(rng = Math.random) {
@@ -438,7 +453,7 @@ export function lootBox(rng = Math.random) {
  */
 export function canBuy(id, coins, bag) {
   const it = itemById(id);
-  if (!it || it.price <= 0) return { ok: false, short: 0, shortStones: [] }; // 🌟 황금 볼·스톤처럼 파는 물건이 아닌 것
+  if (!it || (it.price <= 0 && !it.stones)) return { ok: false, short: 0, shortStones: [] }; // 🌟 황금 볼·스톤처럼 파는 물건이 아닌 것 · ✋ 마일리지로만 사는 것은 코인 0 + stones (v495)
   const short = Math.max(0, it.price - (coins || 0));
   const shortStones = [];
   for (const sid of Object.keys(it.stones || {})) {
@@ -450,7 +465,7 @@ export function canBuy(id, coins, bag) {
 
 /** 값 표시 — "💰100 + 🔷1" */
 export function priceText(it) {
-  const parts = [`💰${it.price}`];
+  const parts = it.price > 0 || !it.stones ? [`💰${it.price}`] : []; // ✋ 마일리지로만 — 「💳10」 (v495)
   for (const sid of Object.keys(it.stones || {})) { const st = itemById(sid); parts.push(`${st ? st.emoji : ''}${it.stones[sid]}`); }
   return parts.join(' + ');
 }

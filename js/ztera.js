@@ -84,14 +84,14 @@ export function zMoveOf(id, moveType, bag) {
 }
 
 // ── ⚔️ 배틀 하루 칸 (📤 usage에만 · 아이 화면엔 안 보임 — 대조 점검 1절 #9) ──
-// 끝까지 한 판(이기든 지든 · 연습·도중에 닫은 판은 안 셈) · 이긴 판 · 특별한 힘을 쓴 판 · 📣 동료를 부른 판 · 맞힌 턴 없이 이긴 판(「다 틀려도 이김」 구멍이 막혔는지 —
+// 끝까지 한 판(이기든 지든 · 연습·도중에 닫은 판은 안 셈) · 이긴 판 · 특별한 힘을 쓴 판 · 📣 동료를 부른 판 · ✋ 엄마 손바닥이 나온 판(v495) · 맞힌 턴 없이 이긴 판(「다 틀려도 이김」 구멍이 막혔는지 —
 //   battle.js 💪 「한 번은 맞혀야 이김」 뒤로는 늘 0 · 0이 아니면 고장) · 그 가운데 📣를 부른 판(동료가 대신 맞아 주는 길은 따로 읽게 · 내부 리뷰)
-export const BATTLE_DAILY = ['battleEnds', 'battleWins', 'battleMega', 'battleGmax', 'battleZ', 'battleTera', 'battlePal', 'battleNoHitWins', 'battleNoHitPal'];
+export const BATTLE_DAILY = ['battleEnds', 'battleWins', 'battleMega', 'battleGmax', 'battleZ', 'battleTera', 'battlePal', 'battleSlap', 'battleNoHitWins', 'battleNoHitPal'];
 const POWER_FIELD = { mega: 'battleMega', gmax: 'battleGmax', z: 'battleZ', boost: 'battleZ', tera: 'battleTera' };
 
 /**
  * 끝난 배틀 하나 → 하루 기록에 더할 몫 (null이면 안 적음)
- * @param {{outcome:string, power?:string|null, rightTurns?:number, pal?:object|null}} r
+ * @param {{outcome:string, power?:string|null, rightTurns?:number, pal?:object|null, slap?:boolean}} r
  */
 export function battleDayDelta(r) {
   if (!r || (r.outcome !== 'win' && r.outcome !== 'lose')) return null;
@@ -100,6 +100,7 @@ export function battleDayDelta(r) {
   const f = POWER_FIELD[r.power];
   if (f) d[f] = 1;
   if (r.pal) d.battlePal = 1;
+  if (r.slap) d.battleSlap = 1;
   if (r.outcome === 'win' && !(Number(r.rightTurns) > 0)) {
     d.battleNoHitWins = 1;
     if (r.pal) d.battleNoHitPal = 1;
@@ -113,5 +114,5 @@ export function battleDayLine(d) {
   if (!n('battleEnds')) return '';
   const pw = [['💠', 'battleMega'], ['🍲', 'battleGmax'], ['Z', 'battleZ'], ['◆', 'battleTera']].filter(([, k]) => n(k)).map(([e, k]) => `${e} ${n(k)}`);
   const nh = n('battleNoHitWins') ? ` · 맞힌 턴 없이 이긴 판 ${n('battleNoHitWins')}${n('battleNoHitPal') ? `(📣 ${n('battleNoHitPal')})` : ''}` : '';
-  return `⚔️ 배틀 끝까지 ${n('battleEnds')}판(이김 ${n('battleWins')})${pw.length ? ` · 특별한 힘 ${pw.join(' · ')}` : ''}${n('battlePal') ? ` · 📣 ${n('battlePal')}` : ''}${nh}`;
+  return `⚔️ 배틀 끝까지 ${n('battleEnds')}판(이김 ${n('battleWins')})${pw.length ? ` · 특별한 힘 ${pw.join(' · ')}` : ''}${n('battlePal') ? ` · 📣 ${n('battlePal')}` : ''}${n('battleSlap') ? ` · ✋ ${n('battleSlap')}` : ''}${nh}`;
 }

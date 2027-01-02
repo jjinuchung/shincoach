@@ -40,7 +40,7 @@ import { moveBlocksTrip, moveStartRule, moveAnswerRule, moveSwapRule, moveEventR
 import { copyJourney, startRule as jrStartRule, answerRule as jrAnswerRule, swapRule as jrSwapRule, homeRule as jrHomeRule, pickRule as jrPickRule, eventRule as jrEventRule } from './journey.js'; // 🎒 포켓몬 대여행 (v341, 순수) · 구역 이벤트 (v362)
 import { copyAqua, aquaTierRule, aquaBuyRule, aquaPutRule, aquaTakeRule, aquaSlotRule } from './aquarium.js'; // 🐠 진우 아쿠아리움 (v399 — 순수)
 import { copyTour, tourEndRule, bookRule as tourBookRule } from './aquatour.js'; // 🎟️ 아쿠아리움 손님 맞이 (v401 — 순수)
-import { copyPiano, pianoOf, tapRule as pianoTapRule, listenRule as pianoListenRule, monsDueRule as pianoMonsDueRule, musicTakeRule, musicGiveBackRule, musicJudgedRule, musicThrowsLeft } from './piano.js'; // 🎹 음악 과목 (v402 — 순수 · v404 음악 포켓몬 · v429 🎯 잡기 기회)
+import { copyPiano, pianoOf, tapRule as pianoTapRule, listenRule as pianoListenRule, monsDueRule as pianoMonsDueRule, stoneDueRule as pianoStoneDueRule, musicTakeRule, musicGiveBackRule, musicJudgedRule, musicThrowsLeft } from './piano.js'; // 🎹 음악 과목 (v402 — 순수 · v404 음악 포켓몬 · v429 🎯 잡기 기회)
 import { copyLake, catchRule as lakeCatchRule, friendRule as lakeFriendRule, mythRule as lakeMythRule, gearBuyRule as lakeGearRule, pickRule as lakePickRule, gearOf as lakeGearOf } from './fishing.js'; // 🎣 학습 낚시터 도감·💰 · 🎒 채비·고른 물가(v368) (순수)
 import { copyEnTest, enTestOf, enTestRule, enTakeRule, enGiveBackRule, enThrowsLeft as enLeftOf, enDayKey } from './entest.js'; // 🎬 영어 영상 시험 칸·💰·🎯 영어 잡기 장부 (v430 — 순수)
 import { copyFilm, filmOf, draftRule as filmDraftRule, finishRule as filmFinishRule } from './film.js'; // 🎬 영화 감상문 (v485 — 순수)
@@ -61,6 +61,7 @@ import { grammarRule, knownOf, seenOf, gMissOf, diagOf, giftOf, rngFrom, videoSe
 import { writeAddRule, writeReplyRule, writeReadRule, writesOf } from './korwrite.js'; // ✍️ 국어 서술형 (순수)
 import { copyFusions, fusionHeld, parseFusionId, byFusionNo } from './fusion.js';
 import { copyTrades, offerFor, tradesOn, TRADER_COUNT } from './trade.js';
+import { milesOf, mileMons, mileRule, mileSoldOn, MILE } from './mileage.js'; // 💳 마일리지 (v495 — 순수)
 import { copySales, sellableMons, sellableItems, monsSoldOn, salesOn, SELL_MON_MAX } from './sell.js';
 import { itemById, HP, GOLDEN, POKEBALL, KEYSTONE, MEGASTONE, MUSHROOM, SOUP_MUSHROOMS, costOf, STONES, SHINY_STONE, STONE_MATH, extenderOf, videoOwed, shinyUsesLeft, TRUE_GOLD, TRUE_GOLD_CHANCE } from './items.js';
 import { activeEgg, newEgg, unseenHatched } from './egg.js';
@@ -467,7 +468,7 @@ function addDelta(d) {
 }
 
 function fromStored(p) {
-  return { ...EMPTY(), ...p, ...(p.house ? { house: copyHouse(p.house) } : {}), ...(p.avatar ? { avatar: copyAvatar(p.avatar) } : {}), ...(p.homePlay ? { homePlay: copyPlay(p.homePlay) } : {}), ...(p.homePhotos ? { homePhotos: copyPhotos(p.homePhotos) } : {}), ...(p.homeGuest ? { homeGuest: copyGuest(p.homeGuest) } : {}), ...(p.cook ? { cook: copyCook(p.cook) } : {}), ...(p.bday ? { bday: copyBday(p.bday) } : {}), ...(p.hall ? { hall: copyHall(p.hall) } : {}), ...(p.isle ? { isle: copyIsle(p.isle) } : {}), ...(p.wx ? { wx: copyWx(p.wx) } : {}), ...(p.journey ? { journey: copyJourney(p.journey) } : {}), ...(p.fishing ? { fishing: copyLake(p.fishing) } : {}), ...(p.aquarium ? { aquarium: copyAqua(p.aquarium) } : {}), ...(p.aquaTour ? { aquaTour: copyTour(p.aquaTour) } : {}), ...(p.piano ? { piano: copyPiano(p.piano) } : {}), ...(p.enTest ? { enTest: copyEnTest(p.enTest) } : {}), ...(p.film ? { film: copyFilm(p.film) } : {}), ...(p.enThrow ? { enThrow: throwsOf(p.enThrow) } : {}), caught: { ...(p.caught || {}) }, items: { ...(p.items || {}) }, mons: { ...(p.mons || {}) }, eggs: (p.eggs || []).map((e) => ({ ...e, days: [...((e && e.days) || [])] })), giftsGiven: { ...(p.giftsGiven || {}) }, fusions: copyFusions(p.fusions), trades: copyTrades(p.trades), parcels: { ...(p.parcels || {}) }, restsDone: copyRestsDone(p.restsDone), korDone: copyRestsDone(p.korDone), korMiss: missOf(p.korMiss), korQMiss: qMissOf(p.korQMiss), korReads: readsOf(p.korReads), korThrow: throwsOf(p.korThrow), korWords: wordsOf(p.korWords), korWordDay: wordDaysOf(p.korWordDay), korPuzzle: wordsOf(p.korPuzzle), korPuzzleDay: wordDaysOf(p.korPuzzleDay), korWrites: writesOf(p.korWrites), nonsul: wordsOf(p.nonsul), nonsulDay: wordDaysOf(p.nonsulDay), nonsulNewsDay: wordDaysOf(p.nonsulNewsDay), nonsulThrow: throwsOf(p.nonsulThrow), grammar: wordsOf(p.grammar), grammarDay: wordDaysOf(p.grammarDay), grammarKnown: knownOf(p.grammarKnown), grammarSeen: seenOf(p.grammarSeen), grammarMiss: gMissOf(p.grammarMiss), grammarDiag: diagOf(p.grammarDiag), grammarGift: giftOf(p.grammarGift), grammarVideo: videoSeenOf(p.grammarVideo), letters: lettersOf(p.letters), zyg: zygOf(p.zyg), sales: copySales(p.sales) };
+  return { ...EMPTY(), ...p, ...(p.house ? { house: copyHouse(p.house) } : {}), ...(p.avatar ? { avatar: copyAvatar(p.avatar) } : {}), ...(p.homePlay ? { homePlay: copyPlay(p.homePlay) } : {}), ...(p.homePhotos ? { homePhotos: copyPhotos(p.homePhotos) } : {}), ...(p.homeGuest ? { homeGuest: copyGuest(p.homeGuest) } : {}), ...(p.cook ? { cook: copyCook(p.cook) } : {}), ...(p.bday ? { bday: copyBday(p.bday) } : {}), ...(p.hall ? { hall: copyHall(p.hall) } : {}), ...(p.isle ? { isle: copyIsle(p.isle) } : {}), ...(p.wx ? { wx: copyWx(p.wx) } : {}), ...(p.journey ? { journey: copyJourney(p.journey) } : {}), ...(p.fishing ? { fishing: copyLake(p.fishing) } : {}), ...(p.aquarium ? { aquarium: copyAqua(p.aquarium) } : {}), ...(p.aquaTour ? { aquaTour: copyTour(p.aquaTour) } : {}), ...(p.piano ? { piano: copyPiano(p.piano) } : {}), ...(p.enTest ? { enTest: copyEnTest(p.enTest) } : {}), ...(p.film ? { film: copyFilm(p.film) } : {}), ...(p.enThrow ? { enThrow: throwsOf(p.enThrow) } : {}), caught: { ...(p.caught || {}) }, items: { ...(p.items || {}) }, mons: { ...(p.mons || {}) }, eggs: (p.eggs || []).map((e) => ({ ...e, days: [...((e && e.days) || [])] })), giftsGiven: { ...(p.giftsGiven || {}) }, fusions: copyFusions(p.fusions), trades: copyTrades(p.trades), parcels: { ...(p.parcels || {}) }, restsDone: copyRestsDone(p.restsDone), korDone: copyRestsDone(p.korDone), korMiss: missOf(p.korMiss), korQMiss: qMissOf(p.korQMiss), korReads: readsOf(p.korReads), korThrow: throwsOf(p.korThrow), korWords: wordsOf(p.korWords), korWordDay: wordDaysOf(p.korWordDay), korPuzzle: wordsOf(p.korPuzzle), korPuzzleDay: wordDaysOf(p.korPuzzleDay), korWrites: writesOf(p.korWrites), nonsul: wordsOf(p.nonsul), nonsulDay: wordDaysOf(p.nonsulDay), nonsulNewsDay: wordDaysOf(p.nonsulNewsDay), nonsulThrow: throwsOf(p.nonsulThrow), grammar: wordsOf(p.grammar), grammarDay: wordDaysOf(p.grammarDay), grammarKnown: knownOf(p.grammarKnown), grammarSeen: seenOf(p.grammarSeen), grammarMiss: gMissOf(p.grammarMiss), grammarDiag: diagOf(p.grammarDiag), grammarGift: giftOf(p.grammarGift), grammarVideo: videoSeenOf(p.grammarVideo), letters: lettersOf(p.letters), zyg: zygOf(p.zyg), sales: copySales(p.sales), ...(p.miles ? { miles: milesOf(p.miles) } : {}) };
 }
 
 /** 저장소가 준 프로필을 메모리로 — 아직 못 쓴 몫은 얹어 둔다: 쓴 물건이 되살아나거나 번 코인이 사라져 보이지 않게 (v396 · Codex 199차) */
@@ -788,7 +789,16 @@ export async function sellThing(req) {
   return r || { ok: false, why: 'save' };
 }
 
-/** 💰 5일장에서 판 마릿수 (도감 칸은 남는다) */
+/** 💳 마일리지로 팔 수 있는 포켓몬 { mons: [{id, have, rarity, spare}], left: 오늘 더 팔 수 있는 마릿수 } (v495) */
+export function mileOffers(day) {
+  return { mons: mileMons(profile, sellCtx(profile)), left: Math.max(0, MILE.perDay - mileSoldOn(profile.miles, day)) };
+}
+/** 💳 고른 포켓몬을 한꺼번에 팔기 — 판정·마릿수·마일리지를 한 트랜잭션에서 → { ok, why?, n? } */
+export function mileSell(req) {
+  return houseDo((p) => mileRule(p, req, sellCtx(p)));
+}
+
+/** 💰 5일장에서 판 마릿수 (도감 칸은 남는다 · v495부터 💳 마일리지로 판 것도) */
 export function soldCount(id) {
   return soldOf(profile.mons[id]);
 }
@@ -961,7 +971,7 @@ export async function buyItem(id) {
  */
 export async function buyItemWhy(id) {
   const it = itemById(id);
-  if (!it || it.price <= 0) return { ok: false }; // 🌟 황금 볼·🧤 스톤은 파는 물건이 아님 (학습으로만)
+  if (!it || (it.price <= 0 && !it.stones)) return { ok: false }; // 🌟 황금 볼·🧤 스톤은 파는 물건이 아님 (학습으로만) · ✋는 💳 마일리지로만 (v495)
   if (it.once && (profile.items[id] || 0) > 0) return { ok: false, why: 'owned' }; // 빠른 거르기
   const cost = costOf(it); // 🧤 스톤이 드는 물건은 코인 + 스톤 (purchaseRule이 둘 다 한 트랜잭션에서 판정)
   if ((profile.coins || 0) < cost.coins) return { ok: false }; // 빠른 거르기 (진짜 판정은 트랜잭션 안에서)
@@ -1239,6 +1249,10 @@ export function pianoListen(req) {
 /** 🎹 밀린 몫 (v404) — 음악 화면에 들어올 때 · 업데이트 전·저장 실패로 못 받은 몫 → { ok, chances } (v429부터 🎯 잡기 기회로 바뀐다) */
 export function pianoMonsDue() {
   return houseDo((p) => pianoMonsDueRule(p, Date.now()));
+}
+/** 🟪 음악스톤이 생기기 전 🎉 판 몫 (v495) — 음악 화면에 들어올 때 한 번 → { ok, n } */
+export function pianoStoneDue() {
+  return houseDo((p) => pianoStoneDueRule(p, Date.now()));
 }
 /** 🎯 음악 잡기 기회 하나 빼기 (v429) — 잡기 화면을 띄우기 전에(두 창이 같은 기회를 두 번 던지지 못하게) */
 export function pianoTakeThrow() {

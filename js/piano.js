@@ -51,6 +51,17 @@ export const NOTES_PER_MON = 5;
  * (v429부터 하루 한 번 🎯 잡기 기회 — 못 잡으면 내일 다시 열 번)
  */
 export const TAPS_PER_MON = 10;
+/**
+ * 🟪 음악스톤 (v495 · 아버님 「음악 스톤도 만들어줘」) — 다른 스톤처럼 「제대로 배웠나」에서만:
+ *   📖 진우 책 곡 「곡 전체」를 🎹 태블릿으로 쳐서 🎉(beatGrade great)로 끝냈거나 · 🎧 진짜 피아노로 끝까지 치고 어른 확인을 받았으면 하나 ·
+ *   하루 STONE_DAY개 · 같은 곡·같은 손·같은 도움으로는 하루 한 번(다른 손·다른 곡·도움을 줄여 쳐 보게) · 🎼 연습곡은 🎹 칸처럼 안 준다
+ * id는 items.STONE_MUSIC과 같아야 한다 — 이 파일은 import를 안 하니 시험으로 고정
+ */
+export const MUSIC_STONE = 'stone_music';
+export const STONE_DAY = 2;
+const STONE_RE = /^[tl]\|[a-z0-9_-]{1,40}\|[RLB]\|[1-4]$/i;
+/** 그날 받은 줄을 읽을 때의 상한 — 하루 몫으로 자르지 않는다: PAID_KEEP과 같은 까닭 */
+const STONE_KEEP = 9;
 const SONG_RE = /^[a-z0-9_-]{1,40}$/i;
 /** 그날 🎹 건반 칸을 읽을 때의 상한 — 하루 몫으로 자르지 않는다: PAID_KEEP과 같은 까닭 (Codex 217차 P2) */
 const TAPS_KEEP = 99;
@@ -72,11 +83,11 @@ export const MAX_BARS = 200;
  *  (v413) 🎹 건반 칸을 센 판 · 박자 판정 🎉·👏·🎺 판 수 · 연주 중 화면이 STALL.ms 넘게 멈칫한 번 · 그 가운데 STALL.long 넘은 번 ·
  *  (v414) 연주 중 소리 멎음 번 · 그 가운데 MUTE.long 넘은 번 · 소리 장치가 꺼져 있던 번 · 느린 장면 번 · 그 시간 합(ms) · 건반 누름이 끊긴 번 ·
  *  (v417) 🎧 「다 쳤어요」를 누른 번(어른 확인 전 — 확인 뒤 저장된 번은 pnListenN) · 그 확인 창에서 비밀번호가 틀린 번 ·
- *  (v429) 🎯 생긴 잡기 기회 · 던져서 잡은 번 · 놓친 번 (pnMons는 v428까지 그냥 온 음악 포켓몬 — 옛 날 줄) */
+ *  (v429) 🎯 생긴 잡기 기회 · 던져서 잡은 번 · 놓친 번 (pnMons는 v428까지 그냥 온 음악 포켓몬 — 옛 날 줄) · (v495) 🟪 그날 받은 음악스톤(지난 판 몫은 빼고) */
 export const PIANO_DAILY = ['pnTapN', 'pnTapOk', 'pnCoins', 'pnListenN', 'pnNotes', 'pnMons', 'pnIntro', 'pnFreeN', 'pnFreeKeys', 'pnFreeSec',
   'pnTapSlots', 'pnFan', 'pnClap', 'pnBoo', 'pnStallN', 'pnStallLong',
   'pnMuteN', 'pnMuteLong', 'pnMuteOff', 'pnSlowN', 'pnSlowMs', 'pnCancelN', 'pnListenAsk', 'pnPinBad',
-  'pnBall', 'pnCaught', 'pnFled'];
+  'pnBall', 'pnCaught', 'pnFled', 'pnStone'];
 /** 🎺 박자 판정 등급 → 하루 칸 (v413) */
 export const GRADE_DAILY = { great: 'pnFan', good: 'pnClap', boo: 'pnBoo' };
 /** 연주 중 화면 멈칫 (v413 — 「멈췄다가 3~4초 뒤 풀린다」가 태블릿이 버거워 멈춘 것인지 가르려고) · ms 이상이면 셈 · long 이상은 따로 */
@@ -611,6 +622,7 @@ function logRow(r) {
     ...(r.m === 't' && nz(r.st) >= STALL.ms ? { st: Math.min(600000, nz(r.st)) } : {}),
     ...(r.m === 't' && nz(r.mu) >= MUTE.ms ? { mu: Math.min(600000, nz(r.mu)) } : {}), // v414 — 그 판의 가장 긴 소리 멎음(ms)
     ...(r.m === 't' && r.k === 1 ? { k: 1 } : {}), // v423 — 📖 진우 책 곡 판(📤 「🎹 책 곡 칸」 줄의 친 곡)
+    ...((r.m === 't' || r.m === 'l') && r.z === 1 ? { z: 1 } : {}), // v495 — 🟪 음악스톤을 받은 판
   };
 }
 
@@ -650,9 +662,10 @@ export function pianoOf(raw) {
       const t = Math.min(TAPS_KEEP, nz(e.taps));
       const run = runOf(e.run);
       const book = bookOf(e.book);
-      return [k, { paid: Math.min(PAID_KEEP, nz(e.paid)), coins: nz(e.coins), notes: Math.min(LISTEN_DAY, nz(e.notes)), ...(t ? { taps: t } : {}), ...(run ? { run } : {}), ...(book ? { book } : {}), ...(e.won ? { won: 1 } : {}) }];
+      const st = stonesOf(e.st);
+      return [k, { paid: Math.min(PAID_KEEP, nz(e.paid)), coins: nz(e.coins), notes: Math.min(LISTEN_DAY, nz(e.notes)), ...(t ? { taps: t } : {}), ...(run ? { run } : {}), ...(book ? { book } : {}), ...(e.won ? { won: 1 } : {}), ...(st.length ? { st } : {}) }];
     })
-    .filter(([, e]) => e.paid || e.coins || e.notes || e.taps || e.run || e.book || e.won)
+    .filter(([, e]) => e.paid || e.coins || e.notes || e.taps || e.run || e.book || e.won || e.st)
     .sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, KEEP_DAYS);
   const days = Object.fromEntries(kept);
   const dayNotes = kept.reduce((a, [, e]) => a + e.notes, 0);
@@ -660,7 +673,8 @@ export function pianoOf(raw) {
   const notes = Math.max(nz(src.notes), dayNotes);
   const taps = Math.max(nz(src.taps), kept.reduce((a, [, e]) => a + nz(e.taps), 0));
   const ball = ballOf(src.ball);
-  return { days, notes, mons: Math.min(nz(src.mons), Math.floor(notes / NOTES_PER_MON)), taps, tapMons: Math.min(nz(src.tapMons), Math.floor(taps / TAPS_PER_MON)), log, ...(hasBall(ball) ? { ball } : {}) };
+  const st0 = st0Of(src.st0);
+  return { days, notes, mons: Math.min(nz(src.mons), Math.floor(notes / NOTES_PER_MON)), taps, tapMons: Math.min(nz(src.tapMons), Math.floor(taps / TAPS_PER_MON)), log, ...(hasBall(ball) ? { ball } : {}), ...(st0 ? { st0 } : {}) };
 }
 
 /**
@@ -671,6 +685,14 @@ export function playKeysH(H, keysH0, up0) {
   return up0 > 0 ? Math.round(Math.min(H * 0.6, Math.max(keysH0, H - up0))) : keysH0;
 }
 
+/** 그날 🟪를 받은 줄 (v495) — ['t|곡|손|도움' 🎹 · 'l|곡|손|도움' 🎧] · 이상한 줄·겹친 줄은 뺀다 */
+function stonesOf(list) {
+  return [...new Set((Array.isArray(list) ? list : []).filter((x) => typeof x === 'string' && STONE_RE.test(x)))].slice(0, STONE_KEEP);
+}
+/** 🟪 지난 판 몫을 셌다는 표시 (v495 — 한 번만) — { n: 준 수, at } · 없으면 null */
+function st0Of(s) {
+  return isObj(s) && nz(s.at) ? { n: nz(s.n), at: nz(s.at) } : null;
+}
 /** 그날 🎹 연달아 (v420) — { s: 곡, n: 1~TAPS_PER_MON } · 이상하면 null */
 function runOf(r) {
   const n = isObj(r) ? Math.floor(Number(r.n)) : 0;
@@ -701,7 +723,7 @@ const moreBook = (a, b) => (!a ? b || null : !b ? a : b.n > a.n ? b : a);
 /** 깊은 복사 (xp·db fromStored) */
 export function copyPiano(raw) {
   const p = pianoOf(raw);
-  return { days: Object.fromEntries(Object.entries(p.days).map(([k, e]) => [k, { ...e }])), notes: p.notes, mons: p.mons, taps: p.taps, tapMons: p.tapMons, log: p.log.map((r) => ({ ...r })), ...(p.ball ? { ball: { ...p.ball } } : {}) }; // run·book·ball은 pianoOf가 새로 만든다(runOf·bookOf·ballOf)
+  return { days: Object.fromEntries(Object.entries(p.days).map(([k, e]) => [k, { ...e }])), notes: p.notes, mons: p.mons, taps: p.taps, tapMons: p.tapMons, log: p.log.map((r) => ({ ...r })), ...(p.ball ? { ball: { ...p.ball } } : {}), ...(p.st0 ? { st0: p.st0 } : {}) }; // run·book·st·ball·st0은 pianoOf가 새로 만든다(runOf·bookOf·ballOf·st0Of)
 }
 
 /**
@@ -720,14 +742,16 @@ export function mergePiano(a, b) {
     const t = o ? Math.max(nz(o.taps), nz(e.taps)) : 0;
     const run = o ? laterRun(o.run, e.run) : null; // 🎹 연달아는 나중에 센 쪽 · 받은 날은 OR (v420 · Codex 223차 P2-1)
     const book = o ? moreBook(o.book, e.book) : null; // 📖 책 곡 칸은 더 찬 쪽 (v423)
-    days[k] = o ? { paid: Math.max(o.paid, e.paid), coins: Math.max(o.coins, e.coins), notes: Math.max(o.notes, e.notes), ...(t ? { taps: t } : {}), ...(run ? { run } : {}), ...(book ? { book } : {}), ...(o.won || e.won ? { won: 1 } : {}) } : { ...e };
+    const st = o ? stonesOf([...(o.st || []), ...(e.st || [])]) : []; // 🟪 받은 줄은 합집합 (v495 — 옛 백업으로 그날 몫을 다시 열지 못하게)
+    days[k] = o ? { paid: Math.max(o.paid, e.paid), coins: Math.max(o.coins, e.coins), notes: Math.max(o.notes, e.notes), ...(t ? { taps: t } : {}), ...(run ? { run } : {}), ...(book ? { book } : {}), ...(o.won || e.won ? { won: 1 } : {}), ...(st.length ? { st } : {}) } : { ...e };
   }
   const seen = new Map();
   for (const r of [...x.log, ...y.log]) seen.set(`${r.at}:${r.m}:${r.s}`, r);
   const bx = ballOf(x.ball);
   const by = ballOf(y.ball);
   const ball = { earned: Math.max(bx.earned, by.earned), used: Math.max(bx.used, by.used), refunded: Math.max(bx.refunded, by.refunded) };
-  return pianoOf({ days, notes: Math.max(x.notes, y.notes), mons: Math.max(x.mons, y.mons), taps: Math.max(x.taps, y.taps), tapMons: Math.max(x.tapMons, y.tapMons), log: [...seen.values()], ball });
+  const st0 = !x.st0 || (y.st0 && y.st0.n > x.st0.n) ? y.st0 : x.st0; // 🟪 지난 몫은 한쪽이라도 셌으면 센 것 (v495)
+  return pianoOf({ days, notes: Math.max(x.notes, y.notes), mons: Math.max(x.mons, y.mons), taps: Math.max(x.taps, y.taps), tapMons: Math.max(x.tapMons, y.tapMons), log: [...seen.values()], ball, st0 });
 }
 
 /**
@@ -855,6 +879,48 @@ function clockBack(tr, today) {
   return !own(tr.days, today) && ks.length > 0 && ks.every((k) => k > today);
 }
 
+/** 🟪 가방에 음악스톤 n개 (트랜잭션 안) */
+function addStones(p, n) {
+  p.items = isObj(p.items) ? p.items : {};
+  p.items[MUSIC_STONE] = nz(p.items[MUSIC_STONE]) + n;
+}
+/** 🟪 이 줄로 오늘 받을 수 있나 (순수 · v495) — got = 그날 받은 줄 → '' 받음 · 'same' 같은 곡·손·도움으로 이미 · 'cap' 오늘 몫을 다 받음 */
+function stoneWhy(got, key) {
+  const list = stonesOf(got);
+  return list.includes(key) ? 'same' : list.length >= STONE_DAY ? 'cap' : '';
+}
+/**
+ * 🟪 음악스톤이 생기기 전 판 몫 (v495 — 한 번만 · 트랜잭션 안) — 남은 연습 기록에서 같은 규칙(📖 책 곡 전체 · 🎉 · 하루 STONE_DAY개 · 같은 줄은 하루 한 번)으로 세어 준다
+ * (🎧 줄은 그때 책 곡인지·어른 확인을 받았는지 기록에 없어 안 센다) · 준 몫은 그날 줄에도 적어 그날 또 받지 않게(시계를 지난 날로 돌려도 — Codex 384차) → 준 수 · 이미 셌으면 0
+ * 새 판을 세기 전에 먼저 부른다(tapRule·listenRule·stoneDueRule) — 새 판이 지난 몫에 또 세이지 않게
+ */
+function settleOld(p, tr, now) {
+  if (tr.st0) return 0;
+  const by = {};
+  let n = 0;
+  for (const r of tr.log) {
+    if (r.m !== 't' || r.n >= 0 || r.k !== 1 || r.z || r.g == null || beatGrade(r.g, r.ok, r.bad) !== 'great') continue;
+    const d = dayKeyOf(r.at);
+    const key = `t|${r.s}|${r.h}|${r.lv}`;
+    by[d] = by[d] || [];
+    if (stoneWhy(by[d], key)) continue;
+    by[d].push(key);
+    n += 1;
+  }
+  for (const [d, st] of Object.entries(by)) tr.days[d] = { paid: 0, coins: 0, notes: 0, ...(tr.days[d] || {}), st };
+  if (n) addStones(p, n);
+  tr.st0 = { n, at: nz(now) };
+  return n;
+}
+/** 🟪 지난 판 몫 (순수 · v495) — 음악 화면에 들어올 때 → { ok, n } · 남은 기록이 없거나 이미 셌으면 프로필을 안 건드린다 */
+export function stoneDueRule(p, now) {
+  const tr = pianoOf(p.piano);
+  if (tr.st0 || !tr.log.length) return { ok: true, n: 0 };
+  const n = settleOld(p, tr, now);
+  p.piano = tr;
+  return { ok: true, n };
+}
+
 /**
  * 🎹 태블릿으로 치기 한 판 끝 (순수 — xp.houseDo 안에서 저장된 프로필로) → { ok, coins, good, slot, taps, tapMons, chances, left, why? }
  * req = { song, line(-1 곡 전체), hand, lv, sp, ok(맞게 누른 수), bad(틀리게 누른 수), g?(박자 점수 0~100 · v413), st?(가장 긴 화면 멈칫 ms · v413), mu?(가장 긴 소리 멎음 ms · v414),
@@ -866,12 +932,14 @@ function clockBack(tr, today) {
  *   모든 칸(tr.taps)·날 칸(taps)은 열 묶음째로 늘어 몫이 같은 트랜잭션에서 온다 ·
  *   v420~v422의 연달아(run)는 더 쓰지 않는다(남은 기록은 📤에만 · 그날 받았으면 won으로 하루 한 번)
  *   (v429) 몫 = 🎯 잡기 기회 하나(giveChances — chances 이번에 생긴 수 · left 남은 기회) · 음악 포켓몬은 잡기 화면에서 잡아야 온다
+ * (v495) 🟪 음악스톤 — 📖 책 곡 「곡 전체」를 🎉로 끝냈으면 stone 1 · 못 받은 까닭은 stoneWhy 'same'(오늘 같은 곡·손·도움으로 받음) | 'cap'(오늘 몫을 다 받음)
  */
 export function tapRule(p, req, now) {
   if (!reqOk(req) || !Number.isFinite(Number(req.ok)) || !Number.isFinite(Number(req.bad))) return { ok: false, why: 'bad' };
   const tr = pianoOf(p.piano);
   const today = dayKeyOf(now);
   if (clockBack(tr, today)) return { ok: false, why: 'clock' };
+  settleOld(p, tr, now); // 🟪 지난 몫부터 (v495)
   const good = goodPass(req.ok, req.bad);
   const day = tr.days[today] || { paid: 0, coins: 0, notes: 0 };
   const next = { ...day };
@@ -897,17 +965,26 @@ export function tapRule(p, req, now) {
       tr.taps += TAPS_PER_MON;
     }
   }
-  if (coins || slot === 'ok') tr.days[today] = next;
   const g = Number(req.g);
+  // 🟪 (v495) 박자 점수를 모르는 판(g 없음)은 안 준다
+  let stWhy = '';
+  let stone = 0;
+  if (book && req.line < 0 && Number.isInteger(g) && beatGrade(g, req.ok, req.bad) === 'great') {
+    const key = `t|${req.song}|${req.hand}|${req.lv}`;
+    stWhy = stoneWhy(day.st, key);
+    if (!stWhy) { stone = 1; next.st = [...(day.st || []), key]; addStones(p, 1); }
+  }
+  if (coins || slot === 'ok' || stone) tr.days[today] = next;
   pushLog(tr, { at: now, m: 't', s: req.song, n: req.line, h: req.hand, lv: req.lv, sp: req.sp, ok: req.ok, bad: req.bad, c: coins, x: slot === 'ok' ? 1 : 0,
-    ...(Number.isInteger(g) ? { g } : {}), st: req.st, mu: req.mu, ...(book ? { k: 1 } : {}) });
+    ...(Number.isInteger(g) ? { g } : {}), st: req.st, mu: req.mu, ...(book ? { k: 1 } : {}), ...(stone ? { z: 1 } : {}) });
   const chances = giveChances(tr, now);
   p.piano = tr;
-  return { ok: true, coins, good, slot, book: bookOf(next.book || day.book), won: !!(next.won || day.won), taps: tr.taps, tapMons: tr.tapMons, chances, left: ballLeft(tr.ball), ...(why ? { why } : {}) };
+  return { ok: true, coins, good, slot, book: bookOf(next.book || day.book), won: !!(next.won || day.won), taps: tr.taps, tapMons: tr.tapMons, chances, left: ballLeft(tr.ball), ...(why ? { why } : {}), ...(stone ? { stone } : {}), ...(stWhy ? { stoneWhy: stWhy } : {}) };
 }
 
 /**
  * 🎧 「다 쳤어요 ✋」 (순수) → { ok, counted, notes(모든 칸), mons(몫을 받은 묶음 수), chances(이번에 생긴 잡기 기회), left(남은 기회), why? }
+ * (v495) 🟪 📖 책 곡(req.book) 「곡 전체」면 음악스톤도(stone · 태블릿 치기와 하루 몫을 함께 쓴다) — 어른 확인은 화면(pianoview.sendListen)이 먼저 받는다
  * 오늘 LISTEN_DAY칸 안이면 음표 한 칸 · 아니면 기록만(why 'cap') · 다섯 칸 묶음이 차면 v404~v428은 음악 포켓몬이 왔고 v429부터 🎯 잡기 기회 하나
  */
 export function listenRule(p, req, now) {
@@ -915,16 +992,18 @@ export function listenRule(p, req, now) {
   const tr = pianoOf(p.piano);
   const today = dayKeyOf(now);
   if (clockBack(tr, today)) return { ok: false, why: 'clock' };
+  settleOld(p, tr, now); // 🟪 지난 몫부터 (v495)
   const day = tr.days[today] || { paid: 0, coins: 0, notes: 0 };
   const counted = day.notes < LISTEN_DAY;
-  if (counted) {
-    tr.days[today] = { ...day, notes: day.notes + 1 };
-    tr.notes += 1;
-  }
-  pushLog(tr, { at: now, m: 'l', s: req.song, n: req.line, h: req.hand, lv: req.lv, sp: req.sp, ok: 0, bad: 0, c: 0, x: counted ? 1 : 0 });
+  const key = `l|${req.song}|${req.hand}|${req.lv}`;
+  const stone = req.book === true && req.line < 0 && !stoneWhy(day.st, key) ? 1 : 0;
+  if (stone) addStones(p, 1);
+  if (counted || stone) tr.days[today] = { ...day, notes: day.notes + (counted ? 1 : 0), ...(stone ? { st: [...(day.st || []), key] } : {}) };
+  if (counted) tr.notes += 1;
+  pushLog(tr, { at: now, m: 'l', s: req.song, n: req.line, h: req.hand, lv: req.lv, sp: req.sp, ok: 0, bad: 0, c: 0, x: counted ? 1 : 0, ...(stone ? { z: 1 } : {}) });
   const chances = giveChances(tr, now);
   p.piano = tr;
-  return { ok: true, counted, notes: tr.notes, mons: tr.mons, chances, left: ballLeft(tr.ball), ...(counted ? {} : { why: 'cap' }) };
+  return { ok: true, counted, notes: tr.notes, mons: tr.mons, chances, left: ballLeft(tr.ball), ...(counted ? {} : { why: 'cap' }), ...(stone ? { stone } : {}) };
 }
 
 /**
@@ -946,7 +1025,7 @@ export function pianoDayLine(d) {
   const g = (k) => nz(d && d[k]);
   if (!g('pnTapN') && !g('pnListenN') && !g('pnMons') && !g('pnIntro') && !g('pnFreeN') && !g('pnFreeKeys') && !g('pnStallN')
     && !g('pnMuteN') && !g('pnSlowN') && !g('pnCancelN') && !g('pnListenAsk') && !g('pnPinBad')
-    && !g('pnBall') && !g('pnCaught') && !g('pnFled')) return ''; // 밀린 포켓몬만 받은 날도 (Codex 209차 P3) · 안내만 본 날도 (v405) · 자유롭게 치기만 한 날도 (v408) · 멈칫만 있던 날도 (v413) · 소리 멎음·느린 장면·누름 끊김만 있던 날도 (v414) · 누르기만 하고 확인을 못 받은 날도 (v417) · 들어오기만 해서 기회만 생긴 날도 · 밀린 기회로 잡기만 한 날도 (v429)
+    && !g('pnBall') && !g('pnCaught') && !g('pnFled') && !g('pnStone')) return ''; // 밀린 포켓몬만 받은 날도 (Codex 209차 P3) · 안내만 본 날도 (v405) · 자유롭게 치기만 한 날도 (v408) · 멈칫만 있던 날도 (v413) · 소리 멎음·느린 장면·누름 끊김만 있던 날도 (v414) · 누르기만 하고 확인을 못 받은 날도 (v417) · 들어오기만 해서 기회만 생긴 날도 · 밀린 기회로 잡기만 한 날도 (v429)
   const parts = [];
   if (g('pnTapN')) {
     // (v413) 🎹 건반 칸 · 박자 판정 — 셈이 있을 때만 붙인다(옛 날 줄 꼴 그대로)
@@ -960,6 +1039,7 @@ export function pianoDayLine(d) {
   if (g('pnMons')) parts.push(`🐾 음악 포켓몬 ${g('pnMons')}마리 옴`); // v428까지(옛 규칙 — 그냥 옴)
   // v429 — 🎯 잡기 기회 생김 · 그날 던져 잡음 · 놓침 (그날 생긴 기회와 그날 던진 것은 다를 수 있다 — 밀린 기회)
   if (g('pnBall') || g('pnCaught') || g('pnFled')) parts.push(`🎯 음악 포켓몬 잡기 기회 ${g('pnBall')}번 생김 · 던져서 잡음 ${g('pnCaught')} · 놓침 ${g('pnFled')}`);
+  if (g('pnStone')) parts.push(`🟪 음악스톤 ${g('pnStone')}`); // v495
   if (g('pnIntro')) parts.push(`🐾 음악 포켓몬 안내 창 ${g('pnIntro')}번 봄`);
   if (g('pnFreeN') || g('pnFreeKeys')) {
     const sec = g('pnFreeSec');
@@ -1003,6 +1083,7 @@ export function pianoMd(raw, today, nameOf = (s) => s, midi = null, monName = (i
     `- 🎹 건반 칸(v413) = 🎹 태블릿 치기로 「곡 전체」를 잘(맞게 70% 넘게) 끝까지 친 판 — 줄 끝 「🎹 칸」 · v423부터 **📖 진우 책 곡(아빠가 넣은 곡)을 하루에 ${TAPS_PER_MON}번** 치면 몫 하나 — v428까지 🐾 음악 포켓몬이 그냥 왔고 v429부터 🎯 잡기 기회(곡을 섞어도·같은 곡을 다시 쳐도 이어 셈 · 🎼 연습곡(앱에 든 공개 곡)은 💰만 · 못 친 판·한 줄 연습은 안 셈 · 자정이면 처음부터 · 하루 한 번 · 💰 한도와 따로 — 「🎹 책 곡 칸」 줄) · v420~v422는 한 곡을 하루에 ${TAPS_PER_MON}번 연달아(「🎹 연달아」 줄) · v419까지는 곡 섞기·날 넘김도 이어 열 칸마다`,
     '- 🎯 잡기 기회(v429) = 몫마다 하나 — 몫이 찬 그 자리에서 바로 잡기 화면(다른 과목과 같이 가방의 볼을 골라 한 번 던지기 · 못 잡으면 그 기회는 끝 — 놓쳐도 같은 몫을 다시 주지 않는다: 📖 책 곡은 하루 한 번이라 다음은 내일 다시 열 번 · 🎧 ♪는 다섯 칸을 새로 채워야 해서(하루 세 칸) 빨라야 내일 · 같은 날 다른 몫이 차거나 남은 기회가 있으면 그날 또 잡기(남은 기회는 단추로)) · 안 던지고 닫았거나 밀린 기회는 곡 목록·무대의 「🎯 음악 포켓몬 잡기」 단추로 다시 · 후보 넷은 이 기기에 그림이 있는 음악 포켓몬 가운데 아직 안 만난 아이 먼저(흔함 4·보통 3·희귀 2·전설 1 무게) — 안 만난 아이 그림이 넷이 안 되면 잡기를 열 때 몇 마리 받아 오고, 8초 안에 못 받은 만큼은 만난 아이로 채운다(인터넷이 느리거나 끊긴 때) · 기록 줄엔 던진 아이만 남고 후보 넷은 안 남는다 ·「🎯 음악 잡기 기회」 줄 = 받음 · 씀(잡기 화면을 띄우며 뺀 수 − 돌려준 수 = 던진 수 + 지금 열린 잡기 창 + 앱이 꺼졌거나 저장이 안 돼 아직 못 돌려준 것 — 음악에 다시 들어오면 돌려줌) · 남음 · 돌려줌 = 안 던지고 닫았거나 창을 못 띄운 것 · 던진 결과는 기록 줄 「🎯 잡음·놓침 — 포켓몬」과 하루 줄 · 「🎹 책 곡 칸」 줄 끝 ✅ = 그날 몫을 받은 날(v428까지 🐾 음악 포켓몬이 옴 · v429부터 🎯 잡기 기회) · 기록 줄 「🐾 음악 포켓몬이 옴」은 v404~v428 옛 규칙(잡기 없이 그냥 옴)',
     `- 박자(v413) = 판 끝 판정 점수 — 음표마다 제때 눌렀나(막대가 닿기 전 ${BEAT.early}박 안 · 닿은 뒤 기다리게 한 게 ${BEAT.late}박 안이면 한 점 · ${BEAT.lateHalf}박 안이면 반 점) 평균 × 맞게 누른 비율 → 🎉 빵빠레 ${BEAT.great}점 이상 · 👏 짝짝 ${BEAT.good}점 이상 · 🎺 뿌우~ 그 아래(맞게 70% 아래도) — 아이 화면엔 점수 없이 소리·그림만 · 보상과 상관없음`,
+    `- 🟪 = 음악스톤을 받은 판(v495) — 📖 책 곡 「곡 전체」를 🎉로 끝냈거나 🎧 진짜 피아노로 치고 어른 확인을 받은 판 · 하루 ${STONE_DAY}개 · 같은 곡·같은 손·같은 도움으로는 하루 한 번 · 음악 포켓몬 레벨업에 씀(v494까지는 🔶 영어스톤)`,
     `- 멈칫(v413) = 그 판 동안 화면이 ${STALL.ms / 1000}초 넘게 멈춘 가장 긴 시간(태블릿이 버거워 멈춘 것 — 아이가 ⏸로 멈춘 것은 안 셈)`,
     `- 소리 멎음(v414) = 그 판 동안 화면은 도는데 소리 엔진 시계가 ${MUTE.ms / 1000}초 넘게 안 간 가장 긴 시간(앱이 소리를 끈 것이 아님 — 태블릿·브라우저 쪽)`,
     '- 줄 = 책의 한 줄(그 곡 원고의 lines) · 도움 1 막대·계이름·건반 빛 → 2 막대 없이 → 3 계이름도 없이 → 4 악보만 · 빠르기 = 원래 빠르기의 %',
@@ -1010,6 +1091,7 @@ export function pianoMd(raw, today, nameOf = (s) => s, midi = null, monName = (i
     ...(tr.taps || tr.tapMons ? [`🎹 건반 칸 모두 ${tr.taps} (열 칸 묶음 ${tk.sets} · 몫을 받은 묶음 ${tr.tapMons}${tk.sets > tr.tapMons ? ` · 아직 안 받은 몫 ${tk.sets - tr.tapMons} — 음악 화면에 들어오면 🎯 잡기 기회로` : ''})`] : []),
     // v429 — 🎯 잡기 기회 장부 (생긴 적이 있을 때만)
     ...(tr.ball ? [`🎯 음악 잡기 기회(v429) 받음 ${tr.ball.earned} · 씀 ${tr.ball.used - tr.ball.refunded}(뺌 ${tr.ball.used} · 돌려줌 ${tr.ball.refunded}) · 남음 ${ballLeft(tr.ball)}`] : []),
+    ...(tr.st0 && tr.st0.n ? [`🟪 음악스톤이 생기기 전 🎉 판 몫 ${tr.st0.n}개를 ${dayKeyOf(tr.st0.at)}에 받음`] : []),
     ...(books.length ? [`🎹 책 곡 칸(v423 — 날마다 찬 칸 · 채운 곡 — 최근 기록에 남은 것) ${books.join(' · ')}`] : []),
     ...(runs.length ? [`🎹 연달아(v420 — 날마다 마지막 곡) ${runs.join(' · ')}`] : []),
     '', '## 최근 연습 (새것부터)'];
@@ -1022,8 +1104,8 @@ export function pianoMd(raw, today, nameOf = (s) => s, midi = null, monName = (i
     if (r.m === 't') {
       const all = r.ok + r.bad;
       const grade = r.g == null ? '' : ` · 박자 ${r.g}점 ${{ great: '🎉', good: '👏', boo: '🎺' }[beatGrade(r.g, r.ok, r.bad)]}`;
-      lines.push(`- ${head} · 맞게 ${r.ok}/${all}${all ? ` (${Math.round((r.ok / all) * 100)}%)` : ''}${r.c ? ` · 💰${r.c}` : ''}${r.x ? ' · 🎹 칸' : ''}${grade}${r.st ? ` · 멈칫 ${(r.st / 1000).toFixed(1)}초` : ''}${r.mu ? ` · 소리 멎음 ${(r.mu / 1000).toFixed(1)}초` : ''}`);
-    } else lines.push(`- ${head} · ${r.x ? '음표 한 칸' : '(오늘 칸은 다 참)'}`);
+      lines.push(`- ${head} · 맞게 ${r.ok}/${all}${all ? ` (${Math.round((r.ok / all) * 100)}%)` : ''}${r.c ? ` · 💰${r.c}` : ''}${r.x ? ' · 🎹 칸' : ''}${r.z ? ' · 🟪' : ''}${grade}${r.st ? ` · 멈칫 ${(r.st / 1000).toFixed(1)}초` : ''}${r.mu ? ` · 소리 멎음 ${(r.mu / 1000).toFixed(1)}초` : ''}`);
+    } else lines.push(`- ${head} · ${r.x ? '음표 한 칸' : '(오늘 칸은 다 참)'}${r.z ? ' · 🟪' : ''}`);
   }
   return `${lines.join('\n')}\n`;
 }

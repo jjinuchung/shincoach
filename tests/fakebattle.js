@@ -95,7 +95,7 @@ export function makeBattle({ B, xp }) {
    * 배틀 하나를 연다 — answers = 문제마다 맞힘(true)/틀림(false)/'cut'(화면이 꺼져 끊긴 턴) 차례 (모자라면 틀림) ·
    * speaks = 영어 따라 말하기 결과 차례(주면 따라 말하기 배틀) · foe = 상대 { id, ko } · mine = 내 포켓몬 칸에 더할 값
    */
-  async function fight({ id = 25, ko = '피카츄', lv = 1, canMega = false, canGmax = false, zyg = null, answers = [], speaks = null, practice = false, foe = { id: 16, ko: '구구' }, potions = [], pals = [], losses = 0 } = {}) {
+  async function fight({ id = 25, ko = '피카츄', lv = 1, canMega = false, canGmax = false, zyg = null, answers = [], speaks = null, practice = false, foe = { id: 16, ko: '구구' }, potions = [], pals = [], losses = 0, slaps = null } = {}) {
     if (!inited) { B.initBattle(); inited = true; }
     // said() = 이 배틀에서 쓴 글만(앞 시험이 남긴 같은 글로 참이 되지 않게 — 내부 리뷰) · made(cls) = 이 배틀에서 붙인 그 class 요소 수
     const from = msgs.length;
@@ -107,6 +107,7 @@ export function makeBattle({ B, xp }) {
       mine: [{ id, ko, url: '', look: null, losses, lv, canMega, canGmax, zyg }, ...pals.map((p) => ({ url: '', look: null, losses: 0, lv: 1, ...p }))],
       potions: () => bag.filter((p) => p.n > 0), usePotion: (pid) => { const p = bag.find((x) => x.id === pid); if (!p || p.n < 1) return false; p.n -= 1; return true; },
       palCount: () => (pals.length ? 1 : 0), usePal: () => true,
+      ...(slaps ? { slapCount: () => slaps.n, useSlap: () => { if (slaps.use) return slaps.use(); if (slaps.n < 1 || slaps.stuck) return false; slaps.n -= 1; return true; } } : {}), // ✋ v495 — 가방 { n }
       nextCue: () => ({ en: 'hello' }),
       speak: async () => (speaks && speaks.length ? speaks.shift() : { method: 'speech', passed: false, transcript: 'uh' }),
       ...(speaks ? {} : { quiz: async () => { st.quiz++; const a = answers.length ? answers.shift() : false; return a === 'cut' ? { correct: false, skipped: false, interrupted: true } : { correct: !!a, skipped: false, interrupted: false }; } }),

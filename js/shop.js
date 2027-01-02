@@ -1,7 +1,8 @@
 // 🛒 상점(💰 코인으로 🎀 장식·🎨 염색약·🧪 물약 사기) + 포켓몬 상세(❤️ HP·물약·🤝 파트너·장식 장착·염색) 모달
 // 도감(pokedex.js)과 플레이어 파트너 칩에서 연다. 코인·가방·꾸밈·HP 상태는 xp.js 프로필, 카탈로그는 items.js
 // 상태가 바뀌면 onChange(monId) 콜백 + document 'shincoach:profilechange' 이벤트 (플레이어 칩·도감이 각자 갱신)
-import { GEAR, DYE, POTION, CALL_PAL, HP, KEYSTONE, MEGASTONE, MUSHROOM, SOUP_MUSHROOMS, SHOP_BALLS, CATCH_SHOP, STONE_SHOP, STONES, SHINY_STONE, EXTENDERS, itemById, canBuy, priceText, setFigure, ENGLISH_STONE_HOW } from './items.js';
+import { renderMile } from './mileview.js'; // 💳 마일리지 (v495)
+import { GEAR, DYE, POTION, CALL_PAL, MOM_HAND, MILE, HP, KEYSTONE, MEGASTONE, MUSHROOM, SOUP_MUSHROOMS, SHOP_BALLS, CATCH_SHOP, STONE_SHOP, STONES, SHINY_STONE, EXTENDERS, itemById, canBuy, priceText, setFigure, ENGLISH_STONE_HOW } from './items.js';
 import { getProfileSnapshot, inventory, coins, itemCount, buyEgg, eggFor, getLook, equipGear, applyDye, caughtCount, haveCount, takenCount, monLv, growInfo, levelUpMon, candyLevelUpMon, evolveMon, rarityOf, shownRarity, rarityAskOf, askRarity, RARITY, RARITY_PARA, getPartner, setPartner, hpOf, usePotion, setGearPos, hasKeystone, hasMegaStone, hasGmax, equipMega, makeSoup, useShinyStone, shinyLeft, undoShiny, fusedCount, fledCount } from './xp.js';
 import { formsOf, gmaxWord, formUrl, ensureForm, ensureShiny, subjectOf, ROSTER, forSubject, characterUrl, forHole, isLegendary, isTrueBase, ZYG_FORMS } from './pokemon.js';
 import { buyItemWhy, hasZRing } from './xp.js'; // ⚡ Z크리스탈 만들기(한 번만 — 이미 있으면 까닭 'owned') · 💍 Z링 (Z 판)
@@ -130,10 +131,35 @@ function renderShop(msg, boughtId) {
   list.appendChild(shopSection('🎨 염색약', '포켓몬 색을 바꿔요. 한 번 쓰면 없어지고, 원래 색으로 돌아가는 건 공짜', DYE, boughtId));
   list.appendChild(shopSection('🧪 물약', '파트너 HP를 채워요. 퍼즐 정답을 그냥 보거나 따라 말하기를 넘기거나 하루 빠지면 HP가 깎여요', POTION, boughtId));
   // 📣 동료 부르기 (v324) — 배틀 소모품. 물약 칸 바로 밑에
-  list.appendChild(shopSection('⚔️ 배틀', '배틀에서 내 포켓몬 HP가 30 이하일 때 써요 — 📣 레벨이 같은 동료가 달려와 대신 맞아 주고, 내가 맞히면(영어는 잘 말하면) 함께 공격해요. 같은 레벨이 없으면 레벨이 가장 가까운 동료가 와요 (한 배틀에 한 번 · 동료는 져도 패배가 안 늘어요)', [CALL_PAL], boughtId));
+  list.appendChild(shopSection('⚔️ 배틀', '📣 동료 부르기 — 내 포켓몬 HP가 30 이하일 때 눌러요. 레벨이 같은 동료가 달려와 대신 맞아 주고, 내가 맞히면(영어는 잘 말하면) 함께 공격해요. 같은 레벨이 없으면 레벨이 가장 가까운 동료가 와요 (한 배틀에 한 번 · 동료는 져도 패배가 안 늘어요)', [CALL_PAL], boughtId));
+  list.appendChild(mileSection(boughtId)); // 💳 마일리지 · ✋ 엄마 손바닥 (v495)
   list.appendChild(shopSection('🔴 몬스터볼', '등급이 올라갈수록 잡기 쉬워요. 던지면 없어져요 — 🔵 슈퍼볼 1.5배 · 🟡 하이퍼볼 2배 · 🟣 마스터볼은 반드시 잡혀요 (🌟 황금 볼은 🔁 복습으로만)', SHOP_BALLS, boughtId));
   list.appendChild(aquaSection());
   list.appendChild(shopSection('⭐ 메가진화', '🔑 키스톤은 한 번만 사면 계속 쓰고, 💠 메가스톤은 포켓몬에게 끼워요. 배틀에서 한 마리만 메가진화할 수 있어요 (🍄 거다이맥스는 살 수 없고 학습으로 모아요)', [KEYSTONE, MEGASTONE], boughtId));
+}
+
+/** 💳 마일리지 칸 (v495) — ✋ 엄마 손바닥은 마일리지로만 · 「포켓몬 팔아서 모으기」로 파는 화면(mileview)이 이 창 안에 열린다 */
+function mileSection(boughtId) {
+  const sec = shopSection('💳 마일리지', '여러 마리 있는 ⭐ 흔함·⭐⭐ 보통 포켓몬을 팔면 마일리지가 모여요. ✋ 엄마 손바닥 — 배틀에서 내 포켓몬 HP가 0이 되면 저절로 나타나 등짝을 짝! HP 60으로 다시 일어나요 (한 배틀에 한 번)', [MOM_HAND], boughtId);
+  const row = el('div', 'ml-open');
+  row.appendChild(el('b', 'ml-have', `${MILE.emoji} ${MILE.ko} ${itemCount(MILE.id)}`));
+  const b = el('button', 'btn btn-primary', '🐾 포켓몬 팔아서 모으기');
+  b.type = 'button';
+  b.id = 'shop-mile';
+  b.addEventListener('click', openMile);
+  row.appendChild(b);
+  sec.insertBefore(row, sec.querySelector('.shop-grid'));
+  return sec;
+}
+function openMile() {
+  const say = (t) => { $('shop-msg').textContent = t; };
+  say('');
+  $('shop-list').parentElement.scrollTop = 0; // 스크롤은 창(.modal-card)이 한다
+  const back = (msg) => { renderShop(msg || ''); const t = $('shop-mile'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'center' }); };
+  // 파는 중에 나갔거나 다시 열었으면 — 지금 보이는 상점·파는 화면만 새로 (볼 상점은 마일리지가 안 보여 그대로)
+  const got = (n) => (n ? `💳 마일리지 +${n}! 지금 ${itemCount(MILE.id)}이에요` : '');
+  const late = (n) => { if (n) notify(null); if ($('shop').hidden || ballCtx) return; if ($('shop-list').querySelector('.ml')) { openMile(); say(got(n)); } else renderShop(got(n)); };
+  renderMile($('shop-list'), { say, onLate: late, onBack: () => back(), onSold: (n) => { notify(null); back(got(n)); } });
 }
 
 /** 🐠 꾸미기 가게로 가는 단추 (v399) — 장식과 수조 단계는 아쿠아리움 안 가게에서 판다 */
@@ -208,6 +234,7 @@ async function buy(id) {
   let why = '';
   try { const r = it ? await buyItemWhy(id) : { ok: false }; ok = r.ok; why = r.why || ''; } finally { if (ctx) ctx.busy = false; }
   if (!ok && why === 'owned') { renderShop(`${it.emoji} ${it.ko}${josaIga(it.ko)} 벌써 가방에 있어요 — 하나면 돼요`); return; } // ⚡ 한 번만 사는 것 (다른 창에서 먼저 샀을 때도)
+  if (!ok && it && it.stones && it.stones[MILE.id]) { renderShop('💳 마일리지가 조금 모자라요 — 포켓몬을 팔면 모여요'); return; } // v495
   if (!ok) { renderShop(it && it.stones ? '💰 코인이나 🧤 스톤이 조금 모자라요. 배우고 다시 와요!' : '💰 코인이 조금 모자라요. 문장을 더 배우고 다시 와요!'); return; }
   unlock();
   sfx.ding();
@@ -524,7 +551,7 @@ function renderMon(msg, pop) {
 /**
  * 🧬 레벨업 · 진화 — 🔷🔶 스톤과 💰 코인으로 키우고, 정해진 레벨이 되면 진화한다.
  *
- * 수학 포켓몬은 🔷 수학스톤, 영어 포켓몬은 🔶 영어스톤으로만 큰다. 진화하면서 과목이 바뀌는 37마리는
+ * 수학 포켓몬은 🔷 수학스톤, 영어 포켓몬은 🔶 영어스톤, 음악 포켓몬은 🟪 음악스톤(v495)으로만 큰다. 진화하면서 과목이 바뀌는 37마리는
  * 그다음부터 다른 스톤이 필요하다 — 최종 진화까지 가려면 두 과목을 다 해야 한다 (아버님 결정).
  */
 function renderGrow() {
@@ -537,7 +564,7 @@ function renderGrow() {
   const stone = itemById(g.stone);
   const em = stone ? stone.emoji : '🔷';
   // 스톤을 주는 활동 — 포켓몬이 어디서 잡히는지가 아니라 그 스톤이 어디서 생기는지(🖊️ 논술 포켓몬은 🟩 — 📚 국어에서 받는다, Codex 109차 #2) · 조사까지(수학은 "을")
-  const giver = { stone_math: '🔢 수학을', stone_korean: '📚 국어를', stone_english: '🎤 영어를' }[g.stone] || '공부를';
+  const giver = { stone_math: '🔢 수학을', stone_korean: '📚 국어를', stone_english: '🎤 영어를', stone_music: '🎹 음악을' }[g.stone] || '공부를';
 
   const marks = lvMarksOf(g.lv); // 🎖️ Lv25·50·75·100에 닿은 만큼 (v332)
   $('mon-lv-text').textContent = `Lv${g.lv}${g.lv >= g.max ? ' · 만렙!' : ` / ${g.max}`}${marks ? ` ${'🎖️'.repeat(marks)}` : ''}`;

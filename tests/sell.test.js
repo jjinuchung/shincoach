@@ -231,7 +231,7 @@ test('🎲 무작위 도감 1,000개 × 팔기 40번: 코인은 기록의 합만
 test('🔌 화면·저장 연결: 장날에만 가판대 · 두 번 눌러야 · 판정은 저장된 프로필 · 저장 실패는 못 판 것 · 날짜는 누를 때마다 · 📊 · 앱 셸', () => {
   const x = src('js/xp.js');
   assert.match(x, /export async function sellThing\(req\) \{\s*const r = await runProfileOp\(\(\) => applySell\(req, \(stored\) => sellCtx\(stored\)\), \(\) => \(\{ ok: false, why: 'save' \}\)\);/);
-  assert.match(x, /sales: copySales\(p\.sales\) \};/, '창의 프로필도 판 기록을 읽는다');
+  assert.match(x, /sales: copySales\(p\.sales\), \.\.\.\(p\.miles \? \{ miles: milesOf\(p\.miles\) \} : \{\}\) \};/, '창의 프로필도 판 기록을 읽는다');
   assert.match(src('js/evolve.js'), /- tradedOf\(mon\) - soldOf\(mon\) - rocketHeldOf\(mon\)\);/, '보유에서 판 수를 뺀다');
   assert.match(src('js/db.js'), /for \(const k of \['fused', 'unfused', 'fled', 'traded', 'sold', 'stolen', 'back'\]\)/, '병합에서 판 수는 max');
   assert.match(src('js/db.js'), /out\.sales = mergeSales\(cur\.sales, rec\.sales\);/);

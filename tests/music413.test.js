@@ -127,7 +127,7 @@ test('📤 하루 줄 — 건반 칸 · 박자 🎉👏🎺 · 화면 멈칫(멈
   assert.match(md, /- 멈칫\(v413\) = 그 판 동안 화면이 1초 넘게 멈춘 가장 긴 시간/);
   assert.doesNotMatch(md, /\n🎹 건반 칸 모두/, 'v420 — 열 번을 채우기 전엔 모든 칸이 안 늚');
   assert.match(md, /\n🎹 책 곡 칸\(v423 — 날마다 찬 칸 · 채운 곡 — 최근 기록에 남은 것\) 11-10 1\/10 \(ode\)\n/, '오늘 책 곡 칸 줄');
-  assert.match(md, /🎹 치기 · ode 곡 전체 · 오른손 · 도움 1 · 100% · 맞게 9\/10 \(90%\) · 💰15 · 🎹 칸 · 박자 85점 🎉 · 멈칫 3\.2초\n/);
+  assert.match(md, /🎹 치기 · ode 곡 전체 · 오른손 · 도움 1 · 100% · 맞게 9\/10 \(90%\) · 💰15 · 🎹 칸 · 🟪 · 박자 85점 🎉 · 멈칫 3\.2초\n/);
   assert.match(md, /🎹 치기 · ode 1째 줄 · 오른손 · 도움 1 · 100% · 맞게 6\/10 \(60%\) · 박자 95점 🎺\n/, '잘 못 친 판은 점수가 높아도 🎺');
   assert.doesNotMatch(pianoMd({ notes: 1 }, '2026-11-10'), /🎹 건반 칸 모두/, '칸이 없으면 그 줄 없음');
   assert.ok(pianoMd({ taps: 1 }, '2026-11-10'), '칸만 있어도 파일');
@@ -474,7 +474,7 @@ test('① 화면 — 🎹 치기 칸은 건반 열 · 곡 전체를 잘 치면 �
   assert.match(byId('pn-slots').innerHTML, /^<span class="pn-tkeys"><span class="on"><\/span>(<span class=""><\/span>){9}<\/span>/, '건반 하나가 빛남 · 칸 옆 곡 이름 없음(v423)');
   assert.match(byId('pn-toast').innerHTML, /<span class="pn-tkeys"><span class="on"><\/span>/, '알림에도 칸 그림');
   assert.equal(byId('pn-toast').className, 'pn-toast is-high', '효과가 떠 있으면 알림은 위로 — 효과 띠를 가리지 않게');
-  assert.doesNotMatch(byId('pn-toast').innerHTML.replace(/💰 \+\d+/, ''), /\d/, '칸 수는 글로 안 쓴다');
+  assert.doesNotMatch(byId('pn-toast').innerHTML.replace(/💰 \+\d+/, '').replace(/🟪 음악스톤 \+1!/, ''), /\d/, '칸 수는 글로 안 쓴다');
   assert.equal(num((await daily()).pnTapSlots) - num(d0.pnTapSlots), 1);
   // 한 줄 연습
   stage({ line: '1줄', song: 'bk' });

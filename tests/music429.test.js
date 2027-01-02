@@ -305,7 +305,7 @@ test('🔌 잡기 흐름 차례(소스) — 띄우기 전 빼기(못 빼면 안 
   assert.match(v, /pool = await read\(late\);/, '8초를 넘겼으면 그 사이 저장된 그림까지 다시 읽는다(Codex 233차 P2)');
   assert.match(src('js/pokemon.js'), /const ranked = Array\.isArray\(order\) \? order\.map\(\(id\) => list\.find\(\(r\) => r\.id === id\)\)\.filter\(Boolean\) : list;/);
   // 들어올 때 — 소식 없이 닫힌 창 → 남은 장부 줄 → 밀린 몫 (국어 enterKorean과 같은 차례)
-  assert.match(v, /Promise\.resolve\(settleLostMusicCatch\(\)\)\.catch\(\(\) => \{\}\)\.then\(\(\) => settleMusicThrows\(\)\)\.then\(\(\) => dueMons\(\)\);/);
+  assert.match(v, /Promise\.resolve\(settleLostMusicCatch\(\)\)\.catch\(\(\) => \{\}\)\.then\(\(\) => settleMusicThrows\(\)\)\.then\(\(\) => dueMons\(\)\)\.then\(\(\) => dueStones\(\)\);/); // 🟪 v495 — 지난 몫은 맨 뒤
   // 단추 — 숫자 없음 · 남은 기회가 있을 때만
   assert.match(v, /const left = pianoThrowsLeft\(\);\n[^\n]*\n\s+if \(left <= 0 && !OWED\.includes\(S\.catchMsg\)\) S\.catchMsg = '';\n\s+if \(left > 0\) \{\n\s+const b = btn\('🎯 음악 포켓몬 잡기', 'btn btn-primary pn-catch-btn'/);
   assert.match(v, /const cleared = OWED\.includes\(S\.catchMsg\) && !Object\.values\(holds\.list\(\)\)\.some\(\(h\) => h\.page === PAGE_ID\);/, '「돌려줘요」 한 줄은 이 창의 장부 줄이 정리되면 지운다(Codex 233차 P3)');

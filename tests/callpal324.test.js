@@ -96,7 +96,7 @@ test('📣 배틀 화면 연결: 상대 공격은 동료가 대신 · 동료가 
   // 함께 공격 — 말하기 턴·문제 턴 둘 다, 상대가 쓰러지면 바로 이김
   assert.equal(b.split("  await palAttack(tier); if (!alive()) return; // 📣 동료가 옆에 있으면 함께 공격\n  if (ui.enemyHp <= 0) { endFight('win'); return; }").length - 1, 2);
   // 결과 — 패배·보상은 my만, pal은 기록만
-  assert.ok(b.includes("pal: ui.pal ? { id: ui.pal.id, ko: ui.pal.ko } : null };"));
+  assert.ok(b.includes("pal: ui.pal ? { id: ui.pal.id, ko: ui.pal.ko } : null, ..."));
   // 여는 곳 — 영어·수학은 가방에서 빼고, 연습은 줄지 않는다
   const p = read('js/player.js');
   assert.ok(p.includes('    palCount, // 📣 동료 부르기 (v324)\n    usePal: () => consumeItem(CALL_PAL.id),'));

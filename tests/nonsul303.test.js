@@ -382,7 +382,7 @@ test('🖊️ 논술 포켓몬 100: 명단에 subject nonsul · 겹침 없음 ·
   assert.ok(dex.includes("else if (subjectOf(m.id) === 'nonsul') cell.appendChild(el('div', 'subj', '🖊️'));") && dex.includes("· 🖊️ 논술에서 잡아요 ${got(ns)}/${ns.length}"));
   const shop = read('js/shop.js');
   assert.ok(shop.includes("nonsul: ' · 🖊️ 논술에서 만나요'"), '어디서 잡히나는 논술');
-  assert.ok(shop.includes("const giver = { stone_math: '🔢 수학을', stone_korean: '📚 국어를', stone_english: '🎤 영어를' }[g.stone] || '공부를';") && shop.includes('— ${giver} 하면 받아요') && shop.includes('· ${giver} 하면 더 받아요'), '스톤 안내는 스톤을 주는 활동 — 논술 포켓몬의 🟩도 📚 국어 (Codex 109차 #2)');
+  assert.ok(shop.includes("const giver = { stone_math: '🔢 수학을', stone_korean: '📚 국어를', stone_english: '🎤 영어를', stone_music: '🎹 음악을' }[g.stone] || '공부를';") && shop.includes('— ${giver} 하면 받아요') && shop.includes('· ${giver} 하면 더 받아요'), '스톤 안내는 스톤을 주는 활동 — 논술 포켓몬의 🟩도 📚 국어 (Codex 109차 #2)');
   assert.ok(!/논술를|수학를|\$\{subject\}를/.test(shop), '조사가 틀린 안내가 없다');
   assert.ok(read('js/marketview.js').includes("{ math: '수학', korean: '국어', nonsul: '논술' }[o.subject] || '영어'"), '5일장 상인이 논술 포켓몬을 영어라 하지 않는다');
 });

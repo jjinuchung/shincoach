@@ -15,7 +15,7 @@ import { applyDailyDelta } from './db.js'; // 📤 ⚔️ 하루 칸 (게임기 
 import { adoptDaily } from './timelimit.js';
 import { todayKey } from './track.js'; // 📤 배틀이 끝난 순간의 날짜 (timelimit 시계는 1초마다 날을 넘겨 자정 직후엔 어제일 수 있다 — Codex 260차)
 import * as bgm from './bgm.js';
-import { POTION, CALL_PAL, itemById, makeFigure, setFigure } from './items.js';
+import { POTION, CALL_PAL, MOM_HAND, itemById, makeFigure, setFigure } from './items.js';
 import { sfx, vibrate, unlock } from './sfx.js';
 import { burstConfetti, josa } from './catch.js';
 import { ensureForm, gmaxWord, isUltraBeast, isLetterMon, isMusicMon, isGiftMon } from './pokemon.js'; // ⭐ 변신 그림 · 🌌 울트라비스트·📮 편지·🎹 음악 포켓몬은 상대로 안 나온다
@@ -449,12 +449,28 @@ export function palButton({ count = 0, used = false, myHp = PAL.hp, hasPal = fal
   return { show: true, ok: true, why: '' };
 }
 
+/** ✋ 엄마 손바닥 (v495 · 2027-01-02 아버님 말씀 — 아이템은 items.MOM_HAND) — HP가 0이 되면 저절로 한 번 · 다 채우지 않고 60까지만 */
+export const SLAP = { hp: 60 };
+/** 손바닥 그림 (아버님 계정 Codex 그림 만들기 · 오른쪽에서 뻗어 나오는 손 · sw.js 미리 받기) */
+export const SLAP_IMG = 'img/fx/momhand.webp';
+/** 손이 나와 등에 닿을 때까지 (ms) — css의 battle-slap-in 60% 자리와 같아야 한다 (1.3초 × 0.6) */
+const SLAP_HIT = 780;
+
+/**
+ * ✋ 지금 나오나 (순수) → 'go' 나온다 · 'keep' 가방에 있지만 아낀다 · '' 해당 없음
+ * 마지막 턴(8턴)은 되살아나도 그 자리에서 HP를 견주어 끝난다 → 그래도 지는 판이면 쓰지 않고 아껴 둔다(물건만 없어지지 않게)
+ */
+export function slapDue({ count = 0, used = false, myHp = 0, turn = 0, enemyHp = 0, rightTurns = 0 } = {}) {
+  if (!(count > 0) || used || myHp > 0) return '';
+  return turn >= BATTLE.maxTurns && timeUpOutcome(SLAP.hp, enemyHp, rightTurns) !== 'win' ? 'keep' : 'go';
+}
+
 // ── 화면 ──
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const TRAINERS = ['🧢', '👧', '👦', '🤠', '🧙', '🧝', '🕵️', '👮']; // ZWJ 조합·최신 이모지 없이 (안드로이드 10) · ⚔️ 국어·논술 단추가 미리 고른다(o.trainer)
 // 📣 pal = 불러온 동료(물러나도 기록은 남는다) · palHp = 동료 HP(0이면 물러남) · palUsed = 이번 배틀에 불렀나
-const ui = { open: false, run: 0, o: null, my: null, myHp: 0, enemyHp: 0, foeLv: 1, turn: 0, busy: false, result: null, pal: null, palHp: 0, palUsed: false };
+const ui = { open: false, run: 0, o: null, my: null, myHp: 0, enemyHp: 0, foeLv: 1, turn: 0, busy: false, result: null, pal: null, palHp: 0, palUsed: false, slapUsed: false, slapKept: false };
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -483,6 +499,8 @@ export function isBattleOpen() {
  * @param {(potionId:string) => boolean} o.usePotion 물약 소모 (프로필에서 빼기)
  * @param {() => number} [o.palCount] 📣 동료 부르기가 가방에 몇 개 (없으면 단추가 안 나온다)
  * @param {() => boolean} [o.usePal] 📣 동료 부르기 소모 (연습은 늘 true — 줄지 않는다)
+ * @param {() => number} [o.slapCount] ✋ 엄마 손바닥이 가방에 몇 개 (없으면 안 나온다 · v495)
+ * @param {() => boolean|Promise<boolean>} [o.useSlap] ✋ 엄마 손바닥 소모 (연습은 늘 true)
  * @param {() => object|null} o.nextCue 이번 턴에 따라 말할 문장
  * @param {(cue:object, hooks:{onInterim:(t:string)=>void, onLevel:()=>void, register:(stop:()=>void)=>void}) => Promise<object>} o.speak 문장 들려주고 따라 말하기 → 말하기 결과
  * @param {boolean} [o.practice] 연습(결과 반영 없음)
@@ -619,6 +637,9 @@ function startFight(c) {
   ui.palHp = 0;
   ui.palUsed = false;
   palBox(false);
+  ui.slapUsed = false;   // ✋ 한 배틀에 한 번 (v495)
+  ui.slapKept = false;   // ✋ 마지막 턴이라 아껴 둔 판
+  if (slapCount() > 0) { try { new Image().src = SLAP_IMG; } catch { /* 그림이 없어도 */ } } // 나올 때 바로 보이게
   $('battle-pick').hidden = true;
   const stage = $('battle-stage');
   stage.hidden = false;
@@ -627,6 +648,7 @@ function startFight(c) {
   $('battle-enemy-fig').className = 'mon-figure battle-fig';
   $('battle-my-fig').className = 'mon-figure battle-fig';
   for (const b of stage.querySelectorAll('.battle-zband')) b.remove(); // ⚡ 지난 배틀의 Z 띠가 1초 안에 닫혔으면
+  for (const b of stage.querySelectorAll('.battle-slap')) b.remove(); // ✋ 지난 배틀의 손바닥이 나오던 중에 닫혔으면 (v495)
   for (const sel of ['.tera-gem', '.tera-facets', '.tera-bit']) for (const b of $('battle-my-fig').querySelectorAll(sel)) b.remove(); // 💎 지난 배틀의 보석관·결정 무늬·1초 안에 닫힌 배틀의 ◆ 조각 (className만 되돌리면 자식이 남는다 — 대조 점검 1절 #8)
   $('battle-my-fig').style.removeProperty('--tera');
   showBattleMon($('battle-enemy-fig'), o.opponent, null);
@@ -936,6 +958,66 @@ function renderActions() {
     btn.addEventListener('click', () => palTurn());
     box.appendChild(btn);
   }
+  // ✋ 엄마 손바닥 (v495) — 누르는 단추가 아니라 알림: 가지고 있으면 HP가 0이 될 때 저절로 나온다
+  const sn = slapCount();
+  if (sn > 0 && !ui.slapUsed) {
+    const c = el('div', 'battle-move slap');
+    c.appendChild(el('span', 'em', MOM_HAND.emoji));
+    c.appendChild(el('span', 'nm', MOM_HAND.ko));
+    c.appendChild(el('span', 'hint', `HP가 0이 되면 저절로${ui.o.practice ? '' : ` · 가방 ${sn}개`}`));
+    box.appendChild(c);
+  }
+}
+
+/** ✋ 가방에 있는 수 (여는 쪽이 안 주면 0) */
+function slapCount() {
+  return ui.o && ui.o.slapCount && ui.o.useSlap ? Number(ui.o.slapCount()) || 0 : 0;
+}
+
+/**
+ * ✋ 등짝 스매싱! (v495) — 쓰러지는 순간 엄마 손바닥이 오른쪽에서 나와 내 포켓몬 등을 짝! → 벌떡 일어나 HP SLAP.hp.
+ * 혼나는 느낌이 아니라 웃긴 느낌으로 — 말은 「정신 차려! 넌 할 수 있어!」 · 손은 등에 닿게 그림 자리를 재서 놓는다 ·
+ * 움직임 줄이기면 손이 그 자리에 잠깐 나타났다 사라진다 · 턴은 안 쓴다 · 💪 「한 번은 맞혀야 이김」은 그대로
+ */
+async function momSlap(run) {
+  const alive = () => ui.open && ui.run === run;
+  const my = ui.my;
+  const fig = $('battle-my-fig');
+  const stage = $('battle-stage');
+  ui.slapUsed = true;
+  fig.classList.remove('hit');
+  fig.classList.add('down');
+  $('battle-msg').textContent = `${my.ko}${josa(my.ko, '이', '가')} 쓰러지려는 순간…!`;
+  await sleep(700); if (!alive()) return;
+  const wrap = el('div', 'battle-slap');
+  const s = stage.getBoundingClientRect();
+  const f = $('battle-my').getBoundingClientRect(); // 그림은 쓰러져 기울어 있어 그림 칸 대신 내 줄의 높이로
+  const x = Math.round(fig.offsetLeft + $('battle-my').offsetLeft + fig.offsetWidth * 0.7) || 0;
+  const w = Math.max(150, Math.round(s.width - x) + 12);
+  wrap.style.setProperty('--x', `${x}px`);
+  wrap.style.setProperty('--y', `${Math.round(f.top - s.top + f.height / 2)}px`);
+  wrap.style.setProperty('--w', `${w}px`);
+  const hand = el('img', 'battle-slap-hand');
+  hand.src = SLAP_IMG;
+  hand.alt = '';
+  wrap.appendChild(hand);
+  stage.appendChild(wrap);
+  $('battle-msg').textContent = `${MOM_HAND.emoji} ${MOM_HAND.ko}이 나타났다!`;
+  sfx.whoosh();
+  await sleep(SLAP_HIT); if (!alive()) return;
+  wrap.appendChild(el('span', 'battle-slap-pop', '짝!'));
+  fig.classList.remove('down');
+  fig.classList.add('slapped');
+  sfx.slap(); vibrate([30, 40, 90]);
+  $('battle-msg').textContent = `${MOM_HAND.emoji} 짝!! “정신 차려! 넌 할 수 있어!”`;
+  await sleep(900); if (!alive()) return;
+  wrap.remove();
+  fig.classList.remove('slapped');
+  ui.myHp = SLAP.hp;
+  renderHp();
+  sfx.ding();
+  $('battle-msg').textContent = `✨ ${my.ko}, 정신이 번쩍! HP가 ${SLAP.hp}까지 차서 다시 일어났어요`;
+  await sleep(1300);
 }
 
 /**
@@ -1235,6 +1317,13 @@ async function enemyTurn() {
   if (pal || got > 0) { sfx.hit(); vibrate(40); }
   renderHp();
   await sleep(1100); if (!alive()) return;
+  // ✋ 엄마 손바닥 (v495) — 내 HP가 깎이는 자리는 여기뿐이라, 쓰러지는 것도 여기서만 막으면 된다 (동료가 서 있으면 나는 안 맞는다)
+  const slap = pal ? '' : slapDue({ count: slapCount(), used: ui.slapUsed, myHp: ui.myHp, turn: ui.turn, enemyHp: ui.enemyHp, rightTurns: ui.rightTurns });
+  ui.slapKept = slap === 'keep';
+  if (slap === 'go') {
+    const used = await Promise.resolve(o.useSlap()).catch(() => false); if (!alive()) return;
+    if (used) { await momSlap(run); if (!alive()) return; }
+  }
   if (!pal && swarmDue(ui.my.zyg, ui.zPerfect, ui.myHp)) await swarmChange(run);
   if (pal && ui.palHp <= 0) {
     // 동료는 물러난다 — 패배는 늘지 않는다 (도와주러 온 친구) · 모습은 흐리게 남겨 누가 도왔는지 보이게
@@ -1326,7 +1415,8 @@ function endFight(outcome) {
     $('battle-my-fig').classList.add('down');
     // 💪 내 HP가 남았는데 진 판 = 8턴 끝 · 맞힌 턴이 없으면 HP가 많아도 진다(timeUpOutcome) — 까닭을 한마디
     const why = ui.myHp > 0 && !ui.rightTurns ? ` 한 번은 ${o.quiz ? '맞혀야' : '잘 말해야'} 이길 수 있어요` : '';
-    $('battle-msg').textContent = `😢 졌어요…${why}`;
+    const kept = ui.slapKept ? ` ${MOM_HAND.emoji} 마지막 턴이라 ${MOM_HAND.ko}은 아껴 뒀어요` : ''; // v495
+    $('battle-msg').textContent = `😢 졌어요…${why}${kept}`;
     const losses = (ui.my.losses || 0) + 1;
     const tip = loseTip(!!o.quiz);
     res.textContent = o.practice ? (lossCounts(o.opponent, ui.my) ? '(연습) 진짜 배틀이면 패배가 1 늘어요' : isGiftMon(ui.my.id) ? '(연습) 이 포켓몬은 져도 떠나지 않아요' : '(연습) 다시 대결은 져도 패배가 늘지 않아요') // v438 · v491
@@ -1336,7 +1426,7 @@ function endFight(outcome) {
     sfx.fail(); vibrate(200);
   }
   // 📣 pal = 불러온 동료(id·ko) — 결과 반영(패배·보상)은 my만 본다. 동료는 패배가 늘지 않는다
-  ui.result = { outcome, my: ui.my, opponent: o.opponent, turns: ui.turn, power: ui.power || null, rightTurns: ui.rightTurns || 0, pal: ui.pal ? { id: ui.pal.id, ko: ui.pal.ko } : null };
+  ui.result = { outcome, my: ui.my, opponent: o.opponent, turns: ui.turn, power: ui.power || null, rightTurns: ui.rightTurns || 0, pal: ui.pal ? { id: ui.pal.id, ko: ui.pal.ko } : null, ...(ui.slapUsed ? { slap: true } : {}) };
   $('battle-continue').hidden = false;
   if (!o.practice) recordDay(ui.result); // 📤 ⚔️ 하루 칸 (연습은 안 셈)
 }

@@ -34,7 +34,8 @@ import { setScene } from './blackbox.js';
 import { perform, stepsOf, keyWindow, whiteIdx, isBlack, midiOfWhite, solOf, goodPass, nextHint, slotsOf, pressKind, barNum, timeSig, pulseOf, tripletGroups, shownDur, endingShape, bpmAt, secsOf, progressOf, LEVELS, SPEED, NOTES_PER_MON,
   TAPS_PER_MON, beatScore, beatGrade, GRADE_DAILY, STALL, MUTE, SLOW, dayKeyOf, playKeysH, pickMusicCands, CANDS } from './piano.js';
 import { allSongs, syncSongs, saveMidiCheck } from './pianosongs.js';
-import { pianoTap, pianoListen, pianoNow, pianoMonsDue, pianoTakeThrow, pianoGiveBackThrow, pianoJudged, pianoThrowsLeft, caughtCount, rarityOf, catchAttempt, inventory, getLevelInfo, isTired, getLook } from './xp.js';
+import { pianoTap, pianoListen, pianoNow, pianoMonsDue, pianoStoneDue, itemCount, pianoTakeThrow, pianoGiveBackThrow, pianoJudged, pianoThrowsLeft, caughtCount, rarityOf, catchAttempt, inventory, getLevelInfo, isTired, getLook } from './xp.js';
+import { STONE_MUSIC } from './items.js'; // 🟪 음악스톤 (v495)
 import { ROSTER, ensureCast, loadCharacters, forSubject, downloadCharacters, isUnlocked } from './pokemon.js'; // 🐾 음악 포켓몬 이름·그림 (v404) · 🎯 잡기 후보 (v429)
 import { openCatch, isCatchOpen } from './catch.js'; // 🎯 다른 과목과 같은 잡기 화면 (v429)
 import { holdStore, refundOutcome, PAGE_ID } from './throwhold.js'; // 🎯 뺀 기회 장부 (v429 — 국어·수학과 같은 도구)
@@ -323,6 +324,10 @@ function passEnd() {
   else rerun();
 }
 
+/** 🟪 판 끝 알림의 음악스톤 한 줄 (v495) — 오늘 같은 곡·손·도움으로 이미 받았으면 다음 길을 · 오늘 몫을 다 받았거나 🎉가 아니면 말하지 않는다 */
+function stoneLine(r) {
+  return r.stone ? `<br>${STONE_MUSIC.emoji} ${STONE_MUSIC.ko} +${r.stone}!` : r.stoneWhy === 'same' ? `<br>${STONE_MUSIC.emoji} 다른 손이나 다른 곡으로도 받아 봐요` : '';
+}
 /** 🎹 💰 받기 — 실패하면 「🔁 다시 받기」가 이것만 다시 부른다 */
 function sendTap(req) {
   const gen = S.gen;
@@ -330,8 +335,8 @@ function sendTap(req) {
   showRetry();
   pianoTap(req).then((r) => {
     const n = chancesOf(r);
-    if (r && r.ok && (r.coins || r.slot === 'ok' || n)) {
-      applyDailyDelta(clockDay(), { ...(r.coins ? { pnCoins: r.coins } : {}), ...(r.slot === 'ok' ? { pnTapSlots: 1 } : {}), ...(n ? { pnBall: n } : {}) }).catch(() => {});
+    if (r && r.ok && (r.coins || r.slot === 'ok' || n || r.stone)) {
+      applyDailyDelta(clockDay(), { ...(r.coins ? { pnCoins: r.coins } : {}), ...(r.slot === 'ok' ? { pnTapSlots: 1 } : {}), ...(n ? { pnBall: n } : {}), ...(r.stone ? { pnStone: r.stone } : {}) }).catch(() => {});
     }
     if (r && r.ok) renderSlots();
     if (n) gotChances(); // 🎯 책 곡 열째 판 (v429 — v413~v428은 온 포켓몬 창) — 판이 바뀌었어도 바로 잡기 화면
@@ -350,7 +355,7 @@ function sendTap(req) {
       line: '<br>「곡 전체」를 끝까지 치면 🎹 건반 칸이 차요',
       free: '<br>🎼 연습곡은 🎹 칸이 안 차요 — 📖 진우 책 곡으로 채워요',
       cap: '<br>오늘 음악 포켓몬 잡을 기회는 받았어요 — 내일 또 쳐요!',
-    }[r.slot] || '') + (n ? '<br>🎯 음악 포켓몬을 잡을 기회!' : '');
+    }[r.slot] || '') + stoneLine(r) + (n ? '<br>🎯 음악 포켓몬을 잡을 기회!' : '');
     if (r.coins) toast(`<b>끝까지 쳤어요! 💰 +${r.coins}</b>${nextHint(S.lv)}${slot}`, 3400);
     else if (r.why === 'cap') toast(`<b>끝까지 쳤어요!</b>오늘 💰는 다 받았어요 — 연습은 얼마든지!${slot}`, 3400);
     else toast(`<b>끝까지 쳤어요!</b>한 번 더 해 볼까요? 잃는 건 없어요.${n ? '<br>🎯 음악 포켓몬을 잡을 기회!' : ''}`, 3000); // v429 — 밀린 몫이 이 판에 기회로 바뀌었으면
@@ -388,7 +393,7 @@ function sendListen() {
 /** 어른이 확인한 「다 쳤어요」 → ♪ 칸 저장 */
 function saveListen() {
   if (!S.passDone || S.saving) return;
-  const req = { song: S.song.id, line: S.line, hand: S.hands, lv: S.lv, sp: Math.round(S.sp * 100) / 100 };
+  const req = { song: S.song.id, line: S.line, hand: S.hands, lv: S.lv, sp: Math.round(S.sp * 100) / 100, book: S.song.book === true }; // book — 📖 책 곡만 🟪 (v495)
   const gen = S.gen;
   S.saving = true;
   S.passDone = false;
@@ -397,7 +402,7 @@ function saveListen() {
     S.saving = false;
     if (r && r.ok) S.pinPass = 0; // 확인 한 번에 칸 한 번
     const n = chancesOf(r);
-    if (r && r.ok) applyDailyDelta(clockDay(), { pnListenN: 1, ...(r.counted ? { pnNotes: 1 } : {}), ...(n ? { pnBall: n } : {}) }).catch(() => {});
+    if (r && r.ok) applyDailyDelta(clockDay(), { pnListenN: 1, ...(r.counted ? { pnNotes: 1 } : {}), ...(n ? { pnBall: n } : {}), ...(r.stone ? { pnStone: r.stone } : {}) }).catch(() => {});
     if (r && r.ok) renderSlots(); // ♪ 칸은 판 것이 아니라 기록 것 — 저장하는 사이 줄·곡을 바꿨어도 새 화면에 맞게 (Codex 209차 P3)
     if (n) gotChances(); // 🎯 ♪ 다섯째 칸 (v429 — v404~v428은 온 포켓몬 창) — 판이 바뀌었어도 바로 잡기 화면
     if (gen !== S.gen) return;
@@ -410,9 +415,9 @@ function saveListen() {
     const sl = slotsOf(r.notes, r.mons);
     // 음표 칸은 ♪ 그림으로만 — 알림 말에도 칸 수를 쓰지 않는다 (Codex 204차 P2-4) · v429 — 기회가 생겼으면 가득 찬 ♪와 「🎯 잡을 기회!」(잡기 화면이 위에 뜬다)
     // 「가득 찼어요」는 ♪ 묶음이 이번 칸으로 찼을 때만 — 밀린 책 곡 몫만 기회로 바뀐 드문 때(들어올 때 저장 실패)엔 보통 알림 · 잡기 화면은 그대로 뜬다
-    if (n && r.counted && r.notes % NOTES_PER_MON === 0) toast(`<b>🎉 음표가 가득 찼어요!</b>${slotsHtml(NOTES_PER_MON)}<br>🎯 음악 포켓몬을 잡을 기회!`, 3800);
-    else if (!r.counted) toast('<b>오늘 음표 칸은 다 채웠어요</b>연습은 얼마든지 해도 돼요!', 3200);
-    else toast(`<b>🎵 음표를 채웠어요!</b>${slotsHtml(sl.filled)}<br>${nextHint(S.lv)}`, 3200);
+    if (n && r.counted && r.notes % NOTES_PER_MON === 0) toast(`<b>🎉 음표가 가득 찼어요!</b>${slotsHtml(NOTES_PER_MON)}${stoneLine(r)}<br>🎯 음악 포켓몬을 잡을 기회!`, 3800);
+    else if (!r.counted) toast(`<b>오늘 음표 칸은 다 채웠어요</b>연습은 얼마든지 해도 돼요!${stoneLine(r)}`, 3200);
+    else toast(`<b>🎵 음표를 채웠어요!</b>${slotsHtml(sl.filled)}${stoneLine(r)}<br>${nextHint(S.lv)}`, 3200);
   }).catch(() => {
     S.saving = false;
     if (gen !== S.gen) return;
@@ -1702,6 +1707,37 @@ function dueMons() {
     renderCatchBtns();
   }).catch(() => { dueBusy = false; });
 }
+/**
+ * 🟪 음악스톤 칸 (v495) — 곡 목록 위: 가진 수와 받는 법 한 줄 · 책 곡이 하나도 없으면(받을 길이 없으면) 안 보인다 ·
+ * 지난 🎉 판 몫을 받은 그때는 그 말을 먼저(S.stoneMsg — 곡을 고르면 지움)
+ */
+function stoneBox() {
+  const box = el('div', 'pn-stone');
+  box.id = 'pn-stone';
+  fillStone(box);
+  return box;
+}
+function fillStone(box) {
+  box.textContent = '';
+  box.hidden = !allSongs().some((s) => s.book);
+  if (box.hidden) return;
+  box.appendChild(el('b', 'pn-stone-n', `${STONE_MUSIC.emoji} ${STONE_MUSIC.ko} ${itemCount(STONE_MUSIC.id)}`));
+  box.appendChild(el('span', 'pn-stone-how', S.stoneMsg || '📖 책 곡을 끝까지 쳐서 🎉 빠바밤!이 나오면 하나 — 🎒에서 음악 포켓몬을 키워요'));
+}
+/** 🟪 음악스톤이 생기기 전 🎉 판 몫 — 음악 화면에 들어올 때 한 번 (v495 · 저장이 안 되면 다음에 들어올 때 다시) */
+let stoneBusy = false;
+function dueStones() {
+  const pn = pianoNow();
+  if (stoneBusy || pn.st0 || !pn.log.length) return;
+  stoneBusy = true;
+  pianoStoneDue().then((r) => {
+    stoneBusy = false;
+    if (!r || !r.ok || !r.n) return;
+    S.stoneMsg = `🎁 그동안 🎉 빠바밤!으로 친 곡들 몫 +${r.n}! 🎒에서 음악 포켓몬을 키워 봐요`;
+    const box = $('pn-stone');
+    if (box) fillStone(box);
+  }).catch(() => { stoneBusy = false; });
+}
 function showDone() {
   const b = $('pn-done');
   if (b) b.hidden = !(S.mode === 'listen' && S.passDone);
@@ -1727,6 +1763,7 @@ function renderList() {
   const wrap = el('div', 'pn-list');
   wrap.appendChild(el('h2', 'pn-h', '🎹 칠 곡을 골라요'));
   wrap.appendChild(catchBox()); // 🎯 남은 잡기 기회가 있으면 단추 (v429)
+  wrap.appendChild(stoneBox()); // 🟪 (v495)
   const songs = allSongs();
   const grid = el('div', 'pn-songs');
   // 🎹 자유롭게 치기 — 맨 앞 칸 (v408 진우 바람 「곡을 정하지 않고 그냥」) · 들어갈 때 ⏳ 관문
@@ -1755,6 +1792,7 @@ function renderList() {
 function openSong(id) {
   const song = allSongs().find((s) => s.id === id);
   if (!song) { renderList(); return; }
+  S.stoneMsg = ''; // 🟪 지난 몫을 받았다는 말은 곡을 고르면 지운다 (v495)
   S.song = song;
   const prefs = loadPrefs();
   S.line = prefs.song === id && Number.isInteger(prefs.line) && prefs.line >= -1 && prefs.line < song.lines.length ? prefs.line : -1;
@@ -2137,7 +2175,7 @@ export async function enterMusic() {
   else renderList();
   if (!introSeen()) showIntro(); // 🐾 처음 한 번 — 잡기 창이 떠 있으면 다음에 들어올 때 (v405 · v429)
   // 🎯 v429 — 소식 없이 닫힌 잡기 창부터 → 남은 장부 줄(판정 전에 꺼진 기회 · 돌려주다 실패한 기회) → 그다음 밀린 몫을 기회로 (국어 enterKorean과 같은 차례)
-  Promise.resolve(settleLostMusicCatch()).catch(() => {}).then(() => settleMusicThrows()).then(() => dueMons());
+  Promise.resolve(settleLostMusicCatch()).catch(() => {}).then(() => settleMusicThrows()).then(() => dueMons()).then(() => dueStones()); // 🟪 (v495)
   const before = allSongs().map((s) => s.id).join();
   try { await syncSongs(); } catch { /* 받아 둔 곡 그대로 */ }
   if (S.active && S.screen === 'list' && allSongs().map((s) => s.id).join() !== before) renderList();

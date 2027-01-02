@@ -94,6 +94,25 @@ export const sfx = {
     const c = ac(); if (!c) return;
     tone(c, { freq: 220, freqEnd: 60, type: 'square', dur: 0.12, gain: 0.2 });
   },
+  /** ✋ 등짝 스매싱: 짝! (v495 — 아주 짧은 소음 두 번 + 낮은 퉁) */
+  slap() {
+    const c = ac(); if (!c) return;
+    for (const [at, peak] of [[0, 0.55], [0.018, 0.3]]) {
+      const s = noise(c);
+      const f = c.createBiquadFilter();
+      const g = c.createGain();
+      const t0 = c.currentTime + at;
+      f.type = 'bandpass';
+      f.frequency.value = 1900;
+      f.Q.value = 0.7;
+      g.gain.setValueAtTime(peak, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
+      s.connect(f).connect(g).connect(c.destination);
+      s.start(t0);
+      s.stop(t0 + 0.13);
+    }
+    tone(c, { freq: 190, freqEnd: 70, type: 'sine', dur: 0.12, gain: 0.22 });
+  },
   /** 볼 흔들림: 톡 */
   tick() {
     const c = ac(); if (!c) return;

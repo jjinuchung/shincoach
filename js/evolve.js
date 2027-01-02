@@ -287,13 +287,13 @@ export const COST = [
 /** 🎖️ 축하 레벨 (v332) — 여기에 닿으면 축하하고, 레벨 옆에 닿은 만큼 🎖️ */
 export const LV_MARKS = [25, 50, 75, 100];
 
-/** 스톤 아이템 id (items.js STONE_MATH/STONE_ENGLISH/STONE_KOREAN과 같아야 한다 — 테스트로 고정) */
-export const STONE_ID = { math: 'stone_math', english: 'stone_english', korean: 'stone_korean' };
+/** 스톤 아이템 id (items.js STONE_MATH/STONE_ENGLISH/STONE_KOREAN/STONE_MUSIC과 같아야 한다 — 테스트로 고정) */
+export const STONE_ID = { math: 'stone_math', english: 'stone_english', korean: 'stone_korean', music: 'stone_music' };
 
 /** 그 과목을 키우는 데 쓰는 스톤 id (📚 국어 포켓몬은 🟩 — 2026-10-11 · 🖊️ 논술 포켓몬도 🟩 — 국어 시간 안이라 새 스톤을 만들지 않는다, 2026-10-20 ·
- *  📮 편지·🎹 음악 포켓몬은 🔶 영어스톤 — 기본 갈래 · 음악은 v404 기본안 ③ 「이대로」) */
+ *  📮 편지 포켓몬은 🔶 영어스톤 — 기본 갈래 · 🎹 음악 포켓몬은 v404~v494 🔶, v495부터 🟪 음악스톤(이미 올린 레벨은 그대로)) */
 export function stoneIdFor(subject) {
-  return subject === 'math' ? STONE_ID.math : subject === 'korean' || subject === 'nonsul' ? STONE_ID.korean : STONE_ID.english;
+  return subject === 'math' ? STONE_ID.math : subject === 'korean' || subject === 'nonsul' ? STONE_ID.korean : subject === 'music' ? STONE_ID.music : STONE_ID.english;
 }
 
 /**

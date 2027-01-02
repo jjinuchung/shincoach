@@ -682,7 +682,7 @@ export async function renderStats() {
   const grown = growReport(getProfileSnapshot());
   if (grown && (grown.list.length || grown.evolved)) {
     const c3d = card('🧬 키운 포켓몬');
-    const line = el('p', 'stats-note', `레벨업에 쓴 🔷🔶 스톤 ${grown.stones}개 · 진화 ${grown.evolved}번`);
+    const line = el('p', 'stats-note', `레벨업에 쓴 🔷🔶🟩🟪 스톤 ${grown.stones}개 · 진화 ${grown.evolved}번`);
     c3d.appendChild(line);
     const box = el('div', 'stats-missed');
     for (const g of grown.list.slice(0, 12)) {
